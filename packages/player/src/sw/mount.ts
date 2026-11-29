@@ -69,6 +69,7 @@ export interface MountOptions {
 interface PendingFile {
   promise: Promise<Blob>
   resolve: (blob: Blob) => void
+  reject: (error: Error) => void
   timer: ReturnType<typeof setTimeout>
 }
 
@@ -310,12 +311,18 @@ class VirtualServer {
         case 'file': {
           // WebKit's worker under a cross-site frame cannot read a File posted to it (#309): the
           // page then stores it whole, and the reader reads that copy.
+          const pending = this.pendingFiles.get(message.pkgId)
           if (!(await readable(message.file))) {
+            // A wait for it fails now, not at the timeout; the next reader finds the stored copy.
+            if (pending) {
+              clearTimeout(pending.timer)
+              this.pendingFiles.delete(message.pkgId)
+              pending.reject(new PlayerError('bad-archive', 'The picked file is being stored, as this browser does not let the worker read it'))
+            }
             reply({ ok: true, type: 'ack', unreadable: true })
             return
           }
           this.files.set(message.pkgId, message.file)
-          const pending = this.pendingFiles.get(message.pkgId)
           if (pending) {
             clearTimeout(pending.timer)
             pending.resolve(message.file)
@@ -946,6 +953,7 @@ class VirtualServer {
     const request: PendingFile = {
       promise,
       resolve,
+      reject,
       timer: setTimeout(() => {
         // Forgotten as well as rejected: left in the map, this settled promise would answer every
         // later call and the page would never be asked again, even once it has the file.

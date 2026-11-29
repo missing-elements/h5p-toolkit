@@ -1688,7 +1688,13 @@ export class H5PPlayerElement extends HTMLElement {
     if (message.type === 'need-file') {
       if (!this.currentFile) return
       // The worker is waiting on this with a timeout of its own; a failure here surfaces there.
-      this.send({ type: 'file', pkgId: message.pkgId, file: this.currentFile }).catch(() => {})
+      // One that cannot read the File (#309) gets the stored copy it reads next time.
+      const source = this.currentSource
+      this.send({ type: 'file', pkgId: message.pkgId, file: this.currentFile })
+        .then((handed) => {
+          if (handed.ok && handed.type === 'ack' && handed.unreadable && source) this.postToJobs({ type: 'download', pkgId: message.pkgId, source })
+        })
+        .catch(() => {})
       return
     }
 
