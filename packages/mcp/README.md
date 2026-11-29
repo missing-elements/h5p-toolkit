@@ -91,9 +91,12 @@ with no card is sent to, the site's `/h5p/build/` by default, and `--title` the 
 gives itself. It has two tools: `h5p_types`, as above, and `h5p_play`, which checks an activity's
 source and shows the card.
 
-- **The card frames the play page** of
-  [missing-elements.github.io](https://missing-elements.github.io/h5p/), which builds the activity
-  in the person's browser and plays it there.
+- **The card frames the play page**, which builds the activity in the person's browser and plays
+  it there. The command serves the page at `/h5p/play/`: pass the server's own public origin as
+  `--site` to frame it. Without `--site`, the card frames
+  [missing-elements.github.io](https://missing-elements.github.io/h5p/)'s copy.
+- **The page is in the package**, as `dist/play/`: a folder any host can serve at any path, with
+  the runtime and the libraries beside it, as `NOTICE.txt` says.
 - **Where a chat does not let a card frame a page**, or gives the card no origin of its own, the
   card asks the chat to open the same page in a new tab, and shows the page's link to copy in case none opens.
 - **A chat that draws no card** is answered with the way to the

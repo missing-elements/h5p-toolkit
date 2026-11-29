@@ -1,0 +1,214 @@
+/* The play page: the site rules it uses, as missing-elements.github.io draws them (the Paper & Ink
+   palette). Its look is that site's, unchanged: design/mcp.md, *The play page*. */
+:root {
+  color-scheme: light dark;
+  --bg: #f9f7f4;
+  --surface: #f2efea;
+  --raised: #ffffff;
+  --border: #d8d3cc;
+  --text: #1c1c1c;
+  --muted: #5f5b55;
+  --accent: #2f6db0;
+  --focus: #2f6db0;
+  --control: #8a847b;
+  --tint: rgb(74 144 217 / 14%);
+  --t-tag: #9c3d2e;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(meta[name="color-scheme"][content="light"])) {
+    --bg: #1b1a18;
+    --surface: #242220;
+    --raised: #26231f;
+    --border: #3a3630;
+    --text: #f2eee8;
+    --muted: #a8a197;
+    --accent: #7db0e4;
+    --focus: #7db0e4;
+    --control: #7d766b;
+    --tint: rgb(125 176 228 / 18%);
+    --t-tag: #e8917f;
+  }
+}
+
+:root:has(meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --bg: #1b1a18;
+  --surface: #242220;
+  --raised: #26231f;
+  --border: #3a3630;
+  --text: #f2eee8;
+  --muted: #a8a197;
+  --accent: #7db0e4;
+  --focus: #7db0e4;
+  --control: #7d766b;
+  --tint: rgb(125 176 228 / 18%);
+  --t-tag: #e8917f;
+}
+
+:root:has(meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+/* Base */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--accent); text-underline-offset: 0.15em; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+h1 { line-height: 1.25; text-wrap: balance; }
+p { margin: 0 0 1rem; }
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.skip-link:focus { top: 1rem; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.button:hover { background: var(--tint); }
+/* A link drawn as a button: its words are not underlined as a link's in text are. */
+a.button { text-decoration: none; }
+
+.button-large { padding: 0.55rem 1.1rem; font-size: 0.9375rem; }
+/* The page's main actions, filled where its other buttons are outlined. */
+.button-solid, .button-solid:hover { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 600; }
+.button-solid:hover:not(:disabled) { border-color: transparent; background: color-mix(in oklab, var(--accent) 85%, var(--text)); }
+
+/* H5P content draws on white, whatever the page's theme. Clipped to the box's corners. */
+.player-box { margin: 1rem 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; background: #ffffff; }
+.player-box h5p-player { display: block; }
+
+/* A finger's target. */
+@media (pointer: coarse) {
+  .button-large { min-height: 2.75rem; }
+}
+
+@keyframes turn { to { rotate: 1turn; } }
+
+/* The play page, /h5p/play/: the activity alone, for a chat app's frame. Its page has no colour of
+   its own, so a frame shows the chat's behind it; opened by itself it gets room around it. */
+body.play-page { background: transparent; }
+.play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; max-width: 60rem; margin: 0 auto; padding: 0.5rem; }
+html[data-standalone] .play { padding: 1rem; }
+
+/* The stage: the player, and over it until it is ready a loader, a question or a problem. Before
+   the player has a size of its own it keeps a video's shape, so what follows does not jump. */
+.play-stage { display: grid; border: 1px solid var(--border); border-radius: 12px; overflow: clip; background: var(--surface); }
+.play-stage > * { grid-area: 1 / 1; min-width: 0; }
+.play:not([data-state="ready"]) .play-stage { aspect-ratio: 16 / 9; }
+/* The activity's own frame keeps its square corners: the stage rounds only what the page draws in it. */
+.play[data-state="ready"] .play-stage { border-radius: 0; }
+.play .player-box { margin: 0; border: 0; border-radius: 0; }
+.play:not([data-state="ready"]) .player-box { visibility: hidden; }
+.play-panel { z-index: 1; display: grid; place-items: center; padding: 1.5rem 1rem; background: var(--surface); text-align: center; }
+.play[data-state="ready"] .play-panel, .play-panel [hidden] { display: none; }
+.play[data-state="asking"] .play-stage { border-style: dashed; border-color: var(--control); }
+.play[data-drop] .play-stage { border-color: var(--accent); }
+.play[data-drop] .play-panel { background: var(--tint); }
+
+.play-loader, .play-ask, .play-error, .play-saved, .play-elsewhere { display: grid; justify-items: center; gap: 0.75rem; width: 100%; min-width: 0; max-width: 26rem; }
+.play-panel .button { white-space: normal; }
+.play-label, .play-text, .play-note, .play-heading { margin: 0; }
+.play-label { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
+.play-heading { font-size: 1.0625rem; font-weight: 650; line-height: 1.3; }
+.play-text { color: var(--muted); font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.play-note { color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+.play-spinner { width: 2rem; height: 2rem; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; }
+.play-progress { width: min(18rem, 100%); height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.play-progress span { display: block; width: var(--done, 0%); height: 100%; border-radius: inherit; background: var(--accent); }
+.play-icon { box-sizing: border-box; width: 3rem; height: 3rem; padding: 0.75rem; border-radius: 50%; background: var(--tint); color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.play-error .play-icon { background: color-mix(in srgb, var(--t-tag) 14%, transparent); color: var(--t-tag); }
+.play-saved-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0; }
+.play-saved-actions:not(:has(> :not([hidden]))) { display: none; }
+/* The address to copy where no tab opens: the page's own, long, so it scrolls in its box. */
+.play-copy { display: grid; justify-items: center; gap: 0.4rem; width: 100%; }
+.play-copy-row { display: flex; gap: 0.375rem; width: 100%; }
+.play-copy-row input { flex: 1; min-width: 0; padding: 0.3rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius); background: transparent; color: var(--muted); font: 0.75rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.play-copy-row input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* Under the stage: what the activity is, and what to do with it. Until its name is known a bar
+   of its size stands there. */
+.play-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.125rem 0.25rem; }
+.play-about { flex: 1 1 12rem; min-width: 0; }
+.play-title, .play-meta { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-title { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+.play-meta { color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
+.play-title:empty, .play-meta:empty { border-radius: 4px; background: var(--border); }
+.play-title:empty { width: 11rem; height: 0.9rem; margin: 0.2rem 0; }
+/* A link that carried no activity has no name to wait for, nor has an activity that plays elsewhere. */
+.play:is([data-state="error"], [data-state="elsewhere"]) :is(.play-title, .play-meta):empty { display: none; }
+.play-meta:empty { width: 6rem; height: 0.7rem; margin: 0.2rem 0; }
+.play-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+.play-actions [hidden] { display: none; }
+/* Download of a preview: the file's bytes coming, under the bar, while the activity plays on. */
+.play-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.625rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.play-keep[hidden], .play-keep [hidden] { display: none; }
+.play-keep-text { display: grid; flex: 1 1 14rem; gap: 0.4rem; min-width: 0; }
+.play-keep-label { margin: 0; font-size: 0.875rem; line-height: 1.4; overflow-wrap: anywhere; }
+.play-keep .play-progress { width: 100%; }
+.play-progress[data-indeterminate] span { width: 30%; opacity: 0.85; }
+#download[aria-disabled="true"] { opacity: 0.7; cursor: progress; }
+.button-icon { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .play-spinner { animation: turn 0.8s linear infinite; }
+  .play-progress span { transition: width 0.3s ease-out; }
+  .play-progress[data-indeterminate] span { animation: slide 1.3s ease-in-out infinite; }
+  .play[data-state="building"] .play-panel, .play[data-state="fetching"] .play-panel {
+    background: linear-gradient(100deg, var(--surface) 40%, color-mix(in srgb, var(--raised) 70%, var(--surface)) 50%, var(--surface) 60%) 0 0 / 250% 100%;
+    animation: sheen 1.8s linear infinite;
+  }
+  .play-title:empty, .play-meta:empty { animation: breathe 1.4s ease-in-out infinite alternate; }
+}
+@keyframes sheen { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+@keyframes slide { from { translate: -100% 0; } to { translate: 340% 0; } }
+@keyframes breathe { from { opacity: 1; } to { opacity: 0.45; } }
+
+@media (forced-colors: active) {
+  .play-spinner { border-color: GrayText; border-top-color: Highlight; }
+  .play-progress { border: 1px solid CanvasText; }
+  .play-progress span { background: Highlight; }
+}

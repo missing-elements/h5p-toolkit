@@ -205,6 +205,15 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@missing-elements/h5p-libraries':
+        specifier: workspace:^
+        version: link:../libraries
+      '@missing-elements/h5p-offline-player':
+        specifier: workspace:^
+        version: link:../player
+      '@missing-elements/h5p-runtime':
+        specifier: workspace:^
+        version: link:../runtime
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
@@ -217,6 +226,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)
       vitest:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2))

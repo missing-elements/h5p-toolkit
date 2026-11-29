@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { readFile, stat } from 'node:fs/promises'
+import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import { parseArgs } from 'node:util'
 
@@ -9,12 +11,13 @@ const HELP = `Usage: h5p-mcp-app [--port <number>] [--host <address>] [--site <o
 The app server of H5P Author MCP by Missing Elements: an MCP server over HTTP for a chat app
 that shows a card in its reply. Its endpoint is /mcp. It checks an activity's source and the
 card builds and plays the activity in the person's browser. It stores nothing, logs nothing
-of a request, and never asks for a file a person attached in the chat.
+of a request, and never asks for a file a person attached in the chat. It serves the play page
+the card frames at /h5p/play/: pass the server's own public origin as --site to frame that one.
 
 Options:
   --port <number>   the port to listen on; 8787 by default, or PORT from the environment
   --host <address>  the address to listen on; 127.0.0.1 by default, 0.0.0.0 for every interface
-  --site <origin>   the site whose play page the card frames;
+  --site <origin>   the site whose play page the card frames, this server's own or another's;
                     https://missing-elements.github.io by default
   --build <url>     the build page a chat with no card hands the source to;
                     the site's /h5p/build/ by default
@@ -70,10 +73,41 @@ const host = values.host ?? '127.0.0.1'
 const { createApp } = await import('../lib/app.mjs')
 const app = await createApp({ site: values.site, build: values.build, title: values.title })
 
+const PLAY = '/h5p/play/'
+const PAGE = new URL('../dist/play/', import.meta.url)
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.h5p': 'application/zip' }
+
+/**
+ * Answers a GET or HEAD of the play page this package ships (dist/play/) and says whether it did.
+ * Its files are hashed, so all but the page itself are kept for a year.
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ */
+async function servePlay(req, res) {
+  const { pathname, search } = new URL(req.url ?? '/', 'http://localhost')
+  if (pathname === PLAY.slice(0, -1)) return void res.writeHead(301, { location: PLAY + search }).end(), true
+  if (!pathname.startsWith(PLAY)) return false
+  let file
+  try {
+    file = new URL(decodeURIComponent(pathname.slice(PLAY.length)) || 'index.html', PAGE)
+  } catch {
+    return false
+  }
+  // A path that leaves the folder, as ../ does once resolved, is none of the page's.
+  const size = file.href.startsWith(PAGE.href) ? await stat(file).then((found) => (found.isFile() ? found.size : null), () => null) : null
+  if (size === null) return false
+  const page = file.href === new URL('index.html', PAGE).href
+  res.writeHead(200, { 'content-type': TYPES[/** @type {keyof typeof TYPES} */ (extname(file.pathname))] ?? 'application/octet-stream', 'content-length': size, 'cache-control': page ? 'no-cache' : 'public, max-age=31536000, immutable' })
+  if (req.method === 'HEAD') return void res.end(), true
+  createReadStream(file).pipe(res)
+  return true
+}
+
 // One HTTP request, as the web's Request and Response, to the app and back. Nothing of it is
 // written anywhere: not its address, not its body, not how it was answered.
 const listening = createServer(async (req, res) => {
   try {
+    if ((req.method === 'GET' || req.method === 'HEAD') && await servePlay(req, res)) return
     const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : /** @type {ReadableStream<Uint8Array>} */ (Readable.toWeb(req))
     const headers = new Headers()
     for (const [name, value] of Object.entries(req.headers)) if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)

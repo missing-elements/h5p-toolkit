@@ -293,10 +293,11 @@ describe('the app server', () => {
     expect(textOf(wrong)).toMatch(/notes\.txt: this field takes \.mp4/)
   })
 
-  it('answers the endpoint and nothing else, and no body over 1 MB', async () => {
+  it('answers the endpoint and the play page, nothing else, and no body over 1 MB', async () => {
     const origin = new URL(address).origin
     expect((await fetch(`${origin}/`)).status).toBe(200)
-    expect((await fetch(`${origin}/h5p/play/`)).status).toBe(404)
+    expect((await fetch(`${origin}/h5p/play/`)).status).toBe(200)
+    expect((await fetch(`${origin}/h5p/build/`)).status).toBe(404)
     expect((await fetch(`${origin}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'h5p_play', arguments: { source: { ...QUIZ, title: 'x'.repeat(1024 * 1024) } } } }) })).status).toBe(413)
   })
 
