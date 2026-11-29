@@ -14,6 +14,7 @@ Three artefacts, built three different ways, because they are consumed three dif
 | `dist/h5p-jobs.js` | esbuild, IIFE | The Jobs worker as a file, for a page whose CSP refuses a `blob:` worker |
 | `dist/h5p-plan.js` | esbuild, ESM, not minified | The player's library rules, `./plan`, for the packages that write what it plays; the build fails if zip.js gets in |
 | `packages/embed/dist/scorm-page.js` | esbuild, ESM | The SCORM page's script for a written site, which has no bundler: zip.js and the player's `./plan` inside, zip.js's licence in its header |
+| `packages/mcp-app/dist/play/` | Vite, `vite build` in the package | The play page the card frames, with the player, runtime and pack as files beside it, for a host to serve as a folder |
 | `packages/runtime/dist/` | `packages/runtime/scripts/build.mjs` | The H5P core from `vendor/h5p-core/`, its scripts joined and minified under a licence header, its stylesheets rebuilt to stand alone, and the boot script; a package of its own, GPL |
 | `apps/demo/dist-demo/` | `apps/demo/scripts/build-demo.mjs` | The hosted demo: the pages, and `dist/`'s layout at the site root |
 
@@ -183,7 +184,7 @@ then processes it before it serves it. In release 1.7.0 that took 1 to 4 minutes
 and 14 for the 31 MB library pack. The release took four runs, since each check that a dependency
 is on npm failed on one published moments before. Two kinds of check now wait while npm processes:
 - `scripts/published.mjs`, in the `prepublishOnly` of every published package that names another
-  by `workspace:` outside `devDependencies` (verify, embed, author and mcp), checks each at the
+  by `workspace:` outside `devDependencies` (verify, embed, author, mcp and mcp-app), checks each at the
   version the workspace has;
 - the three checks of what a package pins, the player's pack and embed's and the author's, use its
   `served()`.
@@ -210,7 +211,7 @@ dependency scripts by itself. The build deletes `types/` and the TypeScript buil
 Use Node 22 LTS or 24 LTS. Vitest's `engines` covers `^22.12 || ^24 || >=26`, so an odd-numbered
 release such as Node 23 prints an engine warning on install. It is only a warning and the suite
 runs, and no patched Vitest accepts Node 23. The workspace's own `engines` is `>=22.12`, the floor
-of the tools it builds and tests with. The commands (normalize, verify, embed, author and mcp) need
+of the tools it builds and tests with. The commands (normalize, verify, embed, author, mcp and mcp-app) need
 Node 22: Node 20 is past its end of life and CI runs 22, so `>=20` was a claim nothing tested. The
 browser packages (the player, the runtime, the libraries and cmi5) keep `>=20`: nothing in them
 runs on Node, and a higher floor would only fail the install of a host still building on 20 under

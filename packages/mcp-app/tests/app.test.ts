@@ -1,5 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { request as httpRequest } from 'node:http'
 import { createServer, type AddressInfo, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
@@ -121,10 +122,12 @@ describe('the app server', () => {
     await expect(client.readResource({ uri: 'ui://h5p-play/card-latest.html' })).rejects.toThrow(/not found/i)
     // One card is listed, beside the skill's SKILL.md (#280).
     expect((await client.listResources()).resources.map((resource) => resource.uri).sort()).toEqual(['skill://h5p-author/SKILL.md', uri])
-    expect(card.text).toContain("const SITE = 'https://missing-elements.github.io'")
+    // It frames the play page this server serves, on the origin it was asked at (#305).
+    const origin = new URL(address).origin
+    expect(card.text).toContain(`const SITE = '${origin}'`)
     expect(card.text).not.toContain('__SITE__')
-    expect(card._meta.ui.csp.frameDomains).toEqual(['https://missing-elements.github.io'])
-    expect(card._meta['openai/widgetCSP']).toMatchObject({ frame_domains: ['https://missing-elements.github.io'], redirect_domains: ['https://missing-elements.github.io'] })
+    expect(card._meta.ui.csp.frameDomains).toEqual([origin])
+    expect(card._meta['openai/widgetCSP']).toMatchObject({ frame_domains: [origin], redirect_domains: [origin, 'https://missing-elements.github.io'] })
     // It asks the chat's file store, and no address of ours.
     expect(card._meta.ui.csp.connectDomains).toEqual(card._meta['openai/widgetCSP'].connect_domains)
     expect(card._meta.ui.csp.connectDomains.join(' ')).not.toMatch(/missing-elements|localhost|127\.0\.0\.1/)
@@ -132,7 +135,7 @@ describe('the app server', () => {
     expect(card.text).not.toMatch(/callTool|h5p_card_log|Test report|console\./)
     // A card that changed has another address, which a chat keeps it by; the same card, the same.
     const other = await createApp({ site: 'https://example.org' })
-    const same = await createApp()
+    const same = await createApp({ site: origin })
     expect(other.cardUri).not.toBe(uri)
     expect(same.cardUri).toBe(uri)
   })
@@ -293,10 +296,11 @@ describe('the app server', () => {
     expect(textOf(wrong)).toMatch(/notes\.txt: this field takes \.mp4/)
   })
 
-  it('answers the endpoint and nothing else, and no body over 1 MB', async () => {
+  it('answers the endpoint and the play page, nothing else, and no body over 1 MB', async () => {
     const origin = new URL(address).origin
     expect((await fetch(`${origin}/`)).status).toBe(200)
-    expect((await fetch(`${origin}/h5p/play/`)).status).toBe(404)
+    expect((await fetch(`${origin}/h5p/play/`)).status).toBe(200)
+    expect((await fetch(`${origin}/h5p/build/`)).status).toBe(404)
     expect((await fetch(`${origin}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'h5p_play', arguments: { source: { ...QUIZ, title: 'x'.repeat(1024 * 1024) } } } }) })).status).toBe(413)
   })
 
@@ -324,6 +328,40 @@ describe('the app server', () => {
     // An address of another scheme has the origin "null", which would let the card open any such link.
     await expect(createApp({ build: 'javascript:alert(1)' })).rejects.toThrow(/build is not a web address/)
     await expect(createApp({ site: 'data:text/html,<p>x</p>' })).rejects.toThrow(/site is not a web address/)
+  })
+
+  it('frames the play page of the origin a request was sent to, as a proxy says it', async () => {
+    const app = await createApp()
+    expect(app.cardUri).toBeUndefined()
+    const cardAt = async (url: string) => {
+      const ask = async (method: string, params: unknown) => {
+        const response = await app.fetch(new Request(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }))
+        const text = await response.text()
+        return JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result
+      }
+      const { tools } = await ask('tools/list', {})
+      const uri = tools.find((tool: { name: string }) => tool.name === 'h5p_play')._meta['openai/outputTemplate']
+      return { uri, card: (await ask('resources/read', { uri })).contents[0] }
+    }
+    const one = await cardAt('https://lesson.example/mcp')
+    expect(one.card.text).toContain("const SITE = 'https://lesson.example'")
+    expect(one.card._meta.ui.csp.frameDomains).toEqual(['https://lesson.example'])
+    expect((await cardAt('https://other.example/mcp')).uri).not.toBe(one.uri)
+    await app.close()
+    // The command takes the scheme a proxy that ends TLS says, and the host the request names.
+    const card = await new Promise<string>((done, failed) => {
+      const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+      const request = httpRequest(address, { method: 'POST', headers: { host: 'public.example', 'x-forwarded-proto': 'https', 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'content-length': Buffer.byteLength(body) } }, (response) => {
+        let text = ''
+        response.on('data', (chunk: Buffer) => { text += chunk.toString() })
+        response.on('end', () => done(text))
+      })
+      request.on('error', failed)
+      request.end(body)
+    })
+    const listed = JSON.parse(card.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? card).result
+    const uri = listed.tools.find((tool: { name: string }) => tool.name === 'h5p_play')._meta['openai/outputTemplate']
+    expect(uri).toBe((await createApp({ site: 'https://public.example' })).cardUri)
   })
 
   it('takes the build page and the title as the command\'s options, and refuses an address that is not the web\'s', async () => {
@@ -358,7 +396,7 @@ describe('the app server', () => {
       // A link in the folder, to a file outside it, is not followed.
       await writeFile(join(carried, 'outside.md'), 'Not the skill.\n')
       await symlink(join(carried, 'outside.md'), join(references, 'linked.md'))
-      const app = await createApp({ version: '9.9.9', card: "<p>A host's card for __SITE__</p>", references })
+      const app = await createApp({ version: '9.9.9', card: "<p>A host's card for __SITE__</p>", references, site: 'https://host.example' })
       const ask = async (method: string, params: unknown) => {
         const response = await app.fetch(new Request('https://host.example/mcp', {
           method: 'POST',
@@ -369,7 +407,7 @@ describe('the app server', () => {
         return JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result
       }
       expect((await ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })).serverInfo.version).toBe('9.9.9')
-      expect((await ask('resources/read', { uri: app.cardUri })).contents[0].text).toBe("<p>A host's card for https://missing-elements.github.io</p>")
+      expect((await ask('resources/read', { uri: app.cardUri })).contents[0].text).toBe("<p>A host's card for https://host.example</p>")
       expect((await ask('tools/call', { name: 'h5p_types', arguments: { type: 'H5P.TrueFalse' } })).content[0].text).toContain("The host's own notes on a statement")
       // The list marks the types that have a file, and the host's folder has the one.
       const list: string = (await ask('tools/call', { name: 'h5p_types', arguments: {} })).content[0].text
@@ -394,6 +432,6 @@ describe('the app server', () => {
   it('writes down nothing of what it was asked', () => {
     // Every call above was made: all the command ever wrote is where it listens.
     expect(written.trim().split('\n')).toHaveLength(1)
-    expect(written).toMatch(/^h5p-mcp-app \S+ on http:\/\/127\.0\.0\.1:\d+\/mcp, framing https:\/\/missing-elements\.github\.io\n$/)
+    expect(written).toMatch(/^h5p-mcp-app \S+ on http:\/\/127\.0\.0\.1:\d+\/mcp, framing its own \/h5p\/play\/\n$/)
   })
 })

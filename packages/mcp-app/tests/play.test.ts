@@ -1,0 +1,142 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import * as verify from '@missing-elements/h5p-verify'
+import type { Browser } from 'playwright-core'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+// The play page this package ships, served by its command, in Chromium: as a tab opens it, framed by
+// a page that stands in for the card, and in the card itself (#305).
+
+const COMMAND = resolve(import.meta.dirname, '../bin/h5p-mcp-app.mjs')
+const META = { language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }] }
+const QUIZ = { ...META, type: 'H5P.TrueFalse', title: 'Boiling point', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } }
+const PICTURE = { ...META, type: 'H5P.Column', title: 'One picture', params: { content: [{ content: { library: 'H5P.Image', params: { file: { path: 'photo.png' }, alt: 'A dot' } } }] } }
+/** A picture of one pixel, which the build reads the size of. */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+
+let command: ChildProcess
+let origin: string
+let browser: Browser
+/** A stand-in chat at localhost, a secure context and another site than 127.0.0.1, and the card from 127.0.0.1. */
+let chat: Server
+let CHAT: string
+let CARD: string
+/** The page the stand-in chat serves next. */
+let chatPage = ''
+
+const link = (source: object) => `${origin}/h5p/play/#source=${encodeURIComponent(JSON.stringify(source))}`
+
+beforeAll(async () => {
+  command = spawn(process.execPath, [COMMAND, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  let written = ''
+  origin = await new Promise<string>((found, failed) => {
+    const read = (chunk: Buffer) => {
+      written += chunk.toString()
+      const at = /on (http:\/\/\S+)\/mcp/.exec(written)
+      if (at) found(at[1]!)
+    }
+    command.stdout!.on('data', read)
+    command.stderr!.on('data', read)
+    command.once('exit', (code) => failed(new Error(`the command ended with ${code}: ${written}`)))
+  })
+  // Served, not routed: Chromium's local network check refuses a routed page's frame of 127.0.0.1.
+  const card = (await readFile(resolve(import.meta.dirname, '../lib/card.html'), 'utf8')).replaceAll('__SITE__', origin).replaceAll('__BUILD__', origin)
+  chat = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(req.url === '/card' ? card : chatPage))
+  await new Promise<void>((done) => chat.listen(0, '127.0.0.1', done))
+  CHAT = `http://localhost:${(chat.address() as AddressInfo).port}/`
+  CARD = `http://127.0.0.1:${(chat.address() as AddressInfo).port}/card`
+  browser = await (verify as unknown as { launch: () => Promise<Browser> }).launch()
+})
+
+afterAll(async () => {
+  await browser?.close()
+  command?.kill()
+  chat?.close()
+})
+
+describe('the play page', () => {
+  it('is served with its files, and nothing outside its folder', async () => {
+    const bare = await fetch(`${origin}/h5p/play?theme=dark`, { redirect: 'manual' })
+    expect(bare.status).toBe(301)
+    expect(bare.headers.get('location')).toBe('/h5p/play/?theme=dark')
+    const page = await fetch(`${origin}/h5p/play/`)
+    expect(page.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(page.headers.get('cache-control')).toBe('no-cache')
+    const html = await page.text()
+    expect(html).toContain('<title>Play an H5P activity</title>')
+    expect(html).toMatch(/script-src 'self' 'sha256-[\w+/=]+'/)
+    const notice = await fetch(`${origin}/h5p/play/NOTICE.txt`)
+    expect(await notice.text()).toContain('GPL-3.0-only')
+    for (const away of ['%2e%2e/%2e%2e/package.json', '..%2F..%2Fpackage.json', 'missing.js']) {
+      expect((await fetch(`${origin}/h5p/play/${away}`)).status).toBe(404)
+    }
+  })
+
+  it('builds and plays the source in its link', async () => {
+    const page = await browser.newPage()
+    try {
+      await page.goto(link(QUIZ))
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(await page.textContent('#title')).toBe('Boiling point')
+      expect(await page.getAttribute('#download', 'href')).toMatch(/^blob:/)
+      // The build page is missing-elements.github.io's wherever this page is, with the same source.
+      expect(await page.getAttribute('#edit', 'href')).toBe(`https://missing-elements.github.io/h5p/build/${new URL(link(QUIZ)).hash}`)
+      expect(page.frames().length).toBeGreaterThan(1)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('framed, asks its parent for the file the source names and builds with the one it gives', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = `<!doctype html><iframe src="${link(PICTURE)}" style="width:800px;height:600px"></iframe><script>
+          window.heard = []
+          addEventListener('message', (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            window.heard.push({ type: event.data.type, names: event.data.names, title: event.data.title, state: event.data.state })
+            if (event.data.type !== 'needs-files') return
+            const bytes = Uint8Array.from(atob('${PNG}'), (char) => char.charCodeAt(0))
+            const file = new File([bytes], 'IMG_1.png', { type: 'image/png' })
+            event.source.postMessage({ source: 'h5p-play-host', type: 'files', files: [file] }, '*')
+          })
+        </script>`
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.type === "built") && window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      const heard = await page.evaluate('window.heard') as { type: string, names?: string[], title?: string, state?: string }[]
+      expect(heard.find((message) => message.type === 'needs-files')?.names).toEqual(['photo.png'])
+      expect(heard.find((message) => message.type === 'built')?.title).toBe('One picture')
+      expect(heard.some((message) => message.type === 'status' && message.state === 'ready')).toBe(true)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('plays in the card, in a chat that lets the card frame it', async () => {
+    const page = await browser.newPage({ viewport: { width: 760, height: 700 } })
+    try {
+      chatPage = `<!doctype html><iframe id="card" style="display:block;width:100%;height:300px;border:0"></iframe><script>
+        const card = document.getElementById('card')
+        addEventListener('message', (event) => {
+          const message = event.data
+          if (event.source !== card.contentWindow || message?.jsonrpc !== '2.0') return
+          const say = (body) => card.contentWindow.postMessage({ jsonrpc: '2.0', ...body }, '*')
+          if (message.method === 'ui/initialize') say({ id: message.id, result: { protocolVersion: message.params.protocolVersion, hostInfo: { name: 'stand-in', version: '0' }, hostCapabilities: { openLinks: {} }, hostContext: { theme: 'light' } } })
+          else if (message.method === 'ui/notifications/initialized') say({ method: 'ui/notifications/tool-input', params: { arguments: { source: ${JSON.stringify(QUIZ).replace(/</g, '\\u003c')} } } })
+          else if (message.method === 'ui/notifications/size-changed') card.style.height = message.params.height + 'px'
+        })
+        card.src = ${JSON.stringify(CARD)}
+      </script>`
+      await page.goto(CHAT)
+      await expect.poll(() => page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`)), { timeout: 30_000 }).toBeTruthy()
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(await played.textContent('#title')).toBe('Boiling point')
+    } finally {
+      await page.close()
+    }
+  })
+})

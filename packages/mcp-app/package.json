@@ -1,0 +1,70 @@
+{
+  "name": "@missing-elements/h5p-mcp-app",
+  "version": "0.1.0",
+  "description": "The app server of H5P Author MCP by Missing Elements: an MCP server over HTTP for a chat app that shows a card in its reply, with the play page the card frames, on one domain. The activity is built and played in the person's browser; nothing is stored.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/missing-elements/h5p-toolkit.git",
+    "directory": "packages/mcp-app"
+  },
+  "homepage": "https://github.com/missing-elements/h5p-toolkit/tree/main/packages/mcp-app#readme",
+  "bugs": {
+    "url": "https://github.com/missing-elements/h5p-toolkit/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "h5p-mcp-app": "./bin/h5p-mcp-app.mjs"
+  },
+  "exports": {
+    ".": "./lib/app.mjs",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "dist"
+  ],
+  "keywords": [
+    "h5p",
+    "mcp",
+    "model-context-protocol",
+    "mcp-apps",
+    "chatgpt",
+    "elearning",
+    "quiz",
+    "ai"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "test": "pnpm --filter @missing-elements/h5p-offline-player build && pnpm --filter @missing-elements/h5p-runtime build && pnpm --filter @missing-elements/h5p-author exec node scripts/copy-skill.mjs && vite build && vitest run",
+    "typecheck": "pnpm --filter @missing-elements/h5p-verify --filter @missing-elements/h5p-author run types && tsc -p tsconfig.json && tsc -p play/tsconfig.json",
+    "prepack": "vite build && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "prepublishOnly": "node -e \"if (!/^pnpm\\//.test(process.env.npm_config_user_agent || '')) { console.error('Publish with pnpm publish: npm would ship the workspace:^ dependency ranges as they are, and the package would not install.'); process.exit(1) }\" && node ../../scripts/published.mjs && pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@missing-elements/h5p-author": "workspace:^",
+    "@missing-elements/h5p-mcp": "workspace:^",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@missing-elements/h5p-libraries": "workspace:^",
+    "@missing-elements/h5p-offline-player": "workspace:^",
+    "@missing-elements/h5p-runtime": "workspace:^",
+    "@missing-elements/h5p-verify": "workspace:^",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^26.6.6",
+    "playwright-core": "^1.65.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -26,7 +26,7 @@ green.
 limit stops a hang; it does not time a test. The author's Node tests ran on vitest's 5 s a test,
 and a CI runner builds packages and writes bundles two to four times slower than a laptop: three
 tests failed there in three days, each at 5.0 s, each after the one before it got a number of its
-own. So embed, mcp, its Worker, the demo, the skills project, the author's Node project and the verifier each
+own. So embed, mcp, mcp-app, the demo, the skills project, the author's Node project and the verifier each
 set `testTimeout` and `hookTimeout` to 120 s in their config, and the author's browser project sets
 both to 180 s, for a build in Chromium and a play in the verifier. A test names its own only to ask
 for more, or where the time is what it tests. A package whose tests run in milliseconds keeps the

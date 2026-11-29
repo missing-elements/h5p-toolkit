@@ -221,6 +221,52 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2))
 
+  packages/mcp-app:
+    dependencies:
+      '@missing-elements/h5p-author':
+        specifier: workspace:^
+        version: link:../author
+      '@missing-elements/h5p-mcp':
+        specifier: workspace:^
+        version: link:../mcp
+      '@modelcontextprotocol/server':
+        specifier: ^2.4.0
+        version: 2.4.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@missing-elements/h5p-libraries':
+        specifier: workspace:^
+        version: link:../libraries
+      '@missing-elements/h5p-offline-player':
+        specifier: workspace:^
+        version: link:../player
+      '@missing-elements/h5p-runtime':
+        specifier: workspace:^
+        version: link:../runtime
+      '@missing-elements/h5p-verify':
+        specifier: workspace:^
+        version: link:../verify
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      playwright-core:
+        specifier: ^1.65.1
+        version: 1.65.1
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2))
+
   packages/normalize:
     dependencies:
       '@zip.js/zip.js':

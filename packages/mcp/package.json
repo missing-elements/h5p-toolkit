@@ -17,11 +17,10 @@
   },
   "type": "module",
   "bin": {
-    "h5p-mcp": "./bin/h5p-mcp.mjs",
-    "h5p-mcp-app": "./bin/h5p-mcp-app.mjs"
+    "h5p-mcp": "./bin/h5p-mcp.mjs"
   },
   "exports": {
-    "./app": "./lib/app.mjs",
+    "./answers": "./lib/answers.mjs",
     "./package.json": "./package.json"
   },
   "files": [
