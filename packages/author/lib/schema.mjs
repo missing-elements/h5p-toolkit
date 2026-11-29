@@ -47,7 +47,7 @@ function selectValues(field) {
 
 /**
  * @typedef {{ has?: (machineName: string) => boolean, sets?: string[], descriptions?: boolean, all?: boolean }} SchemaOptions
- *   `has` lists only sub-content the pack can build; `sets`, layout-set fields, as `a.b[].c`; `descriptions: false` omits each field's description; `all`, all texts
+ *   `has` lists only the sub-content the pack builds, given an option as listed (`H5P.Blanks 1.14`); `sets`, layout-set fields, as `a.b[].c`; `descriptions: false` omits each field's description; `all`, all texts
  */
 
 /**
@@ -74,8 +74,10 @@ function kind(field, options, drawn = false) {
       return values.length ? `${field.multiple ? 'some of' : 'one of'} ${values.map((value) => JSON.stringify(value)).join(' | ')}` : field.multiple ? 'list of values' : 'value'
     }
     case 'library': {
-      const names = [...new Set((field.options ?? []).map((/** @type {any} */ option) => String(typeof option === 'string' ? option : option?.name).split(' ')[0]))]
-      return `sub-content: ${names.filter((name) => !options.has || options.has(name)).join(' | ')}`
+      /** @type {string[]} */
+      const listed = (field.options ?? []).map((/** @type {any} */ option) => String(typeof option === 'string' ? option : option?.name))
+      const names = [...new Set(listed.filter((option) => !options.has || options.has(option)).map((option) => option.split(' ')[0]))]
+      return `sub-content: ${names.join(' | ')}`
     }
     case 'image':
       return 'image file'

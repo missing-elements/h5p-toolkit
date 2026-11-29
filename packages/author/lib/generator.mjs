@@ -175,6 +175,14 @@ export class ContentGenerator {
   }
 
   /**
+   * A library field's options the pack has at the minor listed, by name: the ones a site keeps.
+   * @param {any} field
+   */
+  kept(field) {
+    return [...new Set(libraryOptions(field).filter((each) => this.find(each.machineName, each.major)?.library.minorVersion === each.minor).map((each) => each.machineName))]
+  }
+
+  /**
    * The newest library in the pack with this machine name and, when given, this major — the
    * one the player serves for any minor of it.
    * @param {string} machineName
@@ -852,6 +860,12 @@ export class ContentGenerator {
     const entry = this.find(machineName, major)
     if (!entry) {
       this.report(`${path}.library`, `the library pack has no ${machineName}${major === undefined ? '' : ` ${major}.x`}`)
+      return undefined
+    }
+    // H5P keeps a part only at the version its field lists (validateLibrary); a build writes the pack's.
+    const listed = field ? libraryOptions(field).find((each) => each.machineName === machineName && each.major === major) : undefined
+    if (listed && listed.minor !== entry.library.minorVersion) {
+      this.report(`${path}.library`, `${machineName} is listed here at ${listed.major}.${listed.minor} and the library pack has ${listed.major}.${entry.library.minorVersion}, which an H5P site removes from this field when it shows the content; this field takes ${this.kept(field).join(', ')}`)
       return undefined
     }
     if (this.saved) {
