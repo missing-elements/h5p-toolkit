@@ -212,8 +212,9 @@ function about(name: unknown, type: unknown, size?: number | string): void {
   if (parts.length) meta.textContent = parts.join(' · ')
 }
 
-// The build page, with the same source, where its problems can be fixed and its files chosen.
-edit.href = fix.href = `/h5p/build/${location.hash}`
+// The build page, with the same source: missing-elements.github.io's, wherever this page is served.
+const BUILD = 'https://missing-elements.github.io/h5p/build/'
+edit.href = fix.href = `${BUILD}${location.hash}`
 
 // The page's height for the parent, which sizes its frame to it.
 if (framed) new ResizeObserver(() => toParent({ type: 'height', height: Math.ceil(document.documentElement.getBoundingClientRect().height) })).observe(document.body)

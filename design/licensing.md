@@ -49,7 +49,7 @@ licences (MIT mostly, two MPL, two GPL-3.0), so its `license` field says `SEE LI
 libraries.txt` and that file lists every one.
 
 The VS Code extension is MIT and carries the runtime and the libraries as separate files beside its
-bundle, as the embed package's site and h5p-mcp's play page (`dist/play/`, with a `NOTICE.txt` of its own) do; its `NOTICE.txt`, written by its build, says which file is
+bundle, as the embed package's site and h5p-mcp-app's play page (`dist/play/`, with a `NOTICE.txt` of its own) do; its `NOTICE.txt`, written by its build, says which file is
 what, with the versions carried.
 
 **The setups are named, both are self-hosting, and Install comes first.** The player's main benefit

@@ -1,6 +1,6 @@
 # Layout
 
-A pnpm workspace of ten packages and two apps. Nine packages are published to npm; the VS Code
+A pnpm workspace of eleven packages and two apps. Ten packages are published to npm; the VS Code
 extension is a `.vsix`. Paths in `design/` are relative to their part: `src/…` and `scripts/…`
 mean the player's unless a file says otherwise. `dist/`, `types/`, the player's `public/` and the
 runtime's `index.js` are generated and not in git.
@@ -36,9 +36,10 @@ packages/author/       a playable .h5p from a short source: lib/build.mjs both b
                        scripts/ the skill's sync and copy, and build-tool.mjs the command line
                        as one file (dist/)
 packages/mcp/          the local MCP server: bin/h5p-mcp.mjs the command, lib/server.mjs its four
-                       tools, lib/folders.mjs the folders it may use; and the app server:
-                       bin/h5p-mcp-app.mjs, lib/app.mjs the handler, lib/card.html its card,
-                       play/ the page it frames, built into dist/play/
+                       tools, lib/folders.mjs the folders it may use, lib/answers.mjs what
+                       both servers say (`./answers`)
+packages/mcp-app/      the app server: bin/h5p-mcp-app.mjs the command, lib/app.mjs the handler,
+                       lib/card.html its card, play/ the page it frames, built into dist/play/
 packages/cmi5/         the element as a cmi5 AU: src/index.ts startCmi5, src/client.ts the protocol
 packages/embed/        site/ the embed page and the SCORM page; lib/build.mjs the site,
                        lib/scorm*.mjs the SCORM zip in Node and in a page; scorm/ its launch page

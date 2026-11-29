@@ -1,0 +1,282 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { McpServer, ResourceNotFoundError, ResourceTemplate, createMcpHandler } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+import { SourceError, buildPackage } from '@missing-elements/h5p-author'
+import { SOURCE_PROPERTIES, TYPES, answer, heldLines, refusal, skillCatalog, typeAnswers } from '@missing-elements/h5p-mcp/answers'
+
+/**
+ * The app server (#210, #270): an MCP server over HTTP for a chat that shows a card in its reply.
+ * It stores and logs nothing, and an attached file never reaches it: the card asks the chat for it.
+ *
+ * @typedef {object} AppOptions
+ * @property {string} [site] the origin of the site whose play page the card frames; by default the origin each request was sent to, where the command serves the page
+ * @property {string} [build] the build page's address, which a chat with no card hands the source to and the card may open; missing-elements.github.io's by default
+ * @property {string} [title] the name the server gives itself, which a chat shows; `H5P Author MCP by Missing Elements` by default
+ * @property {string} [libraries] the pack's `parts/` folder to check with; the installed pack by default
+ * @property {string} [references] the folder of the author package's type files and brief, its `references/`, with the skill's `SKILL.md` and `LICENSE` beside it, as in the package; the installed package's by default
+ * @property {string} [card] the card's text, `lib/card.html`; read from beside this file by default
+ * @property {string} [version] the version the server names itself with; this package's by default
+ */
+
+const BUILD = 'https://missing-elements.github.io/h5p/build/'
+/** Origins with a card of their own at a time: the Host header is the sender's to write. */
+const SITES_HELD = 16
+const TITLE = 'H5P Author MCP by Missing Elements'
+
+/** A source is text: a body past this is refused before it is read whole. */
+const MOST = 1024 * 1024
+
+const INSTRUCTIONS = `Makes an H5P activity and plays it in the chat, built in the person's browser. Nothing is stored.
+1. The content type is chosen with the person: where their request names none, ask which, and ask nothing else. h5p_types with no type lists them.
+2. Call h5p_types with the type and write the source from its notes, example and fields: only what differs from the defaults.
+3. Call h5p_play with the source. Where it lists problems, fix each at its path and call it again.
+Files the person attached (videos, recordings, pictures), in this message or earlier in the chat: name each in the source by its file name, and pass every one of them in files, however many. Do not open, read or analyse them yourself, with code or otherwise: pass them as they are, since nothing here needs what is in them.
+The author and the licence are what the person gave; otherwise the name you know them by, or "Unknown", and the licence "U".
+The card has the download of the .h5p file: give no link of your own, only an address h5p_play's answer gives.`
+
+const PLAY = `Checks an H5P activity's source and plays the activity in the chat, built in the person's browser, with a download of the .h5p file. The source is as h5p_types describes it for its type, its params holding only what differs from the type's defaults. A source with problems is refused, each problem named by its path. Nothing is stored.`
+
+/**
+ * The files attached in the chat, each as ChatGPT's reference writes one (`openai/fileParams`), in a
+ * list: one call carried three (#301). Shown as the field's schema, not enforced, as `source` is.
+ */
+const FILES = {
+  type: 'array',
+  description: 'Every file attached in the chat that the source names (videos, recordings, pictures), in this message or earlier: give each attachment itself, by its file id. Leave it out where there is none.',
+  items: {
+    type: 'object',
+    properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },
+    required: ['download_url', 'file_id'],
+    additionalProperties: false
+  }
+}
+
+/** MCP Apps' name for a chat's cards, and the kind of card this server's is. */
+const UI = 'io.modelcontextprotocol/ui'
+const CARD_TYPE = 'text/html;profile=mcp-app'
+
+/**
+ * Whether the chat draws this server's card (#276): a boolean on protocol 2026-07-28, which sends
+ * capabilities in each request; null on 2025 ones, which say it once, and we keep no session.
+ * @param {unknown} capabilities
+ * @returns {boolean | null}
+ */
+function drawsCards(capabilities) {
+  if (!capabilities || typeof capabilities !== 'object') return null
+  const ui = /** @type {{ extensions?: Record<string, { mimeTypes?: unknown } | undefined> }} */ (capabilities).extensions?.[UI]
+  return Array.isArray(ui?.mimeTypes) && ui.mimeTypes.includes(CARD_TYPE)
+}
+
+/**
+ * What a chat that draws no card gets instead (#276): h5p-author's route 4, the whole source and
+ * the build page's plain address, never a link holding the source: one wrong character breaks it.
+ * @param {string} build the build page's address
+ * @param {number} files how many files the source names, which the page asks the person for
+ */
+const handOver = (build, files) => `hand the activity over to be built in the person's browser: the whole source, once, in one json code block, and one line telling them to copy it, open ${build}, choose "Paste your chat's JSON", paste it into the box in place of the sample's, and press Build.${files ? ' Add that the page asks for the files the source names before it builds.' : ''} Give the page's address as it is, with nothing after it.`
+
+/** Where a chat keeps attached files, which the card asks from the person's browser: ChatGPT's, as seen in November 2026. */
+const FILE_HOSTS = ['https://*.blob.core.windows.net', 'https://files.oaiusercontent.com', 'https://*.oaiusercontent.com']
+
+/**
+ * What of the chat's reference to an attached file goes to the card: its id, and its name and type
+ * where they came. Not its address, which lets its holder read the file and a call could make up.
+ * @param {unknown} file
+ */
+function attached(file) {
+  if (!file || typeof file !== 'object') return null
+  const { file_id: id, mime_type: type, file_name: name } = /** @type {Record<string, unknown>} */ (file)
+  const text = (/** @type {unknown} */ value) => (typeof value === 'string' && value.trim() && value.length <= 512 ? value : undefined)
+  const fileId = text(id)
+  return fileId ? { file_id: fileId, mime_type: text(type), file_name: text(name) } : null
+}
+
+/**
+ * The attachments a call carried, each once by its id: a list, or one given alone.
+ * @param {unknown} files
+ */
+function attachments(files) {
+  /** @type {Map<string, NonNullable<ReturnType<typeof attached>>>} */
+  const byId = new Map()
+  for (const file of Array.isArray(files) ? files : [files]) {
+    const ref = attached(file)
+    if (ref && !byId.has(ref.file_id)) byId.set(ref.file_id, ref)
+  }
+  return [...byId.values()]
+}
+
+/**
+ * The app server, as a web-standard handler: `fetch(request)` answers one HTTP request. The MCP
+ * endpoint is `/mcp`; every other path is a 404. `cardUri` is the card's address where `site` is given.
+ * @param {AppOptions} [options]
+ */
+export async function createApp(options = {}) {
+  // A web address each: any other has the origin "null", which would let the card open any such link.
+  const web = (/** @type {string} */ address, /** @type {string} */ what) => {
+    const url = new URL(address)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error(`${what} is not a web address, as https://example.org: ${address}`)
+    return url
+  }
+  const fixed = options.site === undefined ? null : web(options.site, 'site').origin
+  // The build page is missing-elements.github.io's, wherever the play page is (#299).
+  const build = web(options.build ?? BUILD, 'build').href
+  const title = options.title ?? TITLE
+  // A Worker's bundle (#272) has no package folder for `import.meta` to find: it passes `version` and `card`.
+  const version = options.version ?? JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
+  const cardText = options.card ?? await readFile(new URL('./card.html', import.meta.url), 'utf8')
+  const about = typeAnswers({ libraries: options.libraries, references: options.references })
+  // Said as the server starts, not found out by whoever reads its answers.
+  await about.held()
+  // The h5p-author skill, served beside the tools to a chat that loads skills from a server
+  // (#280): its first build route is h5p_play. Read once, here; one catalog serves every request.
+  const skills = await skillCatalog({ references: options.references })
+
+  /**
+   * The card, its policy and the MCP handler for the site whose play page the card frames.
+   * @param {string} site
+   */
+  function forSite(site) {
+    const card = cardText.replaceAll('__SITE__', site).replaceAll('__BUILD__', new URL(build).origin)
+    // A chat keeps a card by its address, so a card that changed has another.
+    const cardUri = `ui://h5p-play/card-${createHash('sha256').update(card).digest('hex').slice(0, 12)}.html`
+    // The card's policy: the one site it frames, and the chat's file store, which it asks for the
+    // attached file. Written twice, as the MCP Apps specification places it and as ChatGPT reads it.
+    const cardMeta = {
+      ui: { csp: { frameDomains: [site], connectDomains: FILE_HOSTS, resourceDomains: FILE_HOSTS }, prefersBorder: true },
+      'openai/widgetCSP': { frame_domains: [site], connect_domains: FILE_HOSTS, resource_domains: FILE_HOSTS, redirect_domains: [...new Set([site, new URL(build).origin])] },
+      'openai/widgetDescription': 'Plays the H5P activity, built in the person\'s browser, with its download.'
+    }
+
+    function server() {
+      const mcp = new McpServer({ name: 'h5p-mcp-app', title, version }, { instructions: INSTRUCTIONS })
+
+      mcp.registerTool('h5p_types', {
+        title: 'H5P content types',
+        description: TYPES,
+        inputSchema: z.object({ type: z.string().optional().describe('A content type, as H5P.MultiChoice or "multiple choice"') }),
+        annotations: { readOnlyHint: true, openWorldHint: false }
+      }, async ({ type }) => {
+        if (!type) return answer(await about.list())
+        const text = await about.about(type)
+        return text === null ? refusal(`The library pack has no content type "${type}". h5p_types with no type lists them.`) : answer(text)
+      })
+
+      mcp.registerTool('h5p_play', {
+        title: 'Play an H5P activity',
+        description: PLAY,
+        inputSchema: z.object({
+          source: z.record(z.string(), z.unknown()).meta({ properties: SOURCE_PROPERTIES, description: 'The source, as h5p_types describes it for its type' }),
+          files: z.unknown().optional().meta(FILES)
+        }),
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        _meta: {
+          ui: { resourceUri: cardUri },
+          'openai/outputTemplate': cardUri,
+          'openai/fileParams': ['files'],
+          'openai/toolInvocation/invoking': 'Preparing the activity…',
+          'openai/toolInvocation/invoked': 'Ready to play'
+        }
+      }, async ({ source, files: attachedFiles }) => {
+        let result
+        try {
+          // The author package's check of the source alone: no file is looked for and none
+          // downloaded, here or anywhere, so a problem names nothing of this computer.
+          result = await buildPackage(source, undefined, { check: true, unread: true, libraries: options.libraries })
+        } catch (error) {
+          if (error instanceof SourceError) return refusal(`${error.message}\nFix each at its path and call h5p_play again.`)
+          // Not a problem of the source's, and its words may be of this computer: none are passed on.
+          return refusal('The check could not be run, through no fault of the source. Call h5p_play again in a moment.')
+        }
+        const files = result.unread
+        const came = attachments(attachedFiles)
+        // Attachments go to the card only for a source that names a file: one it does not name is not used.
+        const given = files.length ? came : []
+        const cards = drawsCards(mcp.server.getClientCapabilities())
+        const what = `${result.manifest.mainLibrary}, ${result.libraries.length} libraries`
+        const its = `Its file${files.length === 1 ? '' : 's'}, ${files.join(', ')}, ${files.length === 1 ? 'is' : 'are'} not checked here`
+        if (cards === false) {
+          // No card comes: the source, to the build page.
+          const lines = [`The activity is checked: ${what}. Nothing was stored. This chat draws no card, so ${handOver(build, files.length)}`]
+          if (files.length) lines.push(`${its}.`)
+          lines.push(...heldLines(result))
+          return answer(lines.join('\n'))
+        }
+        const lines = [`The activity is checked and plays in the card: ${what}. It is built in the person's browser; nothing was stored.`]
+        // A chat that did not say whether it draws cards: the way where it draws none, too.
+        if (cards === null) lines.push(`Where this chat draws no card, as a terminal or an editor's chat draws none, ${handOver(build, files.length)}`)
+        if (files.length) {
+          const one = files.length === 1
+          lines.push(given.length
+            ? `${its}: the card gets ${given.length > files.length ? `those the source names of the ${given.length} attachments` : given.length === 1 ? 'the attachment' : `the ${given.length} attachments`} in the person's browser${files.length > given.length ? ', and asks the person for any other' : ''}.`
+            : `${its}, and no attachment came with the call: the card asks the person to choose ${one ? 'it' : 'them'}. Where the person attached ${one ? 'it' : 'them'} in the chat, earlier too, call h5p_play again with every attachment in files.`)
+        } else if (came.length) {
+          const one = came.length === 1
+          lines.push(`${one ? 'An attachment' : `${came.length} attachments`} came with the call, and the source names no file, so ${one ? 'it is' : 'they are'} not used: name ${one ? 'it' : 'each'} in the source, as the type's notes say, to use ${one ? 'it' : 'them'}.`)
+        }
+        lines.push(...heldLines(result))
+        const text = lines.join('\n')
+        return {
+          ...answer(text),
+          // The attachments' ids for the card, in both parts of an answer a chat may hand it. The text
+          // too: a chat may give the model this part in its place (Claude Code 2.1.331, #276).
+          ...(given.length ? { structuredContent: { answer: text, files: files.length, attachments: given.map((ref) => ({ fileId: ref.file_id, ...(ref.file_name ? { fileName: ref.file_name } : {}) })) } } : {}),
+          // And the source, which a card drawn from the result alone, with no input, plays from
+          // (#276). Shown to the card, not the model. It came in the call; nothing of it is kept.
+          _meta: { 'h5p/source': source, ...(given.length ? { 'h5p/files': given } : {}) }
+        }
+      })
+
+      mcp.registerResource('h5p-play-card', cardUri, { title: 'H5P activity', mimeType: CARD_TYPE, _meta: cardMeta },
+        async (uri) => ({ contents: [{ uri: uri.href, mimeType: CARD_TYPE, text: card, _meta: cardMeta }] }))
+      // An earlier card's address gets this card (#278): a chat may ask for one from before the card
+      // changed (Grok did, "read-resource failed: 400"); ChatGPT keeps its card. Not listed.
+      mcp.registerResource('h5p-play-card-earlier', new ResourceTemplate('ui://h5p-play/card-{hash}.html', { list: undefined }), { title: 'H5P activity', mimeType: CARD_TYPE, _meta: cardMeta },
+        async (uri, { hash }) => {
+          if (typeof hash !== 'string' || !/^[0-9a-f]{12}$/.test(hash)) throw new ResourceNotFoundError(uri.href)
+          return { contents: [{ uri: uri.href, mimeType: CARD_TYPE, text: card, _meta: cardMeta }] }
+        })
+      skills?.attach(mcp)
+      return mcp
+    }
+
+    // Nothing is said of an error either: a message of the protocol's may quote what was sent.
+    return { cardUri, handler: createMcpHandler(() => server(), { maxRequestBodySize: MOST }) }
+  }
+
+  /** @type {Map<string, ReturnType<typeof forSite>>} */
+  const sites = new Map()
+  /** @param {string} site */
+  const held = (site) => {
+    let found = sites.get(site)
+    if (!found) {
+      found = forSite(site)
+      sites.set(site, found)
+      for (const [oldest, { handler }] of sites) {
+        if (sites.size <= SITES_HELD) break
+        sites.delete(oldest)
+        void handler.close()
+      }
+    }
+    return found
+  }
+
+  return {
+    version,
+    cardUri: fixed === null ? undefined : held(fixed).cardUri,
+    /**
+     * @param {Request} request
+     * @returns {Promise<Response>}
+     */
+    async fetch(request) {
+      const { pathname } = new URL(request.url)
+      // For whoever opens the address, and for a host that asks whether the server is up.
+      if (pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) return new Response(`${title}: the MCP endpoint is /mcp\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+      if (pathname !== '/mcp') return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+      // Said before a body is read, where its length is given; the handler holds one that gives none to the same bound.
+      if (Number(request.headers.get('content-length')) > MOST) return new Response('A request takes 1 MB at most\n', { status: 413, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+      return held(fixed ?? new URL(request.url).origin).handler.fetch(request)
+    },
+    close: async () => { await Promise.all([...sites.values()].map(({ handler }) => handler.close())) }
+  }
+}

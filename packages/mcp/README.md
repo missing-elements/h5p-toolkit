@@ -9,7 +9,7 @@ into its source too, to change it and build it again. No H5P site, server or acc
 It is a local [MCP](https://modelcontextprotocol.io) server: your app starts it on your computer,
 and it sends nothing to a server of ours. It needs Node 22 or newer, and Chrome or Edge for the
 check; without either, run `npx playwright install chromium` once. For a chat app on the web there
-is [the app server](#the-app-server-for-a-chat-app-on-the-web).
+is [`h5p-mcp-app`](../mcp-app/README.md).
 
 ## Add it to your app
 
@@ -73,63 +73,6 @@ same skill builds with these tools wherever they are connected.
   preview play the package from your computer.
 
 Your app sends your conversation to its model, as it does without this server.
-
-## The app server, for a chat app on the web
-
-The package has a second command, `h5p-mcp-app`: an MCP server over HTTP for a chat app that shows
-a card in its reply, ChatGPT first. The person asks for an activity, the reply plays it, and its
-`.h5p` is saved from there. A chat app on the web reaches it only at a public https address, so
-host it where one is served. To try it on your computer, run:
-
-```sh
-npx -y -p @missing-elements/h5p-mcp h5p-mcp-app --port 8787
-```
-
-Its endpoint is `/mcp`, with no sign-in. `--host` is the address it listens on, `127.0.0.1` by
-default, `--site` the origin whose play page the card frames, `--build` the build page a chat
-with no card is sent to, the site's `/h5p/build/` by default, and `--title` the name the server
-gives itself. It has two tools: `h5p_types`, as above, and `h5p_play`, which checks an activity's
-source and shows the card.
-
-- **The card frames the play page**, which builds the activity in the person's browser and plays
-  it there. The command serves the page at `/h5p/play/`: pass the server's own public origin as
-  `--site` to frame it. Without `--site`, the card frames
-  [missing-elements.github.io](https://missing-elements.github.io/h5p/)'s copy.
-- **The page is in the package**, as `dist/play/`: a folder any host can serve at any path, with
-  the runtime and the libraries beside it, as `NOTICE.txt` says.
-- **Where a chat does not let a card frame a page**, or gives the card no origin of its own, the
-  card asks the chat to open the same page in a new tab, and shows the page's link to copy in case none opens.
-- **A chat that draws no card** is answered with the way to the
-  [build page](https://missing-elements.github.io/h5p/build/): the model gives the source, and the
-  person pastes it there.
-
-What the server receives, and what it keeps:
-
-- A call of `h5p_play` brings it the activity's source, which it checks and gives back in its
-  answer for the card. A call of `h5p_types` brings it the name of a content type, or nothing.
-- It never receives a file. For each file attached in the chat, the chat sends a reference, an
-  address and an id. The server does not ask that address and does not pass it on: it hands the
-  ids to the card, which asks the chat for each file's address, and the person's browser fetches
-  the files from the chat's own store.
-- It stores nothing and logs nothing of a request. Whoever hosts it may log requests on their own
-  side: that is the host's to say.
-- A package up to about 8 MB is saved through the chat. A bigger one, with a video in it, is saved
-  by a tab of the play page, which fetches the video from the chat and builds the package again.
-
-A host that takes a web-standard handler serves the same server without the command:
-
-```js
-import { createApp } from '@missing-elements/h5p-mcp/app'
-
-const app = await createApp()
-export default { fetch: (request) => app.fetch(request) }
-```
-
-`createApp({ site, build, title, libraries, references, card, version })`: `site` is the origin
-whose play page the card frames, `build` the build page's address, which the card may open too,
-and `title` the server's name, as the command's options. A bundle has no package folder beside its code, so it names all it carries:
-`libraries`, the library pack's `parts/` folder, `references`, the author package's `references/`
-folder, `card`, the text of this package's `lib/card.html`, and `version`.
 
 ## Licence
 

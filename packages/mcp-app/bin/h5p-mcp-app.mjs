@@ -9,18 +9,18 @@ import { parseArgs } from 'node:util'
 const HELP = `Usage: h5p-mcp-app [--port <number>] [--host <address>] [--site <origin>] [--build <url>] [--title <name>]
 
 The app server of H5P Author MCP by Missing Elements: an MCP server over HTTP for a chat app
-that shows a card in its reply. Its endpoint is /mcp. It checks an activity's source and the
-card builds and plays the activity in the person's browser. It stores nothing, logs nothing
-of a request, and never asks for a file a person attached in the chat. It serves the play page
-the card frames at /h5p/play/: pass the server's own public origin as --site to frame that one.
+that shows a card in its reply. Its endpoint is /mcp, and the play page the card frames is at
+/h5p/play/ on the same origin. It checks an activity's source, and the card builds and plays
+the activity in the person's browser. It stores nothing, logs nothing of a request, and never
+asks for a file a person attached in the chat.
 
 Options:
   --port <number>   the port to listen on; 8787 by default, or PORT from the environment
   --host <address>  the address to listen on; 127.0.0.1 by default, 0.0.0.0 for every interface
-  --site <origin>   the site whose play page the card frames, this server's own or another's;
-                    https://missing-elements.github.io by default
+  --site <origin>   the site whose play page the card frames; by default the origin each
+                    request was sent to, as a proxy's X-Forwarded-Proto and Host say it
   --build <url>     the build page a chat with no card hands the source to;
-                    the site's /h5p/build/ by default
+                    https://missing-elements.github.io/h5p/build/ by default
   --title <name>    the name the server gives itself in a chat;
                     H5P Author MCP by Missing Elements by default
   --version
@@ -111,7 +111,9 @@ const listening = createServer(async (req, res) => {
     const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : /** @type {ReadableStream<Uint8Array>} */ (Readable.toWeb(req))
     const headers = new Headers()
     for (const [name, value] of Object.entries(req.headers)) if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)
-    const request = new Request(new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`), { method: req.method, headers, body, duplex: 'half' })
+    // Behind a proxy that ends TLS the scheme is the proxy's to say: the card frames this origin.
+    const scheme = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]?.trim() === 'https' ? 'https' : 'http'
+    const request = new Request(new URL(req.url ?? '/', `${scheme}://${req.headers.host ?? 'localhost'}`), { method: req.method, headers, body, duplex: 'half' })
     const response = await app.fetch(request)
     res.writeHead(response.status, Object.fromEntries(response.headers))
     if (!response.body) return void res.end()
@@ -126,7 +128,7 @@ const listening = createServer(async (req, res) => {
 })
 listening.listen(port, host, () => {
   const at = /** @type {import('node:net').AddressInfo} */ (listening.address())
-  console.log(`h5p-mcp-app ${app.version} on http://${at.address.includes(':') ? `[${at.address}]` : at.address}:${at.port}/mcp, framing ${values.site ?? 'https://missing-elements.github.io'}`)
+  console.log(`h5p-mcp-app ${app.version} on http://${at.address.includes(':') ? `[${at.address}]` : at.address}:${at.port}/mcp, framing ${values.site ?? 'its own /h5p/play/'}`)
 })
 const stop = () => {
   listening.close()

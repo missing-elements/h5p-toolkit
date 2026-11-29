@@ -47,7 +47,7 @@ jobs:
             }
           ' "$(npm --version)"
       - run: pnpm install --frozen-lockfile
-      # The author, verify, mcp and embed packages' prepublishOnly run browser tests, as ci.yml's
+      # The author, verify, mcp, mcp-app and embed packages' prepublishOnly run browser tests, as ci.yml's
       # test jobs do, and install Chromium the same way.
       - run: pnpm --filter @missing-elements/h5p-offline-player exec playwright install chromium
       # `publish` takes no --workspace-concurrency: pnpm stopped on it before publishing anything.

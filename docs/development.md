@@ -1,9 +1,9 @@
 # Development
 
-A pnpm workspace of ten packages and two apps:
+A pnpm workspace of eleven packages and two apps:
 
 - **`packages/`**: `player`, `runtime`, `libraries`, `normalize`, `verify`, `author`, `mcp`,
-  `cmi5`, `embed` and `vscode`.
+  `mcp-app`, `cmi5`, `embed` and `vscode`.
 - **`apps/demo`**: the demo site.
 - **`apps/skills`**: the tests of the agent skills, run from a project as a skill's user runs them:
   every h5p-author type file's example built and played, and the h5p-to-scorm commands run and

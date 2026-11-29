@@ -1,0 +1,73 @@
+# H5P Author MCP app server by Missing Elements
+
+`@missing-elements/h5p-mcp-app` plays H5P content in a chat app's reply, ChatGPT first. The person
+asks for an activity, the reply plays it, and its `.h5p` is saved from there. It is an
+[MCP](https://modelcontextprotocol.io) server over HTTP, and on the same origin it serves the play
+page the reply's card frames. The activity is built and played in the person's browser. For
+Claude Desktop and other apps on your computer, use [`h5p-mcp`](../mcp/README.md).
+
+A chat app on the web reaches the server only at a public https address, so host it where one is
+served. To try it on your computer, run:
+
+```sh
+npx -y @missing-elements/h5p-mcp-app --port 8787
+```
+
+Its endpoint is `/mcp`, with no sign-in, and the play page is at `/h5p/play/`. Its options:
+
+- `--host`: the address it listens on, `127.0.0.1` by default.
+- `--site`: the origin whose play page the card frames. By default, the origin each request was
+  sent to, with the scheme a proxy's `X-Forwarded-Proto` gives. Behind a proxy that rewrites
+  `Host`, pass the public origin.
+- `--build`: the build page a chat with no card is sent to,
+  [missing-elements.github.io's](https://missing-elements.github.io/h5p/build/) by default.
+- `--title`: the name the server gives itself.
+
+It has two tools: `h5p_types`, which lists the content types and says how to write each one, and
+`h5p_play`, which checks an activity's source and shows the card.
+
+- **The card frames the play page**, which builds the activity in the person's browser and plays
+  it there.
+- **The page is in the package**, as `dist/play/`: a folder any host can serve at any path. The
+  runtime and the libraries sit beside it, as its `NOTICE.txt` says.
+- **Where a chat does not let a card frame a page**, or gives the card no origin of its own, the
+  card asks the chat to open the same page in a new tab. It also shows the page's link to copy,
+  in case no tab opens.
+- **A chat that draws no card** is answered with the way to the build page: the model gives the
+  source, and the person pastes it there.
+
+What the server receives, and what it keeps:
+
+- A call of `h5p_play` brings it the activity's source, which it checks and gives back in its
+  answer for the card. A call of `h5p_types` brings it the name of a content type, or nothing.
+- It never receives a file. For each file attached in the chat, the chat sends a reference: an
+  address and an id. The server does not ask that address and does not pass it on. It hands the
+  ids to the card, which asks the chat for each file's address, and the person's browser fetches
+  the files from the chat's own store.
+- It stores nothing and logs nothing of a request. Whoever hosts it may log requests on their own
+  side: that is the host's to say.
+- A package up to about 8 MB is saved through the chat. A bigger one, with a video in it, is saved
+  by a tab of the play page, which fetches the video from the chat and builds the package again.
+
+A host that takes a web-standard handler serves the same server without the command:
+
+```js
+import { createApp } from '@missing-elements/h5p-mcp-app'
+
+const app = await createApp({ site: 'https://lessons.example' })
+export default { fetch: (request) => app.fetch(request) }
+```
+
+`createApp({ site, build, title, libraries, references, card, version })` takes the command's
+options: `site`, `build` and `title`. A handler that does not serve `dist/play/` itself names the
+`site` that does. A bundle has no package folder beside its code, so it names everything it
+carries: `libraries`, the library pack's `parts/` folder; `references`, the author package's
+`references/` folder; `card`, the text of this package's `lib/card.html`; and `version`.
+
+## Licence
+
+MIT. The H5P core runtime in `dist/play/` is GPL-3.0, and the H5P libraries there are under their
+own licences. Both are separate files, as `dist/play/NOTICE.txt` lists them.
+
+H5P is a trademark of H5P Group. This server is made by Missing Elements and is not affiliated with
+or endorsed by H5P Group.

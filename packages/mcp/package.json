@@ -17,17 +17,15 @@
   },
   "type": "module",
   "bin": {
-    "h5p-mcp": "./bin/h5p-mcp.mjs",
-    "h5p-mcp-app": "./bin/h5p-mcp-app.mjs"
+    "h5p-mcp": "./bin/h5p-mcp.mjs"
   },
   "exports": {
-    "./app": "./lib/app.mjs",
+    "./answers": "./lib/answers.mjs",
     "./package.json": "./package.json"
   },
   "files": [
     "bin",
-    "lib",
-    "dist"
+    "lib"
   ],
   "keywords": [
     "h5p",
@@ -39,11 +37,10 @@
     "ai"
   ],
   "scripts": {
-    "test": "pnpm --filter @missing-elements/h5p-offline-player build && pnpm --filter @missing-elements/h5p-runtime build && pnpm --filter @missing-elements/h5p-author exec node scripts/copy-skill.mjs && vite build && vitest run",
-    "typecheck": "pnpm --filter @missing-elements/h5p-verify --filter @missing-elements/h5p-author run types && tsc -p tsconfig.json && tsc -p play/tsconfig.json",
-    "prepack": "vite build && node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
-    "prepublishOnly": "node -e \"if (!/^pnpm\\//.test(process.env.npm_config_user_agent || '')) { console.error('Publish with pnpm publish: npm would ship the workspace:^ dependency ranges as they are, and the package would not install.'); process.exit(1) }\" && node ../../scripts/published.mjs && pnpm typecheck && pnpm test",
-    "build": "vite build"
+    "test": "pnpm --filter @missing-elements/h5p-offline-player build && pnpm --filter @missing-elements/h5p-author exec node scripts/copy-skill.mjs && vitest run",
+    "typecheck": "pnpm --filter @missing-elements/h5p-verify --filter @missing-elements/h5p-author run types && tsc -p tsconfig.json",
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "prepublishOnly": "node -e \"if (!/^pnpm\\//.test(process.env.npm_config_user_agent || '')) { console.error('Publish with pnpm publish: npm would ship the workspace:^ dependency ranges as they are, and the package would not install.'); process.exit(1) }\" && node ../../scripts/published.mjs && pnpm typecheck && pnpm test"
   },
   "dependencies": {
     "@missing-elements/h5p-author": "workspace:^",
@@ -52,14 +49,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@missing-elements/h5p-libraries": "workspace:^",
-    "@missing-elements/h5p-offline-player": "workspace:^",
-    "@missing-elements/h5p-runtime": "workspace:^",
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^26.6.6",
     "playwright-core": "^1.65.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
     "vitest": "^5.1.0"
   },
   "engines": {

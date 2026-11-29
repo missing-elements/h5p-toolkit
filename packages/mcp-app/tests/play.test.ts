@@ -82,6 +82,8 @@ describe('the play page', () => {
       await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
       expect(await page.textContent('#title')).toBe('Boiling point')
       expect(await page.getAttribute('#download', 'href')).toMatch(/^blob:/)
+      // The build page is missing-elements.github.io's wherever this page is, with the same source.
+      expect(await page.getAttribute('#edit', 'href')).toBe(`https://missing-elements.github.io/h5p/build/${new URL(link(QUIZ)).hash}`)
       expect(page.frames().length).toBeGreaterThan(1)
     } finally {
       await page.close()

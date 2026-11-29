@@ -4,8 +4,9 @@
 local MCP server over standard input and output that builds a package onto the person's disk,
 checks it, and opens it in their browser, or reads one back to change it. It is for apps with no
 shell, Claude Desktop first; in an app with a shell, the skill and `npx` build already. The
-package's second command, `h5p-mcp-app`, is the server for a chat app on the web: *The app server*,
-below.
+server for a chat app on the web is `packages/mcp-app`, `@missing-elements/h5p-mcp-app`: *The app
+server*, below. It is a package of its own (#305), so the local server ships no page and the app
+no browser driver; it takes what both say from this package's `./answers`.
 
 - **It holds no rules of its own.** What both servers say alike, the content types, a source's
   fields, a build's notes and outline, is `lib/answers.mjs`. The build, the read, their checks, the outline and the
@@ -102,7 +103,7 @@ Not built yet: the MCP registry's `server.json` and Claude Desktop's one-click b
 
 ## The app server
 
-`h5p-mcp-app` (`lib/app.mjs`, #210, #270) is an MCP server over HTTP for a chat app that shows a
+`h5p-mcp-app` (`packages/mcp-app`, `lib/app.mjs`, #210, #270) is an MCP server over HTTP for a chat app that shows a
 card in its reply, ChatGPT first: the person asks for an activity, the reply plays it, and its
 `.h5p` is saved from there. `createApp()`, the package's `./app`, is a web-standard handler,
 `fetch(request)`, so a host that runs Node, or one that takes such a handler, serves it; the
@@ -160,7 +161,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
   the person for the rest while they were on their way. A file that does not come is said by its
   name, and the page asks the person for it.
 - **The card is the play page's way to the chat, and holds nothing of the activity.**
-  `lib/card.html` frames `/h5p/play/` of its site, the org site's by default, with the source in
+  `lib/card.html` frames `/h5p/play/` of its site, by default its own origin, with the source in
   its fragment; the page
   builds and plays in the person's browser, and its rules are below, under *The play page*. The card gives it
   what only the chat has, by the page's messages: each attached file's address, asked of the chat
@@ -228,18 +229,18 @@ command is that handler on a port. Its endpoint is `/mcp`.
   by a stand-in card that hands it a file, and in the card itself; in ChatGPT itself ran the
   probe's card, which this one is without its test parts.
 
-- **A host runs `createApp()`, the package's `./app`, with its own site and name.** It takes the
-  play page's `site`, the `build` page a chat with no card is sent to, which the card may open
-  too, and the server's `title`; and, for a bundle such as a Cloudflare Worker, what
+- **A host runs `createApp()`, the package's main export, with its own site and name.** It takes
+  the play page's `site`, the `build` page a chat with no card is sent to, missing-elements.github.io's
+  by default, which the card may open too, and the server's `title`; and, for a bundle such as a Cloudflare Worker, what
   `import.meta` cannot find there: `version`, `card`, `references` and `libraries`, the pack's
   `parts/` folder. No deployment of it is
   kept in this repository.
 
 ## The play page
 
-`play/`: the page the card frames, built by `vite build` into `dist/play/` with the player, its
-runtime and the library pack beside it, which the package ships and `h5p-mcp-app` serves at
-`/h5p/play/` (#305). It came from missing-elements.github.io, whose copy and another site's were
+`packages/mcp-app/play/`: the page the card frames, built by `vite build` into `dist/play/` with
+the player, its runtime and the library pack beside it, which the package ships and `h5p-mcp-app`
+serves at `/h5p/play/` (#305). Its build page link is missing-elements.github.io's, wherever it is. It came from missing-elements.github.io, whose copy and another site's were
 the same file, so a change to the card's protocol took three pull requests.
 
 - **Its look is the site's, unchanged.** `play.css` holds the site's rules the page uses, word for
@@ -249,8 +250,9 @@ the same file, so a change to the card's protocol took three pull requests.
 - **A host serves the folder as it is, at any path.** Its addresses are relative, the theme script
   is allowed by its hash, and `NOTICE.txt` says which file is under which licence: the runtime and
   the libraries are separate files beside the page, as in the VS Code extension.
-- **`--site` stays the card's knob.** `createApp()` writes the site into the card once, and a server
-  does not know its public address before a request, so a host that frames its own page passes it.
+- **The card frames the page on the origin the request came to**, unless a host names `site`, as
+  a Worker that serves no page does. The command takes the scheme from `X-Forwarded-Proto`, for a
+  proxy that ends TLS, and a card per origin is held for 16 at most, since `Host` is the sender's.
 - **It builds a link's `#source=` in the browser, as the build page does, and nothing leaves the
   browser.** Framed, it tells the parent its height and each state, in words a screen reader is
   told too, and gives it the built file, which a parent that may not let the frame download can
