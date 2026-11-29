@@ -330,6 +330,25 @@ describe('the app server', () => {
     await expect(createApp({ site: 'data:text/html,<p>x</p>' })).rejects.toThrow(/site is not a web address/)
   })
 
+  it('names the card\'s own origin only where a host gives one, in both places a chat reads it', async () => {
+    const cardOf = async (options: Parameters<typeof createApp>[0]) => {
+      const app = await createApp({ site: 'https://lesson.example', ...options })
+      const response = await app.fetch(new Request('https://lesson.example/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: app.cardUri } }) }))
+      const text = await response.text()
+      await app.close()
+      return { uri: app.cardUri, meta: JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result.contents[0]._meta }
+    }
+    const none = await cardOf({})
+    expect(none.meta.ui.domain).toBeUndefined()
+    expect(none.meta).not.toHaveProperty('openai/widgetDomain')
+    const named = await cardOf({ domain: 'https://lesson.example' })
+    expect(named.meta.ui.domain).toBe('https://lesson.example')
+    expect(named.meta['openai/widgetDomain']).toBe('https://lesson.example')
+    // A chat keeps a card by its address: a card given an origin has another.
+    expect(named.uri).not.toBe(none.uri)
+    await expect(createApp({ domain: 'two words' })).rejects.toThrow(/domain is not a card's origin/)
+  })
+
   it('frames the play page of the origin a request was sent to, as a proxy says it', async () => {
     const app = await createApp()
     expect(app.cardUri).toBeUndefined()
@@ -364,8 +383,8 @@ describe('the app server', () => {
     expect(uri).toBe((await createApp({ site: 'https://public.example' })).cardUri)
   })
 
-  it('takes the build page and the title as the command\'s options, and refuses an address that is not the web\'s', async () => {
-    const other = spawn(process.execPath, [COMMAND, '--port', '0', '--build', 'https://tools.example/h5p/build/', '--title', 'A Lesson'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  it('takes the build page, the title and the card\'s origin as the command\'s options, and refuses an address that is not the web\'s', async () => {
+    const other = spawn(process.execPath, [COMMAND, '--port', '0', '--build', 'https://tools.example/h5p/build/', '--title', 'A Lesson', '--domain', 'https://card.example'], { stdio: ['ignore', 'pipe', 'pipe'] })
     try {
       let said = ''
       const at = await new Promise<string>((found) => other.stdout!.on('data', (chunk: Buffer) => {
@@ -374,6 +393,12 @@ describe('the app server', () => {
         if (match) found(match[1]!)
       }))
       expect(await (await fetch(`${at}/`)).text()).toBe('A Lesson: the MCP endpoint is /mcp\n')
+      const ask = async (method: string, params: unknown) => {
+        const text = await (await fetch(`${at}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).text()
+        return JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result
+      }
+      const uri = (await ask('tools/list', {})).tools.find((tool: { name: string }) => tool.name === 'h5p_play')._meta['openai/outputTemplate']
+      expect((await ask('resources/read', { uri })).contents[0]._meta.ui.domain).toBe('https://card.example')
     } finally {
       other.kill()
     }

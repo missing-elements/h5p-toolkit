@@ -23,6 +23,8 @@ Its endpoint is `/mcp`, with no sign-in, and the play page is at `/h5p/play/`. I
 - `--build`: the build page a chat with no card is sent to,
   [missing-elements.github.io's](https://missing-elements.github.io/h5p/build/) by default.
 - `--title`: the name the server gives itself.
+- `--domain`: the card's own origin, in the chat's own form. ChatGPT takes an origin, as
+  `https://lessons.example`, and asks for one to submit an app. None by default.
 
 It has two tools: `h5p_types`, which lists the content types and says how to write each one, and
 `h5p_play`, which checks an activity's source and shows the card.
@@ -59,8 +61,8 @@ const app = await createApp({ site: 'https://lessons.example' })
 export default { fetch: (request) => app.fetch(request) }
 ```
 
-`createApp({ site, build, title, libraries, references, card, version })` takes the command's
-options: `site`, `build` and `title`. A handler that does not serve `dist/play/` itself names the
+`createApp({ site, build, title, domain, libraries, references, card, version })` takes the command's
+options: `site`, `build`, `title` and `domain`. A handler that does not serve `dist/play/` itself names the
 `site` that does. A bundle has no package folder beside its code, so it names everything it
 carries: `libraries`, the library pack's `parts/` folder; `references`, the author package's
 `references/` folder; `card`, the text of this package's `lib/card.html`; and `version`.

@@ -6,7 +6,7 @@ import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import { parseArgs } from 'node:util'
 
-const HELP = `Usage: h5p-mcp-app [--port <number>] [--host <address>] [--site <origin>] [--build <url>] [--title <name>]
+const HELP = `Usage: h5p-mcp-app [--port <number>] [--host <address>] [--site <origin>] [--build <url>] [--title <name>] [--domain <origin>]
 
 The app server of H5P Author MCP by Missing Elements: an MCP server over HTTP for a chat app
 that shows a card in its reply. Its endpoint is /mcp, and the play page the card frames is at
@@ -23,6 +23,8 @@ Options:
                     https://missing-elements.github.io/h5p/build/ by default
   --title <name>    the name the server gives itself in a chat;
                     H5P Author MCP by Missing Elements by default
+  --domain <origin> the card's own origin, in the chat's own form: ChatGPT takes an origin,
+                    as https://example.org, and asks for one to submit an app; none by default
   --version
   -h, --help
 `
@@ -36,6 +38,7 @@ try {
       site: { type: 'string' },
       build: { type: 'string' },
       title: { type: 'string' },
+      domain: { type: 'string' },
       version: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' }
     }
@@ -71,7 +74,7 @@ const host = values.host ?? '127.0.0.1'
 
 // Loaded only now, so that --help and --version answer without loading the pack.
 const { createApp } = await import('../lib/app.mjs')
-const app = await createApp({ site: values.site, build: values.build, title: values.title })
+const app = await createApp({ site: values.site, build: values.build, title: values.title, domain: values.domain })
 
 const PLAY = '/h5p/play/'
 const PAGE = new URL('../dist/play/', import.meta.url)
