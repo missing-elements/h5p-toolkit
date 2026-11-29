@@ -69,6 +69,7 @@ export interface MountOptions {
 interface PendingFile {
   promise: Promise<Blob>
   resolve: (blob: Blob) => void
+  reject: (error: Error) => void
   timer: ReturnType<typeof setTimeout>
 }
 
@@ -308,8 +309,20 @@ class VirtualServer {
           return
 
         case 'file': {
-          this.files.set(message.pkgId, message.file)
+          // WebKit's worker under a cross-site frame cannot read a File posted to it (#309): the
+          // page then stores it whole, and the reader reads that copy.
           const pending = this.pendingFiles.get(message.pkgId)
+          if (!(await readable(message.file))) {
+            // A wait for it fails now, not at the timeout; the next reader finds the stored copy.
+            if (pending) {
+              clearTimeout(pending.timer)
+              this.pendingFiles.delete(message.pkgId)
+              pending.reject(new PlayerError('bad-archive', 'The picked file is being stored, as this browser does not let the worker read it'))
+            }
+            reply({ ok: true, type: 'ack', unreadable: true })
+            return
+          }
+          this.files.set(message.pkgId, message.file)
           if (pending) {
             clearTimeout(pending.timer)
             pending.resolve(message.file)
@@ -801,7 +814,9 @@ class VirtualServer {
     const settings = record && settingsOf(record, load.view)
     if (!record || !settings) throw new UnknownPackageError(pkgId)
 
-    const file = record.source.type === 'file' ? await this.fileFor(pkgId) : undefined
+    // A picked file the page stored whole is read from the store, with no File asked for (#309).
+    const stored = record.source.type === 'file' && (await new ChunkStore(pkgId).getArchiveMeta())?.complete === true
+    const file = record.source.type === 'file' && !stored ? await this.fileFor(pkgId) : undefined
     // A bundle registered to supply libraries is the host's choice, never the package's.
     const untrusted = settings.untrusted === true && record.role !== 'libraries'
     const { libraryPkgId, parts = [], superseded = [] } = settings
@@ -938,6 +953,7 @@ class VirtualServer {
     const request: PendingFile = {
       promise,
       resolve,
+      reject,
       timer: setTimeout(() => {
         // Forgotten as well as rejected: left in the map, this settled promise would answer every
         // later call and the page would never be asked again, even once it has the file.
@@ -953,6 +969,16 @@ class VirtualServer {
 }
 
 /* ------------------------------------------------------------------ helpers */
+
+/** Whether this worker can read a `File` a page posted to it. */
+async function readable(file: Blob): Promise<boolean> {
+  try {
+    await file.slice(0, 1).arrayBuffer()
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * What a load asked for: the settings under its key, or, for a frame an older element opened,

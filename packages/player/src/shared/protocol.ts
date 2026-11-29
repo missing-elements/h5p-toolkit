@@ -451,8 +451,11 @@ export type WorkerReply =
        */
       downgraded?: DowngradedLibrary[]
     }
-  /** `views`: the register named a load key and the worker kept the settings under it. */
-  | { ok: true; type: 'ack'; views?: true }
+  /**
+   * `views`: the register named a load key and the worker kept the settings under it.
+   * `unreadable`: the worker cannot read the `File` it was handed, so the page stores it (#309).
+   */
+  | { ok: true; type: 'ack'; views?: true; unreadable?: true }
   | { ok: true; type: 'downloaded-libraries'; pkgId: string | null }
   | { ok: false; code: ErrorCode; message: string; missingLibraries?: MissingLibraries }
 

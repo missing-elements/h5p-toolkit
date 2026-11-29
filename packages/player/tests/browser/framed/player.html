@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A player framed by another site</title>
+<body style="margin: 0">
+<script type="module">
+  // Plays what the test page posts, as a picked File, and answers with how the load ended.
+  import '/src/h5p-offline-player.ts'
+
+  addEventListener('message', async (event) => {
+    if (event.data?.type !== 'play-file') return
+    document.body.innerHTML = ''
+    const player = document.createElement('h5p-player')
+    player.style.height = '400px'
+    document.body.append(player)
+    const answer = (result) => parent.postMessage({ type: 'played', ...result }, '*')
+    player.addEventListener('ready', () => {
+      const frame = player.shadowRoot.querySelector('iframe').contentDocument
+      answer({ ok: true, drawn: !!frame?.querySelector('.h5p-offline-test') })
+    }, { once: true })
+    player.addEventListener('error', (error) => answer({ ok: false, code: error.detail.code, message: error.detail.message }), { once: true })
+    const bytes = await (await fetch(event.data.fixture)).arrayBuffer()
+    player.file = new File([bytes], event.data.name, { type: 'application/zip', lastModified: 1700000000000 })
+  })
+  parent.postMessage({ type: 'framed-ready' }, '*')
+</script>

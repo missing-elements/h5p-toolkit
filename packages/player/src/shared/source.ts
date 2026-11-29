@@ -317,7 +317,7 @@ class ChunkedHandle implements SourceHandle {
   private store: ChunkStore
 
   constructor(
-    readonly descriptor: Extract<SourceDescriptor, { type: 'chunked' }>,
+    readonly descriptor: Extract<SourceDescriptor, { type: 'chunked' | 'file' }>,
     readonly size: number,
     pkgId: string
   ) {
@@ -354,8 +354,8 @@ class FileHandle implements SourceHandle {
 }
 
 /**
- * Builds a handle from a persisted descriptor. A `file` descriptor needs the `File` itself, which
- * only the page holds — the caller fetches it from the page before calling this.
+ * Builds a handle from a persisted descriptor. A `file` descriptor needs the `File`, which only the
+ * page holds and the caller fetches from it first, or the copy the page stored for the worker.
  */
 export async function openSource(
   pkgId: string,
@@ -382,8 +382,11 @@ export async function openSource(
     }
 
     case 'file': {
-      if (!file) throw new PlayerError('bad-archive', 'The picked file is no longer available')
-      return new FileHandle(descriptor, file)
+      if (file) return new FileHandle(descriptor, file)
+      // Stored whole by the page where the worker could not read the File (#309).
+      const meta = await new ChunkStore(pkgId).getArchiveMeta()
+      if (meta?.complete) return new ChunkedHandle(descriptor, meta.size ?? meta.available, pkgId)
+      throw new PlayerError('bad-archive', 'The picked file is no longer available')
     }
   }
 }
