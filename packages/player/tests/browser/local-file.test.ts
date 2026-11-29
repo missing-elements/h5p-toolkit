@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import jobsWorkerSource from 'virtual:h5p-jobs-worker'
 import '../../src/h5p-offline-player'
+import { cacheNameFor } from '../../src/shared/chunk-store'
+import { filePkgId } from '../../src/shared/pkg-id'
+import type { FromJobsMessage } from '../../src/shared/protocol'
 import { FIXTURES, createPlayer, frameDocument, waitForSettled } from './utils'
 
 /**
@@ -50,6 +54,36 @@ describe('playing a picked file', () => {
     await secondSettled
 
     expect(second.pkgId).not.toBe(first.pkgId)
+  })
+
+  // Where the worker cannot read the File (WebKit, framed by another site: #309), the page stores
+  // it whole; the copy is read then, and here a File of the same id but blank bytes proves it.
+  it('plays a picked file from the copy stored for it, without reading the File', async () => {
+    const real = await pickFile(FIXTURES.basic, 'stored-copy.h5p')
+    const pkgId = await filePkgId(real)
+    await caches.delete(cacheNameFor(pkgId))
+    const url = URL.createObjectURL(new Blob([jobsWorkerSource], { type: 'text/javascript' }))
+    const jobs = new Worker(url)
+    try {
+      const ended = new Promise<FromJobsMessage>((resolve) =>
+        jobs.addEventListener('message', (event: MessageEvent<FromJobsMessage>) => {
+          if (event.data?.pkgId === pkgId && event.data.type !== 'progress') resolve(event.data)
+        })
+      )
+      const source = { type: 'file', name: real.name, size: real.size, lastModified: real.lastModified } as const
+      jobs.postMessage({ type: 'download', pkgId, source, file: real })
+      expect(await ended).toMatchObject({ type: 'done' })
+
+      const player = createPlayer()
+      const settled = waitForSettled(player)
+      player.file = new File([new Uint8Array(real.size)], real.name, { type: 'application/zip', lastModified: real.lastModified })
+      expect((await settled).ok).toBe(true)
+      expect(frameDocument(player).querySelector('.h5p-offline-test')).toBeTruthy()
+    } finally {
+      jobs.terminate()
+      URL.revokeObjectURL(url)
+      await caches.delete(cacheNameFor(pkgId))
+    }
   })
 
   it('reports a bad archive rather than hanging on it', async () => {

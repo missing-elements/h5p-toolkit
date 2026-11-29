@@ -308,6 +308,12 @@ class VirtualServer {
           return
 
         case 'file': {
+          // WebKit's worker under a cross-site frame cannot read a File posted to it (#309): the
+          // page then stores it whole, and the reader reads that copy.
+          if (!(await readable(message.file))) {
+            reply({ ok: true, type: 'ack', unreadable: true })
+            return
+          }
           this.files.set(message.pkgId, message.file)
           const pending = this.pendingFiles.get(message.pkgId)
           if (pending) {
@@ -801,7 +807,9 @@ class VirtualServer {
     const settings = record && settingsOf(record, load.view)
     if (!record || !settings) throw new UnknownPackageError(pkgId)
 
-    const file = record.source.type === 'file' ? await this.fileFor(pkgId) : undefined
+    // A picked file the page stored whole is read from the store, with no File asked for (#309).
+    const stored = record.source.type === 'file' && (await new ChunkStore(pkgId).getArchiveMeta())?.complete === true
+    const file = record.source.type === 'file' && !stored ? await this.fileFor(pkgId) : undefined
     // A bundle registered to supply libraries is the host's choice, never the package's.
     const untrusted = settings.untrusted === true && record.role !== 'libraries'
     const { libraryPkgId, parts = [], superseded = [] } = settings
@@ -953,6 +961,16 @@ class VirtualServer {
 }
 
 /* ------------------------------------------------------------------ helpers */
+
+/** Whether this worker can read a `File` a page posted to it. */
+async function readable(file: Blob): Promise<boolean> {
+  try {
+    await file.slice(0, 1).arrayBuffer()
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * What a load asked for: the settings under its key, or, for a frame an older element opened,

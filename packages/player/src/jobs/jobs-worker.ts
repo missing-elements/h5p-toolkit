@@ -179,8 +179,8 @@ async function run(message: Exclude<ToJobsMessage, { type: 'abort' }>): Promise<
 /* ------------------------------------------------------------------ download */
 
 /**
- * Downloads an archive into the chunk store, as a host ignoring `Range` forces the whole file
- * down. Resumes from the chunk-aligned watermark (`bytes=N-`); a `200` to that restarts.
+ * Stores an archive whole in the chunk store: a download from a host ignoring `Range`, resumed from
+ * the chunk-aligned watermark (`bytes=N-`; a `200` restarts), or a picked file a worker cannot read.
  */
 async function downloadArchive(
   pkgId: string,
@@ -189,9 +189,10 @@ async function downloadArchive(
   afresh = false,
   sha256?: string
 ): Promise<void> {
-  if (source.type !== 'chunked') {
-    throw new PlayerError('network', 'Only a chunked source is downloaded ahead of play')
+  if (source.type === 'range-http') {
+    throw new PlayerError('network', 'Only a chunked source or a picked file is stored ahead of play')
   }
+  const label = source.type === 'file' ? source.name : source.url
 
   const store = new ChunkStore(pkgId)
   const existing = await store.getArchiveMeta()
@@ -201,7 +202,7 @@ async function downloadArchive(
     // check, or an old player kept it) is checked now, and downloaded again if it fails.
     if (sha256 && existing.checked !== sha256) {
       try {
-        await checkHash(store, existing, sha256, source.url)
+        await checkHash(store, existing, sha256, label)
       } catch {
         await store.destroy()
         return downloadArchive(pkgId, source, signal, afresh, sha256)
@@ -214,31 +215,42 @@ async function downloadArchive(
   // Only whole chunks can be resumed from: a partial chunk may have been flushed mid-fill.
   let startOffset = existing ? Math.floor(existing.available / CHUNK_SIZE) * CHUNK_SIZE : 0
 
-  let response = await fetch(source.url, {
-    signal,
-    cache: 'no-store',
-    headers: startOffset > 0 ? { Range: `bytes=${startOffset}-` } : undefined
-  })
+  let body: ReadableStream<Uint8Array>
+  let totalSize: number | null
+  if (source.type === 'file') {
+    // This worker is the page's own, so it reads the File the Service Worker could not.
+    const file = files.get(pkgId)
+    if (!file) throw new PlayerError('bad-archive', 'The picked file is no longer available')
+    body = file.slice(startOffset).stream()
+    totalSize = file.size
+  } else {
+    let response = await fetch(source.url, {
+      signal,
+      cache: 'no-store',
+      headers: startOffset > 0 ? { Range: `bytes=${startOffset}-` } : undefined
+    })
 
-  if (startOffset > 0 && response.status !== 206) {
-    // The host ignored the resume request and is sending the whole file again.
-    startOffset = 0
-    if (response.status !== 200) {
-      response = await fetch(source.url, { signal, cache: 'no-store' })
+    if (startOffset > 0 && response.status !== 206) {
+      // The host ignored the resume request and is sending the whole file again.
+      startOffset = 0
+      if (response.status !== 200) {
+        response = await fetch(source.url, { signal, cache: 'no-store' })
+      }
     }
-  }
 
-  if (!response.ok && response.status !== 206) {
-    throw new PlayerError('network', `${source.url} returned ${response.status}`)
-  }
-  if (!response.body) {
-    throw new PlayerError('network', 'The archive response had no body')
-  }
+    if (!response.ok && response.status !== 206) {
+      throw new PlayerError('network', `${source.url} returned ${response.status}`)
+    }
+    if (!response.body) {
+      throw new PlayerError('network', 'The archive response had no body')
+    }
+    body = response.body
 
-  // The probe's size first: it was measured by a ranged request (`identity`), while a plain `GET`
-  // here may be answered with a compressing host's shorter length.
-  const declared = response.headers.get('content-length')
-  const totalSize = source.size ?? (declared ? Number(declared) + startOffset : null)
+    // The probe's size first: it was measured by a ranged request (`identity`), while a plain `GET`
+    // here may be answered with a compressing host's shorter length.
+    const declared = response.headers.get('content-length')
+    totalSize = source.size ?? (declared ? Number(declared) + startOffset : null)
+  }
 
   // Index the archive as it passes: a host ignoring `Range` would hold every entry hostage until
   // the central directory arrives. The Service Worker serves from what the scanner finds.
@@ -262,7 +274,7 @@ async function downloadArchive(
   })
 
   try {
-    await response.body.pipeThrough(indexer).pipeTo(
+    await body.pipeThrough(indexer).pipeTo(
       createChunkWriter({
         store,
         entry: ARCHIVE_ENTRY,
@@ -277,8 +289,10 @@ async function downloadArchive(
     // The whole archive has to land here — that is what a host without `Range` costs — so the
     // number that matters is the archive's size against what the browser gives the site.
     throw new QuotaError(
-      `${await quotaMessage('this package', totalSize)} Its host does not support partial ` +
-        'downloads, so the whole archive has to be stored before it can play.'
+      `${await quotaMessage('this package', totalSize)} ` +
+        (source.type === 'file'
+          ? 'In a page framed by another site this browser reads a picked file only from its storage, so the whole file has to be stored before it can play.'
+          : 'Its host does not support partial downloads, so the whole archive has to be stored before it can play.')
     )
   }
   await index.publish(true)
@@ -291,7 +305,7 @@ async function downloadArchive(
     return downloadArchive(pkgId, source, signal, true, sha256)
   }
   if (!meta?.complete) throw new PlayerError('bad-archive', 'The downloaded archive could not be kept in the browser storage')
-  if (sha256) await checkHash(store, meta, sha256, source.url)
+  if (sha256) await checkHash(store, meta, sha256, label)
   send({ type: 'done', pkgId })
 }
 

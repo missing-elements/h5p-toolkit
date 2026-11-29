@@ -649,7 +649,15 @@ export class H5PPlayerElement extends HTMLElement {
       const load: LoadRef = registered.ok && registered.type === 'ack' && registered.views ? { pkgId, view } : { pkgId }
 
       if (descriptor.type === 'file' && this.currentFile) {
-        await this.send({ type: 'file', pkgId, file: this.currentFile })
+        const handed = await this.send({ type: 'file', pkgId, file: this.currentFile })
+        if (signal.aborted) return
+        // A worker that cannot read the File (WebKit, framed by another site: #309) reads a copy
+        // the Jobs worker stores whole, as a download from a host without `Range` is stored.
+        if (handed.ok && handed.type === 'ack' && handed.unreadable) {
+          this.setState('downloading')
+          await this.runDownload(pkgId, descriptor, signal, 'download')
+          if (signal.aborted) return
+        }
       }
 
       // `?resume=1` and `?user=1` make the frame's boot script ask for the saved state and the

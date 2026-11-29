@@ -11,6 +11,12 @@ How a package's bytes reach the H5P runtime: the Service Worker's virtual file s
   and the element acts (`handleWorkerRequest`). With no client to answer, as for `need-file` after a
   restart, it posts to every window it controls, and only the element whose package it names acts.
   The element also hears the worker directly where the page itself is controlled.
+- **A picked file the Service Worker cannot read is stored whole, and read from there.** In WebKit
+  a worker under a page that another site frames cannot read a Blob the page posts to it
+  (`NotFoundError`); Chromium and Firefox can, and so can WebKit in a tab (#309). So `file` answers
+  `unreadable`, the element has the Jobs worker store the `File` as a download is stored
+  (`downloading`, then `indexing`), and the worker opens a picked file's stored copy before it
+  asks for the `File`. `tests/browser/cross-site-frame.test.ts` fails in WebKit without it.
 - **`SourceReader` overrides `createReadable`.** It hands the span to `streamSpan`, which is also
   what the Jobs worker reads an entry through. Without it zip.js walks an entry through
   `readUint8Array` in 64 kB steps: free `slice()` calls over a picked `File`, but one request each

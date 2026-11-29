@@ -134,6 +134,27 @@ describe('the Jobs worker', () => {
     }
   })
 
+  it('stores a picked File whole when asked to download it, for a Service Worker that cannot read it (#309)', async () => {
+    const pkgId = 'jobs-worker-file-copy-test'
+    await caches.delete(cacheNameFor(pkgId))
+    const bytes = new Uint8Array(await (await fetch(FIXTURES.basic)).arrayBuffer())
+    const file = new File([bytes], 'picked.h5p', { type: 'application/zip', lastModified: 1700000000000 })
+    const descriptor = { type: 'file', name: file.name, size: file.size, lastModified: file.lastModified } as const
+    const jobs = spawn()
+    try {
+      const ended = jobs.next((message) => message.pkgId === pkgId && message.type !== 'progress')
+      jobs.post({ type: 'download', pkgId, source: descriptor, file })
+      expect(await ended).toEqual({ type: 'done', pkgId })
+      // Opened with no File, as the Service Worker opens it: the stored copy, byte for byte.
+      const handle = await openSource(pkgId, descriptor)
+      expect(await handle.read({ start: 0, end: bytes.length - 1 })).toEqual(bytes)
+      expect((await PackageReader.open(pkgId, handle, { requireLibraries: false })).get('h5p.json')).toBeTruthy()
+    } finally {
+      jobs.dispose()
+      await caches.delete(cacheNameFor(pkgId))
+    }
+  })
+
   it('runs a job re-requested right after its abort, rather than dropping it as a duplicate', async () => {
     await caches.delete(cacheNameFor(PKG))
     const jobs = spawn()
