@@ -330,20 +330,30 @@ describe('the app server', () => {
     await expect(createApp({ site: 'data:text/html,<p>x</p>' })).rejects.toThrow(/site is not a web address/)
   })
 
-  it('names the card\'s own origin only where a host gives one, in both places a chat reads it', async () => {
+  it('names the card\'s own origin only where a host gives one, under both names, in the listing and on the card', async () => {
     const cardOf = async (options: Parameters<typeof createApp>[0]) => {
       const app = await createApp({ site: 'https://lesson.example', ...options })
-      const response = await app.fetch(new Request('https://lesson.example/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: app.cardUri } }) }))
-      const text = await response.text()
+      const ask = async (method: string, params: unknown) => {
+        const response = await app.fetch(new Request('https://lesson.example/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }))
+        const text = await response.text()
+        return JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result
+      }
+      // A chat takes a card's metadata from the listing or from the card itself, so both carry it.
+      const listed = (await ask('resources/list', {})).resources.find((resource: { uri: string }) => resource.uri === app.cardUri)._meta
+      const read = (await ask('resources/read', { uri: app.cardUri })).contents[0]._meta
       await app.close()
-      return { uri: app.cardUri, meta: JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result.contents[0]._meta }
+      return { uri: app.cardUri, metas: [listed, read] }
     }
     const none = await cardOf({})
-    expect(none.meta.ui.domain).toBeUndefined()
-    expect(none.meta).not.toHaveProperty('openai/widgetDomain')
+    for (const meta of none.metas) {
+      expect(meta.ui.domain).toBeUndefined()
+      expect(meta).not.toHaveProperty('openai/widgetDomain')
+    }
     const named = await cardOf({ domain: 'https://lesson.example' })
-    expect(named.meta.ui.domain).toBe('https://lesson.example')
-    expect(named.meta['openai/widgetDomain']).toBe('https://lesson.example')
+    for (const meta of named.metas) {
+      expect(meta.ui.domain).toBe('https://lesson.example')
+      expect(meta['openai/widgetDomain']).toBe('https://lesson.example')
+    }
     // A chat keeps a card by its address: a card given an origin has another.
     expect(named.uri).not.toBe(none.uri)
     await expect(createApp({ domain: 'two words' })).rejects.toThrow(/domain is not a card's origin/)
