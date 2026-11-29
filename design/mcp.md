@@ -229,6 +229,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
   by a stand-in card that hands it a file, and in the card itself; in ChatGPT itself ran the
   probe's card, which this one is without its test parts.
 
+- **The card names an origin of its own only where a host gives one** (#307), as `domain`: ChatGPT
+  asks for one to submit an app (`_meta.ui.domain`, an origin; `openai/widgetDomain` is its alias),
+  and MCP Apps leaves the value's form to each chat, so no default suits them all. The card's
+  address takes it into its hash.
 - **A host runs `createApp()`, the package's main export, with its own site and name.** It takes
   the play page's `site`, the `build` page a chat with no card is sent to, missing-elements.github.io's
   by default, which the card may open too, and the server's `title`; and, for a bundle such as a Cloudflare Worker, what
