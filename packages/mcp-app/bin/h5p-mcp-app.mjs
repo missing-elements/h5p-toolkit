@@ -50,7 +50,7 @@ if (values.help) {
 }
 if (values.version) {
   const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  process.stdout.write(`@missing-elements/h5p-mcp ${version}\n`)
+  process.stdout.write(`@missing-elements/h5p-mcp-app ${version}\n`)
   process.exit(0)
 }
 const port = Number(values.port ?? process.env.PORT ?? 8787)

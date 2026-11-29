@@ -7,7 +7,7 @@ import { contentTypes, lengthLine, openPack, schemaOf, sourceSchema, sourceType 
 
 /**
  * What both servers say alike: the local one over standard input and output (`server.mjs`) and the
- * app server over HTTP (`@missing-elements/h5p-mcp-app`, which imports this as `./answers`). None of it is this package's rule: each is the author's.
+ * app server over HTTP (`@missing-elements/h5p-mcp-app`, which imports this as `@missing-elements/h5p-mcp/answers`). None of it is this package's rule: each is the author's.
  */
 
 export const TYPES = `The H5P content types and how to write a source for one. With no type: the list, and how to write good content. With a type: its notes, a tested example and its fields. Read the type's answer before writing its source.`

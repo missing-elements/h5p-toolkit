@@ -174,9 +174,9 @@ function cannotStart(): Why | null {
  * another browser. The address carries the files' addresses, never the wish to save. */
 function elsewhere(why: Why): void {
   const given = Object.fromEntries(links)
-  // `location.origin` is the page's own even in a frame with no origin (2026-11-25), and a tab of
-  // its own off https is sent to https, where the player starts.
-  const origin = framed ? location.origin : location.origin.replace(/^http:/, 'https:')
+  // `location.origin` is the page's own even in a frame with no origin (2026-11-25). A tab is sent to
+  // https, where the player starts; a loopback address is secure on http already.
+  const origin = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? location.origin : location.origin.replace(/^http:/, 'https:')
   const address = `${origin}${location.pathname}${Object.keys(given).length ? fragmentWithLinks(ownFragment, given, false) : ownFragment}`
   elsewhereAddress.value = address
   elsewhereOpen.href = address

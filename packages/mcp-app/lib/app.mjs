@@ -252,10 +252,10 @@ export async function createApp(options = {}) {
     if (!found) {
       found = forSite(site)
       sites.set(site, found)
-      for (const [oldest, { handler }] of sites) {
+      // Dropped, not closed: a request still running on it finishes.
+      for (const oldest of sites.keys()) {
         if (sites.size <= SITES_HELD) break
         sites.delete(oldest)
-        void handler.close()
       }
     }
     return found

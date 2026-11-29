@@ -21,6 +21,7 @@
   },
   "exports": {
     ".": "./lib/app.mjs",
+    "./dist/*": "./dist/*",
     "./package.json": "./package.json"
   },
   "files": [

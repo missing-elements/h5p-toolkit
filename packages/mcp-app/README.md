@@ -15,6 +15,7 @@ npx -y @missing-elements/h5p-mcp-app --port 8787
 
 Its endpoint is `/mcp`, with no sign-in, and the play page is at `/h5p/play/`. Its options:
 
+- `--port`: the port it listens on, `8787` by default, or `PORT` from the environment.
 - `--host`: the address it listens on, `127.0.0.1` by default.
 - `--site`: the origin whose play page the card frames. By default, the origin each request was
   sent to, with the scheme a proxy's `X-Forwarded-Proto` gives. Behind a proxy that rewrites

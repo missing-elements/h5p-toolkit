@@ -200,7 +200,8 @@ function read(text: string): Node {
   return root
 }
 
-/** Where a text stops being JSON, or `null` for JSON, and for text with nothing in it. */
+/** Where a text stops being JSON, or `null` for JSON and for text with nothing in it; JSON nested
+ * past MAX_DEPTH is an error too, deeper than any source goes. */
 export function jsonError(text: string): JsonError | null {
   if (!text.trim()) return null
   try {
@@ -224,7 +225,7 @@ export function lineColumn(text: string, offset: number): { line: number; column
  * source, and where it starts in the text. Text with no fence is taken as it is.
  */
 export function unfence(text: string): { text: string; offset: number } {
-  const fenced = /^(\s*```[\w-]*\s*\n)([\s\S]*?)\n\s*```\s*$/.exec(text)
+  const fenced = /^(\s*```[\w-]*\s*\n)([\s\S]*?)\n[ \t]*```\s*$/.exec(text)
   return fenced ? { text: fenced[2], offset: fenced[1].length } : { text, offset: 0 }
 }
 

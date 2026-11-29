@@ -105,7 +105,7 @@ Not built yet: the MCP registry's `server.json` and Claude Desktop's one-click b
 
 `h5p-mcp-app` (`packages/mcp-app`, `lib/app.mjs`, #210, #270) is an MCP server over HTTP for a chat app that shows a
 card in its reply, ChatGPT first: the person asks for an activity, the reply plays it, and its
-`.h5p` is saved from there. `createApp()`, the package's `./app`, is a web-standard handler,
+`.h5p` is saved from there. `createApp()`, the package's main export, is a web-standard handler,
 `fetch(request)`, so a host that runs Node, or one that takes such a handler, serves it; the
 command is that handler on a port. Its endpoint is `/mcp`.
 
@@ -272,7 +272,7 @@ the same file, so a change to the card's protocol took three pull requests.
 - **A tab that only saves draws no player** (#104), and closes itself a few seconds after the save,
   counted only while it is seen and focused, since a question of the browser's may be over it.
   "Keep this tab open" stops it. It builds from files only, never from an address.
-- **Where the player cannot start, the page says so and offers a tab, or in a tab another
-  browser** (#116): blocked third-party storage, WebKit framed by another site, a sandbox with no
+- **Where the player cannot start, the page says so and offers a tab of its own, or, in a tab
+  already, another browser** (#116): blocked third-party storage, WebKit framed by another site, a sandbox with no
   origin, plain http, an app's built-in browser. Not a player without the worker: some activities
   would play in part (the owner, 2026-11-25).

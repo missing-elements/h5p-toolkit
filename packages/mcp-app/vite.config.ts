@@ -40,7 +40,7 @@ function licenceFiles(): Plugin {
         type: 'asset',
         fileName: 'NOTICE.txt',
         source: [
-          'The play page of @missing-elements/h5p-mcp, MIT. Beside it, as separate files:',
+          'The play page of @missing-elements/h5p-mcp-app, MIT. Beside it, as separate files:',
           `- the H5P core runtime, @missing-elements/h5p-runtime ${version(runtime)}, GPL-3.0-only: ${ASSETS}/runtime-LICENSE.txt and ${ASSETS}/runtime-NOTICE.txt;`,
           `- the H5P libraries (the .h5p parts), @missing-elements/h5p-libraries ${version(libraries)}, each under its own licence: ${ASSETS}/libraries-LICENSES.txt;`,
           `- the packages bundled into the page's script, with their licences: ${ASSETS}/play-page-LICENSES.txt.`,
