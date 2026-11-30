@@ -259,6 +259,19 @@ describe('content authored from semantics', () => {
     expect(wrong.problems).toEqual([{ path: 'params.content.library', message: 'H5P.Image is not one this field takes; it takes H5P.AdvancedText' }])
   })
 
+  // H5P keeps a part only at the version its field lists (#302): one the pack has at another minor is refused.
+  it('refuses sub-content the field lists at another minor than the pack has, and leaves out such a default', () => {
+    const IMAGE = { machineName: 'H5P.Image', minor: 1, semantics: [{ name: 'alt', type: 'text', optional: true }] }
+    const semantics = [{ name: 'content', type: 'library', options: ['H5P.AdvancedText 1.0', 'H5P.Image 1.1'] }]
+    const off = generate(semantics, { content: { library: 'H5P.AdvancedText', params: { text: 'Hello' } } }, [TEXT, IMAGE], STRICT)
+    expect(off.problems).toEqual([{ path: 'params.content.library', message: 'H5P.AdvancedText is listed here at 1.0 and the library pack has 1.1, which an H5P site removes from this field when it shows the content; this field takes H5P.Image' }])
+    expect(generate(semantics, { content: { library: 'H5P.Image', params: {} } }, [TEXT, IMAGE], STRICT).problems).toEqual([])
+    const task = { name: 'task', type: 'library', optional: true, default: { library: 'H5P.AdvancedText 1.0', params: { text: '<p>Given</p>' } }, options: ['H5P.AdvancedText 1.0'] }
+    const left = generate([task], undefined, [TEXT], STRICT)
+    expect(left.params.task).toBeUndefined()
+    expect(left.problems).toEqual([])
+  })
+
   it('shows sub-content with the library a field takes, every one where it takes several, and the one written by name (#172)', () => {
     const IMAGE = { machineName: 'H5P.Image', minor: 1, title: 'Image', semantics: [{ name: 'alt', type: 'text' }] }
     const { problems } = generate([

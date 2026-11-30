@@ -175,6 +175,18 @@ export class ContentGenerator {
   }
 
   /**
+   * Where a field lists a library at another minor than the pack has: a site removes such a part.
+   * @param {any} field
+   * @param {string} machineName
+   * @param {number} [major]
+   */
+  #offMinor(field, machineName, major) {
+    const listed = libraryOptions(field).find((each) => each.machineName === machineName && (major === undefined || each.major === major))
+    const entry = listed ? this.find(machineName, listed.major) : null
+    return listed && entry && entry.library.minorVersion !== listed.minor ? { major: listed.major, listed: listed.minor, minor: entry.library.minorVersion } : null
+  }
+
+  /**
    * A library field's options the pack has at the minor listed, by name: the ones a site keeps.
    * @param {any} field
    */
@@ -685,7 +697,11 @@ export class ContentGenerator {
         // as it does for an author who never opens it: what it would ask for stays unwritten.
         if (written === undefined && isObject(field.default) && typeof field.default.library === 'string') {
           if (this.lenient) return this.writtenLibrary(field.default, stack, path, null)
-          return this.#quietly(() => this.writtenLibrary(structuredClone(field.default), stack, path, null))
+          // One the pack has at another minor than listed is left out, as a site would remove it (#302).
+          const given = /^\s*(\S+?)(?:\s+(\d+)\.\d+)?\s*$/.exec(field.default.library)
+          if (!given || !this.#offMinor(field, given[1], given[2] === undefined ? undefined : Number(given[2]))) {
+            return this.#quietly(() => this.writtenLibrary(structuredClone(field.default), stack, path, null))
+          }
         }
         return optional ? undefined : this.missing(field, stack, path)
       case 'text':
@@ -863,9 +879,9 @@ export class ContentGenerator {
       return undefined
     }
     // H5P keeps a part only at the version its field lists (validateLibrary); a build writes the pack's.
-    const listed = field ? libraryOptions(field).find((each) => each.machineName === machineName && each.major === major) : undefined
-    if (listed && listed.minor !== entry.library.minorVersion) {
-      this.report(`${path}.library`, `${machineName} is listed here at ${listed.major}.${listed.minor} and the library pack has ${listed.major}.${entry.library.minorVersion}, which an H5P site removes from this field when it shows the content; this field takes ${this.kept(field).join(', ')}`)
+    const off = field ? this.#offMinor(field, machineName, major) : null
+    if (off) {
+      this.report(`${path}.library`, `${machineName} is listed here at ${off.major}.${off.listed} and the library pack has ${off.major}.${off.minor}, which an H5P site removes from this field when it shows the content; this field takes ${this.kept(field).join(', ')}`)
       return undefined
     }
     if (this.saved) {
