@@ -173,6 +173,29 @@ describe('a JSON file larger than the worker parses', () => {
     }
   })
 
+  it('is refused unread when it is stored and carries more than the limit, whatever it declares', async () => {
+    const packaged = await zipOf(
+      {
+        'h5p.json': manifest('H5P.A', [['H5P.A', 1, 0]]),
+        'H5P.A-1.0/library.json': '{}',
+        'content/content.json': '{}',
+        'H5P.B-1.0/library.json': oversized('{}')
+      },
+      { stored: ['H5P.B-1.0/library.json'] }
+    )
+    const { handle, reads, streams } = memoryHandle(declaring(packaged, 'H5P.B-1.0/library.json', 2))
+    const reader = await PackageReader.open('pkg', handle)
+    const { entry } = reader.get('H5P.B-1.0/library.json')!
+    expect(entry).toMatchObject({ method: 0, size: 2, compressedSize: PARSED_MAX_SIZE + 2 })
+    const before = [reads.length, streams.length]
+
+    await expect(reader.json(entry)).rejects.toMatchObject({
+      code: 'bad-archive',
+      message: expect.stringContaining(`is ${PARSED_MAX_SIZE + 2} bytes`)
+    })
+    expect([reads.length, streams.length]).toEqual(before)
+  })
+
   it('is parsed at the limit', async () => {
     const json = '{"a":1}'
     const bytes = await packageWith({ 'H5P.B-1.0/library.json': ' '.repeat(PARSED_MAX_SIZE - json.length) + json })

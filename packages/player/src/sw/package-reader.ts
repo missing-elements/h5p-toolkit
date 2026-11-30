@@ -798,11 +798,12 @@ export class PackageReader {
 
   /**
    * An entry parsed as JSON, from the `cached` copy when there is one. Parsing holds it whole, so
-   * one declaring more than `PARSED_MAX_SIZE` is refused unread: a few kB can inflate to gigabytes.
+   * one over `PARSED_MAX_SIZE` is refused unread: a few kB can inflate to gigabytes.
    */
   async json(entry: IndexedEntry, cached?: Response): Promise<unknown> {
-    if (entry.size > PARSED_MAX_SIZE) {
-      throw new PlayerError('bad-archive', `${entry.name} is ${entry.size} bytes, and the player reads a JSON file of at most ${PARSED_MAX_SIZE}`)
+    const bytes = parsedSize(entry)
+    if (bytes > PARSED_MAX_SIZE) {
+      throw new PlayerError('bad-archive', `${entry.name} is ${bytes} bytes, and the player reads a JSON file of at most ${PARSED_MAX_SIZE}`)
     }
     return (cached ?? new Response(this.inflate(entry))).json()
   }
@@ -960,6 +961,14 @@ function topFolderOf(name: string): string | null {
   return slash < 0 ? null : name.slice(0, slash)
 }
 
+/**
+ * What parsing an entry could hold: the larger of what it declares and what the archive carries for
+ * it, as a stored entry that understates itself has its bytes in the archive all the same.
+ */
+function parsedSize(entry: IndexedEntry): number {
+  return Math.max(entry.size, entry.compressedSize)
+}
+
 /** `h5p.json` parsed; an unreadable one, or one that is not an object, is a `bad-archive` error. */
 async function readManifest(reader: PackageReader): Promise<PackageManifest> {
   const { entry } = reader.get('h5p.json')!
@@ -970,7 +979,7 @@ async function readManifest(reader: PackageReader): Promise<PackageManifest> {
     return parsed
   } catch (error) {
     // One refused for its size says so itself.
-    if (error instanceof PlayerError && entry.size > PARSED_MAX_SIZE) throw error
+    if (error instanceof PlayerError && parsedSize(entry) > PARSED_MAX_SIZE) throw error
     throw new PlayerError('bad-archive', 'h5p.json is not readable JSON', { cause: error })
   }
 }
