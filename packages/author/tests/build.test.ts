@@ -1076,6 +1076,34 @@ describe('media', () => {
     ])
   })
 
+  it('gives an Interactive Video a submit screen at its end, as H5P\'s editor gives a new one: its score is sent only from there', async () => {
+    const both: [string, string][] = [['vide', 'avc1'], ['soun', 'mp4a']]
+    await writeFile(join(dir, 'river.mp4'), mp4(true, { seconds: 75.5, tracks: both }))
+    await writeFile(join(dir, 'lecture.mp4'), mp4(true, { seconds: 3725, tracks: both }))
+    const video = (path: string, assets?: unknown) => ({ library: 'H5P.InteractiveVideo', params: { interactiveVideo: { video: { files: [{ path }] }, ...(assets ? { assets } : {}) } } })
+    const screens = async (path: string, assets?: unknown, language = 'en') => {
+      const { library, params } = video(path, assets)
+      return ((await build({ ...META, language, type: library, params }, { base: dir })).content as any).interactiveVideo.assets.endscreens
+    }
+    // At the length read, labelled as the library labels one it moves there, in the content's language.
+    expect(await screens('river.mp4')).toEqual([{ time: 75.5, label: '1:15 Submit screen' }])
+    expect(await screens('river.mp4', undefined, 'de')).toEqual([{ time: 75.5, label: '1:15 Einsendebildschirm' }])
+    expect(await screens('lecture.mp4', { interactions: [] })).toEqual([{ time: 3725, label: '1:02:05 Submit screen' }])
+    // A list written is the author's: an empty one is none, and a screen written is labelled.
+    expect(await screens('river.mp4', { endscreens: [] })).toEqual([])
+    expect(await screens('river.mp4', { endscreens: [{ time: 30 }] })).toEqual([{ time: 30, label: '0:30 Submit screen' }])
+    // Wherever the type is.
+    const held = await build({ ...META, type: 'H5P.Column', params: { content: [{ content: video('river.mp4') }] } }, { base: dir })
+    expect((held.content as any).content[0].content.params.interactiveVideo.assets.endscreens).toEqual([{ time: 75.5, label: '1:15 Submit screen' }])
+    // With no length read, none, and a note of what to write.
+    const tube = await build({ ...META, type: 'H5P.Column', params: { content: [{ content: video('https://www.youtube.com/watch?v=dQw4w9WgXcQ') }] } }, { fetch: async () => Response.json({ type: 'video', provider_name: 'YouTube' }) })
+    expect((tube.content as any).content[0].content.params.interactiveVideo.assets.endscreens).toEqual([])
+    expect(tube.notes).toEqual([{
+      path: 'params.content[0].content.params.interactiveVideo.assets.endscreens',
+      message: 'is not written, and a build reads no length for this video to put a submit screen at its end: Interactive Video sends a learner\'s score only from one, so write [{ "time": <the video\'s length, in s> }]'
+    }])
+  })
+
   it('holds an Interactive Video\'s times to the length Vimeo gives for its video, and says the length it held them to (#260)', async () => {
     await writeFile(join(dir, 'lesson.mp4'), mp4(true, { seconds: 30.0333, tracks: [['vide', 'avc1'], ['soun', 'mp4a']] }))
     const text = (from: number, to: number) => ({ duration: { from, to }, label: 'Look', action: { library: 'H5P.Text', params: { text: 'Look' } } })

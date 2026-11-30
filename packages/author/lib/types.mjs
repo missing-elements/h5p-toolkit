@@ -378,14 +378,33 @@ function freeSpot(box, time, shown) {
   return null
 }
 
+/**
+ * A time as Interactive Video writes it in a label (`humanizeTime`): `0:05`, `1:01:05`.
+ * @param {number} seconds
+ */
+function humanizeTime(seconds) {
+  const minutes = Math.floor(seconds / 60)
+  const [hours, rest] = [Math.floor(minutes / 60), Math.floor(seconds % 60)]
+  const head = hours ? `${hours}:${String(minutes % 60).padStart(2, '0')}` : String(minutes % 60)
+  return `${head}:${String(rest).padStart(2, '0')}`
+}
+
 /** @type {Layout} */
 const interactiveVideo = {
   sets: [
     'interactiveVideo.assets.interactions[].x', 'interactiveVideo.assets.interactions[].y',
     'interactiveVideo.assets.interactions[].width', 'interactiveVideo.assets.interactions[].height',
-    'interactiveVideo.assets.interactions[].libraryTitle'
+    'interactiveVideo.assets.interactions[].libraryTitle', 'interactiveVideo.assets.endscreens[].label'
   ],
+  // A submit screen's label is the editor's, never typed: shown only on its timeline.
+  optional: ['interactiveVideo.assets.endscreens[].label'],
   after(params, path, context) {
+    const screens = params?.interactiveVideo?.assets?.endscreens
+    for (const screen of Array.isArray(screens) ? screens : []) {
+      // As the library labels one it moves to the video's end, in the content's language.
+      const word = params.l10n?.endscreen ?? fieldAt(context.semantics, ['l10n', 'endscreen'])?.default
+      if (isObject(screen) && screen.label === undefined && typeof screen.time === 'number') screen.label = `${humanizeTime(screen.time)} ${word}`
+    }
     const interactions = params?.interactiveVideo?.assets?.interactions
     if (!Array.isArray(interactions)) return
     /** @type {{ from: number, to: number, x: number, y: number, width: number, height: number }[]} */
@@ -411,7 +430,39 @@ const interactiveVideo = {
       }
       shown.push({ from, to, x: interaction.x, y: interaction.y, ...box })
     })
+  },
+  // A package with no submit screen says so in its source, or a build would give it one.
+  read(written) {
+    const video = written?.interactiveVideo
+    if (isObject(video) && video.assets?.endscreens === undefined) video.assets = { ...video.assets, endscreens: [] }
   }
+}
+
+/**
+ * The length of an Interactive Video's video: that of the first of its files whose length is known.
+ * @param {any} params an Interactive Video's, as H5P stores them
+ * @param {(file: string) => import('./media.mjs').MediaLength | undefined} lengthOf
+ */
+function videoLength(params, lengthOf) {
+  const files = params?.interactiveVideo?.video?.files
+  return (Array.isArray(files) ? files : []).map((file) => (typeof file?.path === 'string' ? lengthOf(file.path) : undefined)).find((each) => each !== undefined)
+}
+
+/**
+ * A submit screen at the video's end where a source writes none, as H5P's editor gives a new video
+ * (`addEndscreenMarkers`): Interactive Video sends its score, `completed`, only from one.
+ * @param {any} params an Interactive Video's, as H5P stores them
+ * @param {string} path where the source has them
+ * @param {(file: string) => import('./media.mjs').MediaLength | undefined} lengthOf
+ * @param {(path: string, message: string) => void} note
+ */
+export function submitScreen(params, path, lengthOf, note) {
+  const known = videoLength(params, lengthOf)
+  if (known === undefined) {
+    note(`${path}.interactiveVideo.assets.endscreens`, 'is not written, and a build reads no length for this video to put a submit screen at its end: Interactive Video sends a learner\'s score only from one, so write [{ "time": <the video\'s length, in s> }]')
+    return
+  }
+  params.interactiveVideo.assets = { ...params.interactiveVideo.assets, endscreens: [{ time: known.seconds }] }
 }
 
 /**
@@ -424,8 +475,7 @@ const interactiveVideo = {
  * @returns {import('./media.mjs').MediaLength | undefined} the length the times were held to
  */
 export function videoTimes(params, path, lengthOf, report) {
-  const files = params?.interactiveVideo?.video?.files
-  const known = (Array.isArray(files) ? files : []).map((file) => (typeof file?.path === 'string' ? lengthOf(file.path) : undefined)).find((each) => each !== undefined)
+  const known = videoLength(params, lengthOf)
   if (known === undefined) return undefined
   const { seconds: length, host } = known
   const end = host ? `the video ends at about ${Math.round(length * 100) / 100} s, as ${host} says` : `the video ends at ${Math.round(length * 100) / 100} s`

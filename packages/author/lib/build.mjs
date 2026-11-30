@@ -11,7 +11,7 @@ import { outlineOf } from './outline.mjs'
 import { SourceError } from './source-error.mjs'
 import { authorHolds, holds, NO_FIELD, NO_SOURCE, sourceSchema, TYPE } from './source-schema.mjs'
 import { escapeText } from './text.mjs'
-import { byNumber, LAYOUTS, placesOf, videoTimes } from './types.mjs'
+import { byNumber, LAYOUTS, placesOf, submitScreen, videoTimes } from './types.mjs'
 
 export { SourceError }
 
@@ -328,12 +328,20 @@ export async function composePackage(source, pack, media, said = []) {
     if (isObject(file?.copyright)) Object.assign(part.metadata, metadataOf(file.copyright, part.metadata.title))
   }
 
+  const inSource = (/** @type {string} */ path) => generator.moved.reduce((at, { from, to }) => at === to || inside(at, to) ? from + at.slice(to.length) : at, path)
+  // Only now is a video's length known; an empty list written is no submit screen.
+  for (const place of placesOf(main, generated)) {
+    const at = inSource(place.path)
+    if (place.library === 'H5P.InteractiveVideo' && valueAt(written, `${at}.interactiveVideo.assets.endscreens`) === undefined) {
+      submitScreen(place.params, at, (file) => media.lengthOf(file), note)
+    }
+  }
+
   // Checked last as saved content is. Only what it finds beyond the source's problems is added
   // (#172), not what it says of a list with a refused item: its count and indices are off.
   const checked = checkContent({ entries, main: mainLibrary, translations }, { type: libraryString(mainLibrary.library), params: generated })
   const fromSource = [...problems]
   const moves = new Set(generator.moved.map(({ from }) => from))
-  const inSource = (/** @type {string} */ path) => generator.moved.reduce((at, { from, to }) => at === to || inside(at, to) ? from + at.slice(to.length) : at, path)
   const shortened = (/** @type {string} */ path) => generator.shortened.some((list) => path === list || inside(path, list))
   for (const { path: inContent, message } of checked.problems) {
     const path = inSource(inContent)

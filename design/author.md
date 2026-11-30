@@ -63,6 +63,12 @@ text to the content check's rules, and `apps/skills` plays every example untrust
     named by their library; a poster is sized by what it holds, in IV's em (a 16:9 video is 40 by
     22.5): a picture in its shape, a text as wide as keeps it short, a question 17 by 16. The
     editor's 10 by 10 hid a question's Check button behind a scroll.
+  - An Interactive Video sends its score (`completed`) only from a submit screen. Where a source
+    writes no `endscreens`, a build puts one at the video's end, as the editor does for a new
+    video (`addEndscreenMarkers`). It is added once the media are read, since only then is the
+    length known; with no length read, a note says what to write. `[]` is none, and a package with
+    none reads back as `[]`. The label is the library's, `0:30 Submit screen`, in the content's
+    language: the editor shows it, and a learner never sees it.
   - Stages get ids and types, neighbours named by label become indices both ways, and end screens
     are numbered.
   - A Drag and Drop's boxes with no place are laid out (#295), and those with no size sized: the

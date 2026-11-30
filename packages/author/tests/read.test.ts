@@ -196,6 +196,24 @@ describe('a package read back', () => {
     expect(again.notes.map(({ path }) => path)).toContain('params.question.settings.size')
   })
 
+  it('keeps an Interactive Video with no submit screen without one, which a build would otherwise give it', async () => {
+    const at = await folder()
+    await writeFile(join(at, 'river.mp4'), mp4(true, { seconds: 30, tracks: [['vide', 'avc1'], ['soun', 'mp4a']] }))
+    const built = join(at, 'built.h5p')
+    await buildPackage({ ...META, type: 'H5P.InteractiveVideo', params: { interactiveVideo: { video: { files: [{ path: 'river.mp4' }] } } } }, built, { base: at })
+    // As earlier builds wrote it, and as the editor saves it once an author removes its screen.
+    const { manifest, content } = await opened(built)
+    content.interactiveVideo.assets.endscreens = []
+    const output = join(at, 'none.h5p')
+    const path = content.interactiveVideo.video.files[0].path
+    await exported(output, manifest, content, { [path]: new Uint8Array(await readFile(join(at, 'river.mp4'))) })
+    const read = await readPackage(output, join(at, 'read'))
+    expect(read.notes).toEqual([])
+    expect((read.source.params as any).interactiveVideo.assets.endscreens).toEqual([])
+    const again = await buildPackage(read.source, undefined, { base: join(at, 'read'), check: true })
+    expect((again.content as any).interactiveVideo.assets.endscreens).toEqual([])
+  })
+
   it('from another tool: its own fields and what a build fills in left out, and what a source cannot hold said', async () => {
     const at = await folder()
     const { output, image } = await elsewhere(at)
