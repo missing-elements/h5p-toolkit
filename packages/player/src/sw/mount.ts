@@ -931,8 +931,7 @@ class VirtualServer {
 
   /** An entry's JSON, from the cache when it is there, as every library's is after the warm. */
   private async readJson({ reader, entry }: LocatedEntry): Promise<unknown> {
-    const cached = await new ChunkStore(reader.pkgId).getWhole(entry.name)
-    return (cached ?? new Response(reader.inflate(entry))).json()
+    return reader.json(entry, await new ChunkStore(reader.pkgId).getWhole(entry.name))
   }
 
   /** Asks the page for a `File` the worker lost on restart, and waits for it to arrive. */

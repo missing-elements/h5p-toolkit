@@ -1,4 +1,5 @@
 import { STORED } from './local-header.js'
+import { PlayerError } from './protocol.js'
 import type { ByteRange } from './range.js'
 
 /**
@@ -67,8 +68,26 @@ export function deferredStream(open: () => Promise<ReadableStream<Uint8Array>>):
  * An entry's bytes as stored, inflated when deflated, by the native codec zip.js would use. The lib
  * types its input as `BufferSource`, stricter than the views it gets, so the one cast is here.
  */
-export function inflated(stored: ReadableStream<Uint8Array>, method: number, compressedSize: number): ReadableStream<Uint8Array> {
-  if (method === STORED || compressedSize === 0) return stored
+export function inflated(
+  stored: ReadableStream<Uint8Array>,
+  entry: { name: string; method: number; compressedSize: number; size: number }
+): ReadableStream<Uint8Array> {
+  if (entry.method === STORED || entry.compressedSize === 0) return stored
   const inflate = new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>
-  return stored.pipeThrough(inflate)
+  return stored.pipeThrough(inflate).pipeThrough(heldTo(entry.size, entry.name))
+}
+
+/**
+ * Fails a stream that runs past `size`, as zip.js does for what it inflates: the native codec knows
+ * no declared size, and a few MB that inflate without end would fill the store and evict the rest.
+ */
+function heldTo(size: number, name: string): TransformStream<Uint8Array, Uint8Array> {
+  let seen = 0
+  return new TransformStream({
+    transform(chunk, controller) {
+      seen += chunk.length
+      if (seen > size) throw new PlayerError('bad-archive', `${name} inflates past the ${size} bytes its archive declares`)
+      controller.enqueue(chunk)
+    }
+  })
 }

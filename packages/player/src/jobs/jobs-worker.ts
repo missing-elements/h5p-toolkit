@@ -399,7 +399,7 @@ async function extractEntry(
 
   const stopReporting = reportRunning(handle, pkgId, entryName)
   try {
-    await inflated(streamSpan(handle, { start, end }), location.method, location.compressedSize).pipeTo(
+    await inflated(streamSpan(handle, { start, end }), { ...location, name: entryName }).pipeTo(
       createChunkWriter({
         store,
         entry: entryName,

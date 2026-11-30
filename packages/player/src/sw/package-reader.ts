@@ -1,5 +1,5 @@
 import { ZipReader, type Entry, type FileEntry } from '@zip.js/zip.js'
-import { BLOCK_CACHE_MAX_READ, INLINE_MAX_SIZE, MEDIA_INLINE_MAX_SIZE, WARM_ENTRY_MAX_SIZE, WARM_GAP, WARM_MAX_BYTES } from '../shared/constants.js'
+import { BLOCK_CACHE_MAX_READ, INLINE_MAX_SIZE, MEDIA_INLINE_MAX_SIZE, PARSED_MAX_SIZE, WARM_ENTRY_MAX_SIZE, WARM_GAP, WARM_MAX_BYTES } from '../shared/constants.js'
 import { indexEntryNames, normalizeEntryName } from '../shared/entry-names.js'
 import { extensionOf, isMediaEntry, isTextEntry } from '../shared/mime.js'
 import { DEFLATE, LOCAL_HEADER_FIXED_SIZE, STORED, readDataStart } from '../shared/local-header.js'
@@ -681,7 +681,7 @@ export class PackageReader {
     if (this.contentJson) return this.contentJson
     const located = this.locate('content/content.json')
     if (!located || located.reader !== this) return Promise.resolve(undefined)
-    this.contentJson = new Response(this.inflate(located.entry)).json().catch(() => undefined)
+    this.contentJson = this.json(located.entry).catch(() => undefined)
     return this.contentJson
   }
 
@@ -703,7 +703,7 @@ export class PackageReader {
         const newest = folders.reduce((a, b) => (b.major > a.major || (b.major === a.major && b.minor > a.minor) ? b : a))
         const entry = this.entries.get(`${newest.folder}/library.json`)
         if (!entry) continue
-        const patterns = addonPatterns(await new Response(this.inflate(entry)).json().catch(() => null))
+        const patterns = addonPatterns(await this.json(entry).catch(() => null))
         if (patterns.length > 0) addons.push({ machineName, majorVersion: newest.major, minorVersion: newest.minor, patterns })
       }
       return addons
@@ -797,6 +797,17 @@ export class PackageReader {
   }
 
   /**
+   * An entry parsed as JSON, from the `cached` copy when there is one. Parsing holds it whole, so
+   * one declaring more than `PARSED_MAX_SIZE` is refused unread: a few kB can inflate to gigabytes.
+   */
+  async json(entry: IndexedEntry, cached?: Response): Promise<unknown> {
+    if (entry.size > PARSED_MAX_SIZE) {
+      throw new PlayerError('bad-archive', `${entry.name} is ${entry.size} bytes, and the player reads a JSON file of at most ${PARSED_MAX_SIZE}`)
+    }
+    return (cached ?? new Response(this.inflate(entry))).json()
+  }
+
+  /**
    * Inflates an entry into a stream for `cache.put()` or a `Response`, so it is never whole in
    * memory. A forward entry has no zip.js object behind it, so `DecompressionStream` inflates it.
    */
@@ -871,7 +882,7 @@ export class PackageReader {
     if (entry.compressedSize === 0) return new Blob([]).stream()
 
     const raw = deferredStream(() => this.sliceStream(entry, { start: 0, end: entry.compressedSize - 1 }))
-    return inflated(raw, entry.method, entry.compressedSize)
+    return inflated(raw, entry)
   }
 
   private async readDataRange(entry: IndexedEntry): Promise<ByteRange> {
@@ -954,10 +965,12 @@ async function readManifest(reader: PackageReader): Promise<PackageManifest> {
   const { entry } = reader.get('h5p.json')!
 
   try {
-    const parsed = (await new Response(reader.inflate(entry)).json()) as PackageManifest
+    const parsed = (await reader.json(entry)) as PackageManifest
     if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
     return parsed
   } catch (error) {
+    // One refused for its size says so itself.
+    if (error instanceof PlayerError && entry.size > PARSED_MAX_SIZE) throw error
     throw new PlayerError('bad-archive', 'h5p.json is not readable JSON', { cause: error })
   }
 }
