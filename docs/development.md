@@ -1,6 +1,6 @@
 # Development
 
-A pnpm workspace of eleven packages and two apps:
+A pnpm workspace of eleven packages and three apps:
 
 - **`packages/`**: `player`, `runtime`, `libraries`, `normalize`, `verify`, `author`, `mcp`,
   `mcp-app`, `cmi5`, `embed` and `vscode`.
@@ -8,6 +8,8 @@ A pnpm workspace of eleven packages and two apps:
 - **`apps/skills`**: the tests of the agent skills, run from a project as a skill's user runs them:
   every h5p-author type file's example built and played, and the h5p-to-scorm commands run and
   their zips played under a stand-in LMS.
+- **`apps/journeys`**: real content types answered as a learner answers them, with the score, the
+  statements and the saved state checked.
 
 ```bash
 pnpm install

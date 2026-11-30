@@ -40,7 +40,7 @@ by assumption, and asks a page for what only a page can do through the frame:
 
 ## Where things are, and whose rules
 
-A pnpm workspace of eleven packages and two apps. [`design/layout.md`](design/layout.md) maps the
+A pnpm workspace of eleven packages and three apps. [`design/layout.md`](design/layout.md) maps the
 folders; in `design/`, `src/…` and `scripts/…` mean the player's unless a file says otherwise.
 
 | Part | What it is | Rules |
@@ -58,6 +58,7 @@ folders; in `design/`, `src/…` and `scripts/…` mean the player's unless a fi
 | `packages/vscode/` | H5P Preview, the VS Code extension | [vscode](design/vscode.md) |
 | `apps/demo/`, `vercel.json`, `api/` | the dev server for the whole repository, the hosted site and its app | [demo](design/demo.md) |
 | `apps/skills/`, `skills/` | the agent skills, and the project they are tested from | [testing](design/testing.md) |
+| `apps/journeys/` | real content types answered as a learner, with what they then do checked | [testing](design/testing.md) |
 
 The player, by area:
 
