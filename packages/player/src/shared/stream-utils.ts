@@ -72,13 +72,14 @@ export function inflated(
   stored: ReadableStream<Uint8Array>,
   entry: { name: string; method: number; compressedSize: number; size: number }
 ): ReadableStream<Uint8Array> {
-  if (entry.method === STORED || entry.compressedSize === 0) return stored
+  const held = heldTo(entry.size, entry.name)
+  if (entry.method === STORED || entry.compressedSize === 0) return stored.pipeThrough(held)
   const inflate = new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>
-  return stored.pipeThrough(inflate).pipeThrough(heldTo(entry.size, entry.name))
+  return stored.pipeThrough(inflate).pipeThrough(held)
 }
 
 /**
- * Fails a stream that runs past `size`, as zip.js does for what it inflates: the native codec knows
+ * Fails a stream that runs past `size`, as zip.js does for what it reads: the native codec knows
  * no declared size, and a few MB that inflate without end would fill the store and evict the rest.
  */
 function heldTo(size: number, name: string): TransformStream<Uint8Array, Uint8Array> {
@@ -86,7 +87,7 @@ function heldTo(size: number, name: string): TransformStream<Uint8Array, Uint8Ar
   return new TransformStream({
     transform(chunk, controller) {
       seen += chunk.length
-      if (seen > size) throw new PlayerError('bad-archive', `${name} inflates past the ${size} bytes its archive declares`)
+      if (seen > size) throw new PlayerError('bad-archive', `${name} is longer than the ${size} bytes its archive declares`)
       controller.enqueue(chunk)
     }
   })

@@ -55,6 +55,14 @@ describe('an entry that inflates past the size it declares', () => {
     expect(bytes).toBeLessThanOrEqual(MB)
   })
 
+  it('is cut off as well when it is stored, with more bytes than it declares', async () => {
+    const stored = { name: 'content/notes.txt', method: 0, compressedSize: 4 * MB, size: 10 }
+    const { bytes, error } = await drained(inflated(new Blob([new Uint8Array(4 * MB)]).stream(), stored))
+
+    expect(error).toMatchObject({ code: 'bad-archive', message: expect.stringContaining('content/notes.txt') })
+    expect(bytes).toBeLessThanOrEqual(10)
+  })
+
   it('passes whole when it inflates to what it declares', async () => {
     const honest = { ...lying, size: 64 * MB }
 
@@ -84,7 +92,8 @@ describe('an entry that inflates past the size it declares', () => {
     expect(entry.size).toBe(10)
 
     const { bytes: given, error } = await drained(reader.inflate(entry))
-    expect(error).not.toBeNull()
+    // zip.js's own refusal: the reader adds no check of its own on this path.
+    expect(error?.message).toBe('Invalid uncompressed size')
     expect(given).toBeLessThanOrEqual(10)
   })
 
@@ -138,6 +147,30 @@ describe('a JSON file larger than the worker parses', () => {
     const reader = await PackageReader.open('pkg', memoryHandle(bytes).handle)
 
     expect(await reader.contentParameters()).toBeUndefined()
+  })
+
+  it('is read no further than it declares, so a stored one that carries more is refused by either reader', async () => {
+    const json = '{"a":1}'
+    const packaged = await zipOf(
+      {
+        'h5p.json': manifest('H5P.A', [['H5P.A', 1, 0]]),
+        'H5P.A-1.0/library.json': '{}',
+        'content/content.json': '{}',
+        'H5P.B-1.0/library.json': json + ' '.repeat(1000)
+      },
+      { stored: ['H5P.B-1.0/library.json'] }
+    )
+    const bytes = declaring(packaged, 'H5P.B-1.0/library.json', json.length)
+    const scanner = new LocalHeaderScanner()
+    scanner.push(bytes)
+    const central = await PackageReader.open('pkg', memoryHandle(bytes).handle)
+    const partial = await PackageReader.fromForwardIndex('pkg', memoryHandle(bytes).handle, scanner.snapshot())
+
+    for (const reader of [central, partial]) {
+      const { entry } = reader.get('H5P.B-1.0/library.json')!
+      expect(entry).toMatchObject({ method: 0, size: json.length, compressedSize: json.length + 1000 })
+      await expect(reader.json(entry)).rejects.toThrow(/uncompressed size|longer than the 7 bytes/)
+    }
   })
 
   it('is parsed at the limit', async () => {
