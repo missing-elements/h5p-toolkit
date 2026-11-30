@@ -38,8 +38,13 @@ export async function schemaOf(machineName, options = {}) {
     }
     const part = await pack.open(entry)
     if (!part.semantics) throw new Error(`${machineName} has no semantics: it is not a content type an author fills in`)
-    /** @type {(name: string) => boolean} */
-    const has = (name) => Boolean(pack.newest(name))
+    /** @type {(option: string) => boolean} at the minor listed, as a site keeps a part only at that (#302) */
+    const has = (option) => {
+      const [name, version = ''] = option.split(' ')
+      const [major, minor] = version.split('.').map(Number)
+      const entry = pack.newest(name, Number.isInteger(major) ? major : undefined)
+      return Boolean(entry) && (!Number.isInteger(minor) || entry?.minorVersion === minor)
+    }
     const sets = LAYOUTS[machineName]?.sets ?? []
     if (options.markdown) return schemaMarkdown(part.library, part.semantics, { has, sets })
     const { lines, interfaceTexts } = schemaLines(part.semantics, { all: options.all, has, sets })

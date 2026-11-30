@@ -327,9 +327,13 @@ text to the content check's rules, and `apps/skills` plays every example untrust
     number of digits, a word before a colon in an attribute;
   - a title and an author's name take 255 bytes and no line break, a language letters and hyphens
     up to 10, `source` a lower-case http(s) address up to 255 characters, a bare host getting
-    `http://`, and a year -9999 to 9999; `licenseExtras`, `changes` and `authorComments` are fields.
-  Left as they were: a part's library at the pack's minor where its field lists an older one, until
-  a site shows what it does; a CC licence with no version, which H5P shows as 4.0; colour values.
+    `http://`, and a year -9999 to 9999; `licenseExtras`, `changes` and `authorComments` are fields;
+  - a part whose field lists its library at another minor than the pack's is refused, and the type
+    files leave it out: Moodle 4.5.15 removed such a part when it showed the content
+    (`validateLibrary`), and threw while filtering one named at the listed minor it lacked. Game
+    Map, AR Scavenger and KewAr Code lose Course Presentation, Interactive Video, Question Set,
+    Drag and Drop and Image Hotspots by this; AR Scavenger and KewAr Code a few more.
+  Left as they were: a CC licence with no version, which H5P shows as 4.0; colour values.
 - **A package reads back into a source, by the generator's own rules walked back** (#236, step 3
   of #219). `readPackage` and `h5p-author read` write the source a build would take to make the
   package again, its media beside it at the paths the source names them by.

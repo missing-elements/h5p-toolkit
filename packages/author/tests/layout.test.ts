@@ -237,6 +237,17 @@ describe('Game Map', () => {
       'params.gamemapSteps.gamemap.elements[1].contentsList: is required for a stage: write at least 1 content'
     ])
   })
+
+  // H5P keeps a part only at the version its field lists: Moodle 4.5.15 removed this one (#302).
+  it('refuses a part its field lists at another minor than the pack has, and names what the field takes', async () => {
+    const list = await problems('H5P.GameMap', {
+      gamemapSteps: { gamemap: { elements: [{ label: 'Harbour', canBeStartStage: true, contentsList: [{ contentType: { library: 'H5P.QuestionSet', params: { questions: [question] } } }] }] } }
+    })
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatch(/^params\.gamemapSteps\.gamemap\.elements\[0\]\.contentsList\[0\]\.contentType\.library: H5P\.QuestionSet is listed here at 1\.\d+ and the library pack has 1\.\d+, which an H5P site removes from this field when it shows the content; this field takes /)
+    expect(list[0].split('this field takes ')[1].split(', ')).toEqual(expect.arrayContaining(['H5P.MultiChoice', 'H5P.TrueFalse']))
+    expect(list[0].split('this field takes ')[1]).not.toContain('H5P.QuestionSet')
+  })
 })
 
 describe('Drag and Drop', () => {
@@ -478,7 +489,7 @@ describe('the schema a source is written from', () => {
   ]
 
   it('lists each field as a source writes it: kind, required, default, syntax, and sub-content the pack has', () => {
-    const { lines, interfaceTexts } = schemaLines(semantics, { has: (name) => name !== 'H5P.Gone', sets: ['x'] })
+    const { lines, interfaceTexts } = schemaLines(semantics, { has: (option) => option !== 'H5P.Gone 1.0', sets: ['x'] })
     expect(lines).toEqual([
       '- `intro` html: strong em = "Hello" — Introduction',
       '- `words` text, multi-line, required — Text',

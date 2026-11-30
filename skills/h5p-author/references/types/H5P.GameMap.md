@@ -79,7 +79,7 @@ The example is `type` and `params` alone, and `params` holds the fields below. A
               - `timeOperator` one of "before" | "is" | "is not" | "after" = "before" — Operator for time
               - `timeValue` text — Time to compare to
       - `contentsList` list 1+ of, required — Contents
-        - `contentType` sub-content: H5P.Accordion | H5P.Agamotto | H5P.Audio | H5P.AudioRecorder | H5P.CoursePresentation | H5P.Crossword | H5P.Dialogcards | H5P.DragQuestion | H5P.DragText | H5P.Essay | H5P.Blanks | H5P.ImageHotspotQuestion | H5P.Image | H5P.MultiMediaChoice | H5P.ImageHotspots | H5P.ImageSlider | H5P.InteractiveVideo | H5P.MarkTheWords | H5P.MemoryGame | H5P.MultiChoice | H5P.QuestionSet | H5P.SingleChoiceSet | H5P.AdvancedText | H5P.TrueFalse | H5P.Video, required — Stage content: Choose the type of content you would like to add.
+        - `contentType` sub-content: H5P.Accordion | H5P.Agamotto | H5P.Audio | H5P.AudioRecorder | H5P.Crossword | H5P.Dialogcards | H5P.DragText | H5P.Essay | H5P.Blanks | H5P.ImageHotspotQuestion | H5P.Image | H5P.MultiMediaChoice | H5P.ImageSlider | H5P.MarkTheWords | H5P.MemoryGame | H5P.MultiChoice | H5P.SingleChoiceSet | H5P.AdvancedText | H5P.TrueFalse | H5P.Video, required — Stage content: Choose the type of content you would like to add.
       - `specialStageType` one of "finish" | "extra-life" | "extra-time" | "link", required — Special stage type
       - `specialStageExtraLives` number 1– = 1 — Number of extra lives: Set how many lives the user will get when entering this stage.
       - `specialStageExtraTime` number 1– = 1 — Number of seconds of extra time: Set how many seconds the user will gain for the global time limit when entering this stage.
