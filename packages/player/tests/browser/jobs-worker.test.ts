@@ -1,7 +1,7 @@
 import { FIXTURES } from './utils'
 import { afterAll, describe, expect, it } from 'vitest'
 import jobsWorkerSource from 'virtual:h5p-jobs-worker'
-import { cacheNameFor } from '../../src/shared/chunk-store'
+import { ChunkStore, cacheNameFor } from '../../src/shared/chunk-store'
 import type { EntryLocation, FromJobsMessage, SourceDescriptor, ToJobsMessage } from '../../src/shared/protocol'
 import { openSource } from '../../src/shared/source'
 import { PackageReader, locationOf } from '../../src/sw/package-reader'
@@ -131,6 +131,28 @@ describe('the Jobs worker', () => {
       jobs.dispose()
       await caches.delete(cacheNameFor(one))
       await caches.delete(cacheNameFor(two))
+    }
+  })
+
+  it('fails an entry that inflates past the size its archive declares, and keeps none of it', { timeout: 30_000 }, async () => {
+    const pkgId = 'jobs-worker-declared-size-test'
+    await caches.delete(cacheNameFor(pkgId))
+    const packaged = await rangeSource(FIXTURES.largeDeflated)
+    const big = 'content/media/big.bin'
+    const { [big]: location } = await locate(pkgId, packaged, [big])
+    const jobs = spawn()
+    try {
+      const ended = jobs.next((message) => message.pkgId === pkgId && message.type !== 'progress')
+      // What the server would say of an archive whose index understates the entry.
+      jobs.post({ type: 'extract', pkgId, entry: big, location: { ...location, size: 1024 * 1024 }, source: packaged })
+
+      expect(await ended).toMatchObject({ type: 'failed', entry: big, code: 'bad-archive', message: expect.stringContaining(big) })
+      const store = new ChunkStore(pkgId)
+      expect(await store.getMeta(big)).toMatchObject({ available: 0, complete: false, error: { code: 'bad-archive' } })
+      expect(await store.getChunk(big, 0)).toBeUndefined()
+    } finally {
+      jobs.dispose()
+      await caches.delete(cacheNameFor(pkgId))
     }
   })
 

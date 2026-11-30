@@ -3,7 +3,7 @@ import { WARM_ENTRY, WARM_STALL_MS } from '../shared/constants.js'
 import { QuotaError, type ChunkStore } from '../shared/chunk-store.js'
 import { DEFLATE, LOCAL_HEADER_FIXED_SIZE, STORED, localHeaderDataStart } from '../shared/local-header.js'
 import { contentTypeOf } from '../shared/mime.js'
-import type { WarmSpan } from '../shared/protocol.js'
+import type { WarmEntry, WarmSpan } from '../shared/protocol.js'
 import type { SourceHandle } from '../shared/source.js'
 
 /**
@@ -58,7 +58,7 @@ export async function warmPackage(
           result.skipped += 1
         } else {
           try {
-            await store.putWhole(entry.name, () => bodyOf(compressed, entry.method), contentTypeOf(entry.name), entry.size)
+            await store.putWhole(entry.name, () => bodyOf(compressed, entry), contentTypeOf(entry.name), entry.size)
             result.stored += 1
           } catch (error) {
             // No room is the end of it: the store is full for the rest of the spans too.
@@ -86,8 +86,8 @@ export async function warmPackage(
   return result
 }
 
-function bodyOf(compressed: Uint8Array<ArrayBuffer>, method: number): ReadableStream<Uint8Array> {
-  return inflated(new Blob([compressed]).stream(), method, compressed.length)
+function bodyOf(compressed: Uint8Array<ArrayBuffer>, entry: WarmEntry): ReadableStream<Uint8Array> {
+  return inflated(new Blob([compressed]).stream(), entry)
 }
 
 /**

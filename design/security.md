@@ -13,6 +13,20 @@ What keeps a hostile package in its place: entry names, `untrusted` and the cont
   can never carry `..` to the worker — the URL parser collapses `..` and `%2e%2e` alike before
   the request is made. `normalizeRequestPath` still decodes before validating, as defence in
   depth, but the attack it is named for arrives through the central directory.
+- **An entry inflates no further than the size its archive declares, and the worker parses no JSON
+  over 16 MB.** zip.js refuses an entry that runs past its declared size. The native
+  `DecompressionStream` knows none, and extractions, the warm and an archive still downloading
+  inflate with it: `inflated` counts the output, a stored entry's too, and fails it with
+  `bad-archive` (`heldTo`). Unheld, 65 kB inflates to 64 MB under a declared 10 bytes and is
+  stored as complete; without end, it fills the store, and each refused write evicts another idle
+  package. `PackageReader.json` refuses, unread, an `h5p.json` or `library.json` that declares or
+  carries more than `PARSED_MAX_SIZE`, since parsing holds it whole in the Service Worker and a
+  few kB inflate to gigabytes; a `content.json` over it is treated as one that cannot be parsed,
+  and the addon scan passes over such a `library.json`, as over one that does not parse. The
+  largest `content.json` of 89 real packages is 150 kB. Not bounded: the archive's index, which
+  zip.js reads whole whatever its entry count, and an entry of an honest, enormous size, which is
+  a large package like any other and evicts idle ones to fit. `tests/unit/declared-size.test.ts`
+  holds each path, and `jobs-worker.test.ts` the extraction through the real worker.
 - **An untrusted package plays as data.** This matches what lets the CMS plugins accept packages
   from authors: they install library code from an upload only for a user who may update
   libraries, keep `content/` to a list of file types, and filter every field against the

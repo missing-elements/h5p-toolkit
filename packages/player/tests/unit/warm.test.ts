@@ -146,6 +146,19 @@ describe('warmPackage', () => {
     expect(await store.getWhole(WARM_ENTRY)).toBeUndefined()
   })
 
+  it('passes over an entry that inflates past the size the index gave, and lands the rest', async () => {
+    vi.stubGlobal('caches', fakeCaches())
+    const { handle, spans } = await indexed()
+    const store = new ChunkStore('pkg')
+    spans[0].entries.find((entry) => entry.name === 'H5P.A-1.0/a.js')!.size = 10
+
+    const result = await warmPackage(handle, spans, store, { signal: new AbortController().signal })
+
+    expect(result).toEqual({ stored: 6, skipped: 1, complete: true })
+    expect(await store.getWhole('H5P.A-1.0/a.js')).toBeUndefined()
+    expect(await (await store.getWhole('H5P.B-1.0/b.js'))?.text()).toBe(script)
+  })
+
   it('abandons a span whose bytes are not where the index said, and writes no marker', async () => {
     vi.stubGlobal('caches', fakeCaches())
     const { handle, spans } = await indexed()
