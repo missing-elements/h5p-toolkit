@@ -158,9 +158,10 @@ below says that each of the pack's types starts; a journey says that one of them
   labels of its fields, and each case names one of them: "takes a point off for each wrong answer,
   and never goes below nothing". Four things only the scripts said: Question Set offers Finish
   only once every question has an answer; True/False unchecks an answer in a timeout of its own;
-  an Interactive Video reports a result only with a submit screen, which H5P's editor gives a new
-  video (#317); and Course Presentation reports each time its summary slide is drawn, and never
-  without one: where the author hid it, or in a deck with no task.
+  an Interactive Video reports a result only on Submit, on a submit screen that H5P's editor gives
+  a new video (#317), and counts an answer chosen but never checked; and Course Presentation
+  reports each time its summary slide is drawn, and never without one: where the author hid it, or
+  in a deck with no task.
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its
@@ -171,6 +172,10 @@ below says that each of the pack's types starts; a journey says that one of them
   moves both.
 - **A check that something is not there first waits for what comes with it.** A question changes
   its buttons in one call, a tick after a press: Retry is counted once Check has gone.
+- **Interactive Video plays the demo's ten-second clip**, which is H.264, and its cases are not
+  run in a browser that cannot decode it. A case waits for Play to be back in the bar before it
+  presses a key, since the script moves the focus to a question as it takes a pause in; and none
+  asks whether the video ended once the submit screen is up, which can stop it a moment before.
 - **They run with a pull request, in Chromium**, when a package they play changes, and in Firefox
   and WebKit with the weekly run (`pnpm test:engine`). Chrome where it is installed, as the sweep
   plays.
@@ -182,7 +187,7 @@ below says that each of the pack's types starts; a journey says that one of them
   Question Set's fourth question is typed there instead.
 
 Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10,
-Question Set 1.21 and Course Presentation 1.27.
+Question Set 1.21, Course Presentation 1.27 and Interactive Video 1.28.
 
 ## The content-type sweep
 
