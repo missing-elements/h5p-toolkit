@@ -160,7 +160,7 @@ below says that each of the pack's types starts; a journey says that one of them
   only once every question has an answer; True/False unchecks an answer in a timeout of its own;
   an Interactive Video reports a result only with a submit screen, which H5P's editor gives a new
   video (#317); and Course Presentation reports each time its summary slide is drawn, and never
-  where the author hid it.
+  without one: where the author hid it, or in a deck with no task.
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its

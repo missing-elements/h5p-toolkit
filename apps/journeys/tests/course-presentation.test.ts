@@ -22,6 +22,8 @@ beforeAll(async () => {
     presentation: { slides },
     override: { showSolutionButton: 'off', retryButton: 'off', summarySlideSolutionButton: false, summarySlideRetryButton: false }
   }))
+  const reading = [slides[0], { elements: [text('<p>The Volga is the longest of them.</p>')], keywords: [{ main: 'The Volga' }] }]
+  await build('reading', source('H5P.CoursePresentation', { presentation: { slides: reading } }))
 })
 
 const check = /^Check/
@@ -50,25 +52,30 @@ async function next(learner: Learner, times = 1) {
   }
 }
 
-/** Answers the deck's three questions from its second slide, each checked; `blanks` is how many blanks are right. */
-async function answer(learner: Learner, [choice, statement, blanks]: [boolean, boolean, 0 | 1 | 2]) {
+/**
+ * Answers the deck's three questions from its second slide, each checked; `blanks` is how many
+ * blanks are right, and `each` runs on a question's slide once it is checked.
+ */
+async function answer(learner: Learner, [choice, statement, blanks]: [boolean, boolean, 0 | 1 | 2], each = async () => {}) {
   await next(learner)
   await here(learner).getByRole('radio', { name: choice ? 'Volga' : 'Danube' }).click()
   await here(learner).getByRole('button', { name: check }).click()
+  await each()
   await next(learner)
   await here(learner).getByRole('radio', { name: statement ? 'True' : 'False' }).click()
   await here(learner).getByRole('button', { name: check }).click()
+  await each()
   await next(learner)
   await here(learner).getByRole('textbox').nth(0).fill(blanks > 0 ? 'Seine' : 'Rhine')
   await here(learner).getByRole('textbox').nth(1).fill(blanks > 1 ? 'Thames' : 'Rhine')
   await here(learner).getByRole('button', { name: check }).click()
+  await each()
 }
 
 /** The summary slide's rows: each slide with a task, and its score. */
-async function rows(learner: Learner) {
-  const lines = (await summary(learner).innerText()).split('\n').map((line) => line.trim()).filter(Boolean)
-  return lines.flatMap((line, i) => (/^Slide \d+$/.test(line) ? [[line, lines[i + 2]]] : []))
-}
+const rows = (learner: Learner) =>
+  summary(learner).locator('.h5p-theme-results-list-item').evaluateAll((items) =>
+    items.map((item) => [item.querySelector('.slide-number-summary-page')?.textContent, item.querySelector('.h5p-theme-results-points')?.textContent?.trim()]))
 
 describe('Course Presentation', () => {
   it('reports the sum of every slide’s tasks on the summary slide, which lists each slide’s score', async () => {
@@ -82,7 +89,7 @@ describe('Course Presentation', () => {
     // Each question reports its own answer as a part of the deck, with the slide it is on.
     const { statements } = await learner.heard()
     const parts = statements.filter((statement) => statement.verb.id.endsWith('/answered'))
-    expect(parts.map((part) => [part.result?.score?.raw, (part.context as { extensions?: Record<string, unknown> })?.extensions?.[ENDING_POINT]])).toEqual([[1, 2], [0, 3], [1, 4]])
+    expect(parts.map((part) => [part.result?.score?.raw, part.context?.extensions?.[ENDING_POINT]])).toEqual([[1, 2], [0, 3], [1, 4]])
     expect(parts.every((part) => part.context?.contextActivities?.parent?.length === 1)).toBe(true)
     // And the progress bar marks each slide whose task has an answer.
     expect(await learner.frame.locator('.h5p-progressbar-part-has-task.h5p-answered').count()).toBe(3)
@@ -152,8 +159,9 @@ describe('Course Presentation', () => {
     await learner.frame.getByRole('button', { name: 'Next slide' }).click()
     await ask.getByRole('button', { name: 'Cancel' }).click()
     await ask.waitFor({ state: 'detached' })
-    // Still on the last slide: only the summary sends a result.
+    // Still on the last slide, with nothing reported: only the summary sends a result.
     expect(await slideAt(learner)).toBe(3)
+    expect((await learner.heard()).finished).toHaveLength(0)
 
     await learner.frame.getByRole('button', { name: 'Next slide' }).click()
     await ask.getByRole('button', { name: 'Confirm' }).click()
@@ -172,12 +180,26 @@ describe('Course Presentation', () => {
     expect((await learner.heard()).finished).toHaveLength(0)
   })
 
+  it('reports no result for a deck with no task: it has no summary slide, and says only which slide was reached', async () => {
+    const learner = await play('reading')
+    expect(await learner.frame.locator('.h5p-progressbar-part').count()).toBe(2)
+    await next(learner)
+
+    // On the last slide and still: a result would have come with the move.
+    await expect.poll(() => learner.verbs()).toEqual(['progressed'])
+    const { statements, finished } = await learner.heard()
+    expect(statements[0].object?.definition?.extensions?.[ENDING_POINT]).toBe(2)
+    expect(await summary(learner).count()).toBe(0)
+    expect(finished).toHaveLength(0)
+  })
+
   it('takes the author’s overrides: no Retry or Show solution for any question, nor on the summary slide', async () => {
     const learner = await play('plain')
-    await answer(learner, [false, false, 0])
-    await here(learner).getByRole('button', { name: check }).waitFor({ state: 'detached' })
-    expect(await here(learner).getByRole('button', { name: retry }).count()).toBe(0)
-    expect(await here(learner).getByRole('button', { name: solution }).count()).toBe(0)
+    await answer(learner, [false, false, 0], async () => {
+      await here(learner).getByRole('button', { name: check }).waitFor({ state: 'detached' })
+      expect(await here(learner).getByRole('button', { name: retry }).count()).toBe(0)
+      expect(await here(learner).getByRole('button', { name: solution }).count()).toBe(0)
+    })
 
     await next(learner)
     await learner.result()
@@ -191,7 +213,9 @@ describe('Course Presentation', () => {
     await here(learner).getByRole('button', { name: check }).click()
     await next(learner)
     await here(learner).getByRole('radio', { name: 'True' }).click()
-    await expect.poll(async () => ((await learner.saved()) as { progress: number }).progress, patient).toBe(2)
+    // The save that holds the last click, not only the slide: one may be taken between the two.
+    type Saved = { answers: ({ answer?: boolean }[] | null)[] }
+    await expect.poll(async () => ((await learner.saved()) as Saved).answers[2]?.[0]?.answer, patient).toBe(true)
 
     await learner.comeBack()
 

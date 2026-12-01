@@ -50,7 +50,7 @@ export const patient = { timeout: 30_000, interval: 200 }
 export interface Statement {
   verb: { id: string }
   object?: { id?: string; definition?: { extensions?: Record<string, unknown> } }
-  context?: { contextActivities?: { parent?: { id: string }[] } }
+  context?: { contextActivities?: { parent?: { id: string }[] }; extensions?: Record<string, unknown> }
   result?: { score?: { raw: number; max: number; scaled?: number }; success?: boolean; completion?: boolean; response?: string }
 }
 
