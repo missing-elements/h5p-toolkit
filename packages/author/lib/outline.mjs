@@ -1,7 +1,7 @@
 import { isInterfaceText } from './schema.mjs'
 import { decodeEntities, editorWidget, tagsIn, takesMarkup } from './text.mjs'
 import { drawOf } from './mistakes.mjs'
-import { questionTitle } from './types.mjs'
+import { PAST_THE_END, questionTitle } from './types.mjs'
 
 /**
  * A built content as plain text for review before handover: what an author wrote, one line each,
@@ -236,6 +236,8 @@ export function outlineOf(libraries, content, { limit = Infinity } = {}) {
         const titled = TYPES[type]?.titles?.[path]
         const ranges = (field.widgets ?? []).some((/** @type {any} */ widget) => widget?.name === 'RangeList') && field.field.type === 'group'
         value.forEach((item, index) => {
+          // The submit screen a build puts past the end is not the author's, nor where it plays.
+          if (path === 'interactiveVideo.assets.endscreens' && isObject(item) && typeof item.time === 'number' && item.time >= PAST_THE_END) return
           let at = depth + 1
           if (header) {
             pending = ''

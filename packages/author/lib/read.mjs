@@ -123,7 +123,7 @@ export async function readContent(pack, { manifest, content }) {
   const generator = new ContentGenerator(libraries.entries)
   const params = generator.written(libraries.main, checked.params)
   for (const { path, message } of generator.notes) note(path, message)
-  const layout = layoutContext(libraries.entries, () => {}, () => {})
+  const layout = layoutContext(libraries.entries, () => {}, note)
   for (const place of placesOf(main, params)) LAYOUTS[place.library]?.read?.(place.params, place.path, layout(place.library))
 
   const source = /** @type {Source} */ ({ type: main, ...ownFields(manifest, language, note), params })

@@ -196,22 +196,53 @@ describe('a package read back', () => {
     expect(again.notes.map(({ path }) => path)).toContain('params.question.settings.size')
   })
 
-  it('keeps an Interactive Video with no submit screen without one, which a build would otherwise give it', async () => {
-    const at = await folder()
-    await writeFile(join(at, 'river.mp4'), mp4(true, { seconds: 30, tracks: [['vide', 'avc1'], ['soun', 'mp4a']] }))
-    const built = join(at, 'built.h5p')
-    await buildPackage({ ...META, type: 'H5P.InteractiveVideo', params: { interactiveVideo: { video: { files: [{ path: 'river.mp4' }] } } } }, built, { base: at })
-    // As earlier builds wrote it, and as the editor saves it once an author removes its screen.
-    const { manifest, content } = await opened(built)
-    content.interactiveVideo.assets.endscreens = []
-    const output = join(at, 'none.h5p')
-    const path = content.interactiveVideo.video.files[0].path
-    await exported(output, manifest, content, { [path]: new Uint8Array(await readFile(join(at, 'river.mp4'))) })
-    const read = await readPackage(output, join(at, 'read'))
-    expect(read.notes).toEqual([])
-    expect((read.source.params as any).interactiveVideo.assets.endscreens).toEqual([])
-    const again = await buildPackage(read.source, undefined, { base: join(at, 'read'), check: true })
-    expect((again.content as any).interactiveVideo.assets.endscreens).toEqual([])
+  describe('an Interactive Video\'s submit screen', () => {
+    const question = { duration: { from: 1, to: 3 }, action: { library: 'H5P.TrueFalse', params: { question: 'Rivers flow uphill.', correct: 'false' } } }
+    const text = { duration: { from: 1, to: 3 }, action: { library: 'H5P.Text', params: { text: 'Look' } } }
+    /** A package built from a 30 s video holding `interactions`, its screens then stored as `screens` says. */
+    async function stored(interactions: unknown[], screens?: (built: any[]) => unknown) {
+      const at = await folder()
+      await writeFile(join(at, 'river.mp4'), mp4(true, { seconds: 30, tracks: [['vide', 'avc1'], ['soun', 'mp4a']] }))
+      const built = join(at, 'built.h5p')
+      await buildPackage({ ...META, type: 'H5P.InteractiveVideo', params: { interactiveVideo: { video: { files: [{ path: 'river.mp4' }] }, assets: { interactions } } } }, built, { base: at })
+      if (!screens) return { at, output: built }
+      const { manifest, content } = await opened(built)
+      content.interactiveVideo.assets.endscreens = screens(content.interactiveVideo.assets.endscreens)
+      const output = join(at, 'changed.h5p')
+      const path = content.interactiveVideo.video.files[0].path
+      await exported(output, manifest, content, { [path]: new Uint8Array(await readFile(join(at, 'river.mp4'))) })
+      return { at, output }
+    }
+    const roundTrip = async ({ at, output }: { at: string, output: string }) => {
+      const read = await readPackage(output, join(at, 'read'))
+      const again = await buildPackage(read.source, undefined, { base: join(at, 'read'), check: true })
+      return { notes: read.notes, written: (read.source.params as any).interactiveVideo.assets.endscreens, rebuilt: (again.content as any).interactiveVideo.assets.endscreens }
+    }
+
+    it('leaves the build\'s own out, so a build puts it at the end of whatever video the source names', async () => {
+      expect(await roundTrip(await stored([question]))).toEqual({ notes: [], written: undefined, rebuilt: [{ time: 86400, label: 'Submit screen' }] })
+    })
+
+    it('writes one a build would not make as the package has it', async () => {
+      const mid = await roundTrip(await stored([question], () => [{ time: 12, label: '0:12 Submit screen' }]))
+      expect(mid).toEqual({ notes: [], written: [{ time: 12, label: '0:12 Submit screen' }], rebuilt: [{ time: 12, label: '0:12 Submit screen' }] })
+      // As H5P's editor saves one at the end of a 30 s video.
+      const end = await roundTrip(await stored([question], () => [{ time: 30, label: '0:30 Submit screen' }]))
+      expect(end).toEqual({ notes: [], written: [{ time: 30, label: '0:30 Submit screen' }], rebuilt: [{ time: 30, label: '0:30 Submit screen' }] })
+      const two = await roundTrip(await stored([question], () => [{ time: 12, label: '0:12 Submit screen' }, { time: 30, label: '0:30 Submit screen' }]))
+      expect(two.written).toEqual([{ time: 12, label: '0:12 Submit screen' }, { time: 30, label: '0:30 Submit screen' }])
+      expect(two.rebuilt).toEqual(two.written)
+    })
+
+    it('keeps none as none, and says the video then sends no score where it has a question', async () => {
+      // As earlier builds wrote it, and as the editor saves it once an author removes its screen.
+      const none = await roundTrip(await stored([question], () => []))
+      expect(none.written).toEqual([])
+      expect(none.rebuilt).toEqual([])
+      expect(none.notes).toEqual([{ path: 'params.interactiveVideo.assets.endscreens', message: expect.stringContaining('the video sends no score') }])
+      // With nothing scored there is no screen to miss.
+      expect(await roundTrip(await stored([text], () => []))).toEqual({ notes: [], written: [], rebuilt: [] })
+    })
   })
 
   it('from another tool: its own fields and what a build fills in left out, and what a source cannot hold said', async () => {

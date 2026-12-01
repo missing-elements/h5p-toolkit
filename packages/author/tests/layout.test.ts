@@ -147,7 +147,6 @@ describe('Interactive Video', () => {
     expect(second).toMatchObject({ x: 50, y: 5, width: 17, height: 16 })
     expect(third).toMatchObject({ x: 5, y: 5 })
     expect(notes).toEqual([
-      { path: 'params.interactiveVideo.assets.endscreens', message: expect.stringContaining('reads no length for this video') },
       { path: 'params.interactiveVideo.assets.interactions[2]', message: expect.stringContaining('has no room left for it') },
       { path: 'params.interactiveVideo.assets.interactions', message: expect.stringContaining('holds 6 interactions shown at the times written') }
     ])

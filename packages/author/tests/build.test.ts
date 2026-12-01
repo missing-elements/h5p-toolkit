@@ -1076,32 +1076,36 @@ describe('media', () => {
     ])
   })
 
-  it('gives an Interactive Video a submit screen at its end, as H5P\'s editor gives a new one: its score is sent only from there', async () => {
+  it('gives an Interactive Video a submit screen, past the end, which the library moves to the end: its score is sent only from there', async () => {
     const both: [string, string][] = [['vide', 'avc1'], ['soun', 'mp4a']]
     await writeFile(join(dir, 'river.mp4'), mp4(true, { seconds: 75.5, tracks: both }))
     await writeFile(join(dir, 'lecture.mp4'), mp4(true, { seconds: 3725, tracks: both }))
     const video = (path: string, assets?: unknown) => ({ library: 'H5P.InteractiveVideo', params: { interactiveVideo: { video: { files: [{ path }] }, ...(assets ? { assets } : {}) } } })
     const screens = async (path: string, assets?: unknown, language = 'en') => {
       const { library, params } = video(path, assets)
-      return ((await build({ ...META, language, type: library, params }, { base: dir })).content as any).interactiveVideo.assets.endscreens
+      const built = await build({ ...META, language, type: library, params }, { base: dir })
+      expect(built.notes).toEqual([])
+      return (built.content as any).interactiveVideo.assets.endscreens
     }
-    // At the length read, labelled as the library labels one it moves there, in the content's language.
-    expect(await screens('river.mp4')).toEqual([{ time: 75.5, label: '1:15 Submit screen' }])
-    expect(await screens('river.mp4', undefined, 'de')).toEqual([{ time: 75.5, label: '1:15 Einsendebildschirm' }])
-    expect(await screens('lecture.mp4', { interactions: [] })).toEqual([{ time: 3725, label: '1:02:05 Submit screen' }])
-    // A list written is the author's: an empty one is none, and a screen written is labelled.
+    // The same whatever plays the video: the library places it by the length its player says.
+    const past = [{ time: 86400, label: 'Submit screen' }]
+    expect(await screens('river.mp4')).toEqual(past)
+    expect(await screens('river.mp4', undefined, 'de')).toEqual([{ time: 86400, label: 'Einsendebildschirm' }])
+    // A list written is the author's: an empty one is none, and a screen written is labelled and held to the length.
     expect(await screens('river.mp4', { endscreens: [] })).toEqual([])
     expect(await screens('river.mp4', { endscreens: [{ time: 30 }] })).toEqual([{ time: 30, label: '0:30 Submit screen' }])
-    // Wherever the type is.
+    expect(await screens('lecture.mp4', { endscreens: [{ time: 3725 }] })).toEqual([{ time: 3725, label: '1:02:05 Submit screen' }])
+    await expect(build({ ...META, type: 'H5P.InteractiveVideo', params: video('river.mp4', { endscreens: [{ time: 80 }] }).params }, { base: dir })).rejects.toMatchObject({
+      problems: [{ path: 'params.interactiveVideo.assets.endscreens[0].time', message: 'is 80 s, after the video ends at 75.5 s' }]
+    })
+    // Wherever the type is, and with no length read.
     const held = await build({ ...META, type: 'H5P.Column', params: { content: [{ content: video('river.mp4') }] } }, { base: dir })
-    expect((held.content as any).content[0].content.params.interactiveVideo.assets.endscreens).toEqual([{ time: 75.5, label: '1:15 Submit screen' }])
-    // With no length read, none, and a note of what to write.
+    expect((held.content as any).content[0].content.params.interactiveVideo.assets.endscreens).toEqual(past)
+    // Not the author's, so not in the outline.
+    expect(held.outline).not.toContain('Submit screen')
     const tube = await build({ ...META, type: 'H5P.Column', params: { content: [{ content: video('https://www.youtube.com/watch?v=dQw4w9WgXcQ') }] } }, { fetch: async () => Response.json({ type: 'video', provider_name: 'YouTube' }) })
-    expect((tube.content as any).content[0].content.params.interactiveVideo.assets.endscreens).toEqual([])
-    expect(tube.notes).toEqual([{
-      path: 'params.content[0].content.params.interactiveVideo.assets.endscreens',
-      message: 'is not written, and a build reads no length for this video to put a submit screen at its end: Interactive Video sends a learner\'s score only from one, so write [{ "time": <the video\'s length, in s> }]'
-    }])
+    expect((tube.content as any).content[0].content.params.interactiveVideo.assets.endscreens).toEqual(past)
+    expect(tube.notes).toEqual([])
   })
 
   it('holds an Interactive Video\'s times to the length Vimeo gives for its video, and says the length it held them to (#260)', async () => {

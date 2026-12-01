@@ -329,12 +329,10 @@ export async function composePackage(source, pack, media, said = []) {
   }
 
   const inSource = (/** @type {string} */ path) => generator.moved.reduce((at, { from, to }) => at === to || inside(at, to) ? from + at.slice(to.length) : at, path)
-  // Only now is a video's length known; an empty list written is no submit screen.
+  // A submit screen where the source writes none; an empty list written is none.
+  const ownScreens = (/** @type {string} */ at) => valueAt(written, `${at}.interactiveVideo.assets.endscreens`) === undefined
   for (const place of placesOf(main, generated)) {
-    const at = inSource(place.path)
-    if (place.library === 'H5P.InteractiveVideo' && valueAt(written, `${at}.interactiveVideo.assets.endscreens`) === undefined) {
-      submitScreen(place.params, at, (file) => media.lengthOf(file), note)
-    }
+    if (place.library === 'H5P.InteractiveVideo' && ownScreens(inSource(place.path))) submitScreen(place.params)
   }
 
   // Checked last as saved content is. Only what it finds beyond the source's problems is added
@@ -358,7 +356,8 @@ export async function composePackage(source, pack, media, said = []) {
   const lengths = []
   for (const place of placesOf(main, checked.params)) {
     if (place.library === 'H5P.InteractiveVideo') {
-      const length = videoTimes(place.params, inSource(place.path), (file) => media.lengthOf(file), timed)
+      const at = inSource(place.path)
+      const length = videoTimes(place.params, at, (file) => media.lengthOf(file), timed, !ownScreens(at))
       if (length && !lengths.some(({ file }) => file === length.file)) lengths.push(length)
     }
     // What is placed or timed by numbers alone, which only a person looking at it can check.

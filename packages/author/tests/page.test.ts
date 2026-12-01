@@ -153,12 +153,10 @@ describe('the build in a page', () => {
     expect((built.content as any).interactiveVideo.video.files).toEqual([{ path: address, mime: 'video/mp4', copyright: { license: 'U' } }])
     expect(built.linked).toEqual(['clip.mp4'])
     expect(built.media).toEqual([])
-    // Nothing of the file is read, so no length is said: no submit screen can go at its end (#260).
+    // Nothing of the file is read, so no length is said (#260).
     expect(built.lengths).toEqual([])
-    expect(built.notes).toEqual([
-      { path: 'params.interactiveVideo.assets.endscreens', message: expect.stringContaining('reads no length for this video') },
-      { path: 'params.interactiveVideo.assets.interactions', message: expect.stringContaining('holds 1 interaction shown at the times written') }
-    ])
+    expect((built.content as any).interactiveVideo.assets.endscreens).toEqual([{ time: 86400, label: 'Submit screen' }])
+    expect(built.notes).toEqual([{ path: 'params.interactiveVideo.assets.interactions', message: expect.stringContaining('holds 1 interaction shown at the times written') }])
     expect(asked).not.toHaveBeenCalled()
     const { entries } = await archive(new Uint8Array(await built.blob.arrayBuffer()))
     expect(entries.filter(({ filename }) => /^content\/(?:videos|audios|images|files)\//.test(filename))).toEqual([])

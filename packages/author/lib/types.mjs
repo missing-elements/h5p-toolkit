@@ -401,9 +401,9 @@ const interactiveVideo = {
   after(params, path, context) {
     const screens = params?.interactiveVideo?.assets?.endscreens
     for (const screen of Array.isArray(screens) ? screens : []) {
-      // As the library labels one it moves to the video's end, in the content's language.
+      // As the library labels one, in the content's language; one past the end it labels as it moves it.
       const word = params.l10n?.endscreen ?? fieldAt(context.semantics, ['l10n', 'endscreen'])?.default
-      if (isObject(screen) && screen.label === undefined && typeof screen.time === 'number') screen.label = `${humanizeTime(screen.time)} ${word}`
+      if (isObject(screen) && screen.label === undefined && typeof screen.time === 'number') screen.label = screen.time >= PAST_THE_END ? word : `${humanizeTime(screen.time)} ${word}`
     }
     const interactions = params?.interactiveVideo?.assets?.interactions
     if (!Array.isArray(interactions)) return
@@ -431,12 +431,40 @@ const interactiveVideo = {
       shown.push({ from, to, x: interaction.x, y: interaction.y, ...box })
     })
   },
-  // A package with no submit screen says so in its source, or a build would give it one.
-  read(written) {
+  read(written, path, context) {
     const video = written?.interactiveVideo
-    if (isObject(video) && video.assets?.endscreens === undefined) video.assets = { ...video.assets, endscreens: [] }
+    if (!isObject(video)) return
+    const screens = video.assets?.endscreens
+    // One screen is left to the build: read.mjs writes it back as stored where a build makes another.
+    if (Array.isArray(screens) && screens.length === 1) delete video.assets.endscreens
+    else if (screens === undefined || (Array.isArray(screens) && !screens.length)) {
+      // None says so in the source, or a build would give it one.
+      video.assets = { ...video.assets, endscreens: [] }
+      if (scored(video)) context.note(`${path}.interactiveVideo.assets.endscreens`, 'is empty, so the video sends no score: Interactive Video sends one only from a submit screen. Leave endscreens out for a build to put one at the video\'s end')
+    }
   }
 }
+
+/** What Interactive Video never scores (`isAnswerable`), by its interaction's library. */
+const UNSCORED = ['H5P.Image', 'H5P.Nil', 'H5P.Table', 'H5P.Link', 'H5P.GoToQuestion', 'H5P.IVHotspot', 'H5P.Text']
+
+/**
+ * Whether a video has what its submit screen scores, a question or a summary: with neither, it
+ * shows no screen at all (`hasStar`).
+ * @param {any} video an Interactive Video's `interactiveVideo`
+ */
+function scored(video) {
+  const interactions = Array.isArray(video.assets?.interactions) ? video.assets.interactions : []
+  const question = interactions.some((/** @type {any} */ each) => typeof each?.action?.library === 'string' && !UNSCORED.includes(each.action.library.split(' ')[0]))
+  const summaries = video.summary?.task?.params?.summaries
+  return question || (Array.isArray(summaries) && Array.isArray(summaries[0]?.summary) && summaries[0].summary.length > 0)
+}
+
+/**
+ * Where a build puts a submit screen: a day, past any video's end. Interactive Video moves a screen
+ * past the end to the end as the video loads (`addControls`), whatever plays it and whatever its length.
+ */
+export const PAST_THE_END = 86400
 
 /**
  * The length of an Interactive Video's video: that of the first of its files whose length is known.
@@ -449,20 +477,12 @@ function videoLength(params, lengthOf) {
 }
 
 /**
- * A submit screen at the video's end where a source writes none, as H5P's editor gives a new video
+ * A submit screen where a source writes none, as H5P's editor gives a new video one at its end
  * (`addEndscreenMarkers`): Interactive Video sends its score, `completed`, only from one.
  * @param {any} params an Interactive Video's, as H5P stores them
- * @param {string} path where the source has them
- * @param {(file: string) => import('./media.mjs').MediaLength | undefined} lengthOf
- * @param {(path: string, message: string) => void} note
  */
-export function submitScreen(params, path, lengthOf, note) {
-  const known = videoLength(params, lengthOf)
-  if (known === undefined) {
-    note(`${path}.interactiveVideo.assets.endscreens`, 'is not written, and a build reads no length for this video to put a submit screen at its end: Interactive Video sends a learner\'s score only from one, so write [{ "time": <the video\'s length, in s> }]')
-    return
-  }
-  params.interactiveVideo.assets = { ...params.interactiveVideo.assets, endscreens: [{ time: known.seconds }] }
+export function submitScreen(params) {
+  params.interactiveVideo.assets = { ...params.interactiveVideo.assets, endscreens: [{ time: PAST_THE_END }] }
 }
 
 /**
@@ -472,9 +492,10 @@ export function submitScreen(params, path, lengthOf, note) {
  * @param {string} path where they are
  * @param {(file: string) => import('./media.mjs').MediaLength | undefined} lengthOf a video's length, by its path in the package or the address it stays at
  * @param {(path: string, message: string) => void} report
+ * @param {boolean} [screens] whether its submit screens are the source's to hold, not the build's own
  * @returns {import('./media.mjs').MediaLength | undefined} the length the times were held to
  */
-export function videoTimes(params, path, lengthOf, report) {
+export function videoTimes(params, path, lengthOf, report, screens = true) {
   const known = videoLength(params, lengthOf)
   if (known === undefined) return undefined
   const { seconds: length, host } = known
@@ -488,7 +509,7 @@ export function videoTimes(params, path, lengthOf, report) {
     const moved = movedInteraction(interaction?.duration, last)
     if (moved) report(`${path}.interactiveVideo.assets.interactions[${i}].duration`, `runs from ${interaction.duration.from} to ${interaction.duration.to} s, and ${end}: Interactive Video plays it from ${moved.from} to ${moved.to} s instead, so end it by ${last} s`)
   })
-  for (const key of ['bookmarks', 'endscreens']) {
+  for (const key of screens ? ['bookmarks', 'endscreens'] : ['bookmarks']) {
     list(assets?.[key]).forEach((mark, i) => {
       if (late(mark?.time)) report(`${path}.interactiveVideo.assets.${key}[${i}].time`, `is ${mark.time} s, after ${end}`)
     })
