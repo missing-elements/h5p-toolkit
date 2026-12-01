@@ -156,10 +156,11 @@ below says that each of the pack's types starts; a journey says that one of them
 - **A journey is written from the content type's own script, read first.** What a type scores,
   what a wrong answer costs, when it offers Retry and what it saves are in its script, not in the
   labels of its fields, and each case names one of them: "takes a point off for each wrong answer,
-  and never goes below nothing". Three things only the scripts said: Question Set offers Finish
+  and never goes below nothing". Four things only the scripts said: Question Set offers Finish
   only once every question has an answer; True/False unchecks an answer in a timeout of its own;
-  and an Interactive Video reports a result only with a submit screen, which H5P's editor gives a
-  new video (#317).
+  an Interactive Video reports a result only with a submit screen, which H5P's editor gives a new
+  video (#317); and Course Presentation reports each time its summary slide is drawn, and never
+  where the author hid it.
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its
@@ -180,8 +181,8 @@ below says that each of the pack's types starts; a journey says that one of them
   doing: reported as [h5p/h5p-drag-text#231](https://github.com/h5p/h5p-drag-text/issues/231).
   Question Set's fourth question is typed there instead.
 
-Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10 and
-Question Set 1.21.
+Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10,
+Question Set 1.21 and Course Presentation 1.27.
 
 ## The content-type sweep
 
