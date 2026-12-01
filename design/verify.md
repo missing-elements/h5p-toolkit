@@ -48,7 +48,7 @@ not.
   bookmark or a start past the end too, which is never reached. A file's length is the browser's
   and exact. A host's player says an estimate in whole seconds, so a bookmark or a start is late
   only a second past it, and the warning says the length is the player's word. An end screen past the end is no warning: the
-  library moves it to the end (`addEndscreen`). Where the player says no length, as for a video
+  library moves it to the end (`addControls`). Where the player says no length, as for a video
   its host does not have, or with no network, one warning says the times were not checked; a
   video the browser gave up on is already named, and needs none. An Interactive Video inside
   another type is not read.

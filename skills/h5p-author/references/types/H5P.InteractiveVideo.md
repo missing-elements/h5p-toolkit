@@ -6,6 +6,7 @@ A video with questions, text and links appearing over it at set times, a bookmar
 - Each item of `interactiveVideo.assets.interactions` shows its `action` (sub-content) from `duration.from` to `duration.to`, in seconds. A text over the video is H5P.Text: H5P.AdvancedText is not taken here. `pause: true` stops the video for it; `displayType` `"button"` shows an icon to open it, `"poster"` shows it open over the video. The build places each interaction; give `x` and `y` (percent of the picture) to place one yourself.
 - The build sizes a poster by what it holds: a question 17 by 16, room for four short answers and its buttons; a text as wide as keeps it short; a picture in its own shape. `width` and `height` size one yourself, in em: the video is 40 wide and 22.5 tall at 16:9. Check posters in the preview; on a phone they show as buttons.
 - Bookmarks: `interactiveVideo.assets.bookmarks`, `[{ "time": 30, "label": "…" }]`.
+- The learner's score is sent only when they press Submit on the submit screen. It opens when the video ends, if they tried a question, and from the star in the control bar at any time. The build gives every video one, at its end: leave `interactiveVideo.assets.endscreens` out. `[]` is none, and the video then sends no score. A video with no question and no summary shows none.
 - The summary task at the end is H5P.Summary at `interactiveVideo.summary.task`, shown at `interactiveVideo.summary.displayAt` seconds before the end; leave it out and there is none.
 - Read the video's length before you write a time, with `media` (SKILL.md, step 2) or the tool `h5p_media`, and keep every time within it, each interaction's end too: Interactive Video moves an interaction that ends after the video to end there and start earlier, and the build refuses it. Where `media` gives no length (a WebM, a YouTube video), take the length the user gave, if any: the check reads the length from the video's player and warns of a time past it. Where the check cannot run either, say in the reply that the times were not checked against the length.
 
@@ -92,7 +93,6 @@ The example is `type` and `params` alone, and `params` holds the fields below. A
       - `label` text, required
     - `endscreens` list of
       - `time` number, required
-      - `label` text, required
   - `summary` group — Summary task
     - `task` sub-content: H5P.Summary = {"library":"H5P.Summary 1.10","params":{}}
     - `displayAt` number = 3 — Display at: Number of seconds before the video ends.

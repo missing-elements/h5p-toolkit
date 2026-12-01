@@ -63,6 +63,18 @@ text to the content check's rules, and `apps/skills` plays every example untrust
     named by their library; a poster is sized by what it holds, in IV's em (a 16:9 video is 40 by
     22.5): a picture in its shape, a text as wide as keeps it short, a question 17 by 16. The
     editor's 10 by 10 hid a question's Check button behind a scroll.
+  - An Interactive Video sends its score (`completed`) only when the learner presses Submit on a
+    submit screen. It opens when the video ends, if a question was tried, and from the star in
+    the control bar. Where a source writes no `endscreens`, a build puts one at 86400 s, past any
+    video's end: the library moves a screen past the end to the end as the video loads
+    (`addControls`), by the length its player says, so one time serves every source and a source
+    that changes its video. Measured with an MP4 and a WebM file, YouTube, Vimeo and Panopto;
+    Echo360 not: it plays only where a video's owner made an H5P link, and none was at hand (#319). A
+    screen written past the end is at the end too, and not refused. The build's label is the
+    word alone, `Submit screen` in the content's language, which the library replaces as it
+    moves it.
+  - The build's own submit screen reads back left out, and any other as stored. None reads back
+    as `[]`, with a note where the video has a question or a summary, since it then sends no score.
   - Stages get ids and types, neighbours named by label become indices both ways, and end screens
     are numbered.
   - A Drag and Drop's boxes with no place are laid out (#295), and those with no size sized: the
