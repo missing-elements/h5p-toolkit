@@ -31,7 +31,7 @@ const check = /^Check/
 const next = /^Next/
 const finish = /^Finish/
 
-/** The question on screen: the set keeps the others in the page, hidden or on their way out. */
+/** The question on screen: the set keeps the others in the page, hidden. */
 const shown = ({ frame }: Learner) => frame.locator('.question-container:visible')
 
 /** Answers the four questions in turn, each right or wrong as `right` says, and presses Finish. */
@@ -95,7 +95,11 @@ describe('Question Set', () => {
     const previous = /^Previous/
     for (let i = 0; i < 3; i++) await frame.getByRole('button', { name: next }).click()
     if (dragsWords) await learner.drag(frame.locator('.h5p-drag-draggables-container .h5p-draggable', { hasText: 'Danube' }).first(), frame.locator('.h5p-dropzone:visible').nth(0))
-    else await shown(learner).getByRole('textbox').nth(0).fill('Danube').then(() => shown(learner).getByRole('textbox').nth(0).press('Tab'))
+    else {
+      // A blank counts as answered once the learner leaves it (`change`).
+      await shown(learner).getByRole('textbox').nth(0).fill('Danube')
+      await shown(learner).getByRole('textbox').nth(0).press('Tab')
+    }
     // The set settles Finish in the call that marks the question's dot answered.
     await frame.locator('.h5p-progress-dot.answered[data-index="3"]').waitFor()
     expect(await frame.getByRole('button', { name: finish }).count()).toBe(0)
