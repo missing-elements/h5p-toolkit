@@ -159,7 +159,8 @@ below says that each of the pack's types starts; a journey says that one of them
   and never goes below nothing". Four things only the scripts said: Question Set offers Finish
   only once every question has an answer; True/False unchecks an answer in a timeout of its own;
   an Interactive Video reports a result only on Submit, on a submit screen that H5P's editor gives
-  a new video (#317), and counts an answer chosen but never checked; and Course Presentation
+  a new video (#317) and a video with no question never shows, and counts an answer chosen but
+  never checked; and Course Presentation
   reports each time its summary slide is drawn, and never without one: where the author hid it, or
   in a deck with no task.
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
@@ -173,9 +174,14 @@ below says that each of the pack's types starts; a journey says that one of them
 - **A check that something is not there first waits for what comes with it.** A question changes
   its buttons in one call, a tick after a press: Retry is counted once Check has gone.
 - **Interactive Video plays the demo's ten-second clip**, which is H.264, and its cases are not
-  run in a browser that cannot decode it. A case waits for Play to be back in the bar before it
-  presses a key, since the script moves the focus to a question as it takes a pause in; and none
-  asks whether the video ended once the submit screen is up, which can stop it a moment before.
+  run in a browser that cannot decode it, except on CI's Chromium lane: Chrome is there, and a
+  skip would hide its loss. A case waits for what moves, as a hand would: for Play to be back in
+  the bar before it presses a key, since the script moves the focus to a question as it takes a
+  pause in; and for the submit screen to be in place before Submit, since it opens below the video
+  and moves up 100 ms later. None asks whether the video ended once the screen is up, which can
+  stop it a moment before. No case presses a row of the submit screen: from a paused video it
+  moves the picture, but not the time shown or the question on screen, until the learner presses
+  Play.
 - **They run with a pull request, in Chromium**, when a package they play changes, and in Firefox
   and WebKit with the weekly run (`pnpm test:engine`). Chrome where it is installed, as the sweep
   plays.

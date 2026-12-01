@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { journeys, patient, source, type Learner, type Statement } from './harness'
+import { engine, journeys, patient, source, type Learner, type Statement } from './harness'
 
 /**
  * Interactive Video 1.28, as `src/scripts/interactive-video.js`, `interaction.js` and `endscreen.js`
@@ -34,11 +34,16 @@ beforeAll(async () => {
   await build('forward', video([at(1, choice)], { preventSkippingMode: 'forward' }), media)
   await build('still', video([at(1, choice)], { preventSkippingMode: 'both' }), media)
   await build('plain', video([at(1, choice)], { showSolutionButton: 'off', retryButton: 'off' }), media)
+  await build('asked', video([{ duration: { from: 1, to: 4 }, displayType: 'button', label: '<p>The longest river</p>', action: choice }]), media)
+  const aside = { duration: { from: 8, to: 9 }, displayType: 'poster', action: { library: 'H5P.Text', params: { text: '<p>The Volga ends in the Caspian Sea.</p>' } } }
+  await build('watch', video([aside], { startVideoAt: 8 }), media)
   await build('summed', video([], { startVideoAt: 6 }, { summary: { displayAt: 3, task: summary } }), media)
 
   const learner = await play('lesson')
   decodes = await learner.frame.locator('body').evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"') !== '')
   await learner.close()
+  // The pull request lane has Chrome: a skip there would hide its loss, and every case with it.
+  if (!decodes && engine === 'chromium' && process.env.CI) throw new Error('No Chrome on CI: Playwright’s Chromium cannot decode the H.264 clip')
 })
 
 beforeEach(({ skip }) => skip(!decodes, 'This browser does not decode the H.264 clip'))
@@ -55,7 +60,9 @@ const press = ({ frame }: Learner) => frame.getByRole('button', { name: /^Play \
 const star = ({ frame }: Learner) => frame.getByRole('toolbar').getByRole('button', { name: 'Open summary dialog' })
 /** The submit screen, which the star opens. */
 const screen = ({ frame }: Learner) => frame.locator('.h5p-interactive-video-endscreen')
-const submit = (learner: Learner) => screen(learner).getByRole('button', { name: 'Submit Answers' })
+/** The screen once in place: it opens below the video, and a press there in its first 100 ms misses. */
+const settled = ({ frame }: Learner) => frame.locator('.h5p-interactive-video-bubble-endscreen-active')
+const submit = (learner: Learner) => settled(learner).getByRole('button', { name: 'Submit Answers' })
 const onward = ({ frame }: Learner) => frame.getByRole('button', { name: 'Continue' })
 /** The submit screen's rows: when each answered question came, what it is, and its score. */
 const rows = (learner: Learner) =>
@@ -76,7 +83,9 @@ const noteJump = ({ frame }: Learner) =>
   frame.locator('video').evaluate((video: HTMLVideoElement) => {
     ;(window as Noting).jumped = new Promise((resolve) => video.addEventListener('seeked', () => resolve(video.currentTime), { once: true }))
   })
-const jumpedTo = ({ frame }: Learner) => frame.locator('body').evaluate(() => (window as Noting).jumped)
+/** Where the video jumped to, or NaN where it never did. */
+const jumpedTo = ({ frame }: Learner) =>
+  frame.locator('body').evaluate((_, limit) => Promise.race([(window as Noting).jumped, new Promise<number>((resolve) => setTimeout(() => resolve(NaN), limit))]), patient.timeout)
 
 /** Chooses an answer of the question open over the video, and checks it. */
 async function answer({ frame }: Learner, name: string) {
@@ -112,19 +121,20 @@ describe('Interactive Video', () => {
     await screen(learner).getByText('Your answers have been submitted!').waitFor()
   })
 
-  it('reports again on each Submit, with the score as it then stands, and a row of the screen leads back to its question', async () => {
+  it('reports again on each Submit, with the score as it then stands', async () => {
     const learner = await play('lesson')
     await press(learner)
     await answer(learner, 'Danube')
+    await onward(learner).click()
+    await learner.frame.getByRole('radio', { name: 'True' }).waitFor()
     await star(learner).click()
     await submit(learner).click()
-    // The question never reached counts in the most there is to get.
+    // The question not answered counts in the most there is to get.
     expect(await learner.result()).toEqual({ raw: 0, max: 2, success: undefined })
 
-    await screen(learner).getByRole('button', { name: /Multiple Choice/ }).click()
-    await learner.frame.getByRole('button', { name: solution }).waitFor()
-    await learner.frame.getByRole('button', { name: retry }).click()
-    await answer(learner, 'Volga')
+    // By class: the close button has no name (h5p/h5p-interactive-video#428).
+    await screen(learner).locator('.h5p-theme-close').click()
+    await answer(learner, 'True')
     await star(learner).click()
     await submit(learner).click()
     expect(await learner.result(2)).toEqual({ raw: 1, max: 2, success: undefined })
@@ -132,7 +142,7 @@ describe('Interactive Video', () => {
 
   it('starts where the author set, and opens the submit screen by itself at the end once a question has an answer', async () => {
     const learner = await play('tail')
-    await expect.poll(() => shown(learner)).toBe('0:08')
+    await expect.poll(() => shown(learner), patient).toBe('0:08')
     await press(learner)
     await answer(learner, 'True')
     await onward(learner).click()
@@ -157,7 +167,7 @@ describe('Interactive Video', () => {
     expect(await screen(learner).isVisible()).toBe(false)
 
     await star(learner).click()
-    await screen(learner).getByText('You have not answered any questions.').waitFor()
+    await settled(learner).getByText('You have not answered any questions.').waitFor()
     expect(await submit(learner).count()).toBe(0)
     expect((await learner.heard()).finished).toHaveLength(0)
   })
@@ -187,6 +197,7 @@ describe('Interactive Video', () => {
     await learner.says('Watch the start again.')
     await learner.checked()
     expect(await frame.getByRole('button', { name: retry }).count()).toBe(0)
+    expect(await frame.getByRole('button', { name: solution }).count()).toBe(0)
     expect(await onward(learner).count()).toBe(0)
     await noteJump(learner)
     await frame.getByRole('button', { name: 'Watch again' }).click()
@@ -198,7 +209,7 @@ describe('Interactive Video', () => {
     await answer(learner, 'Volga')
     await learner.says('Right: on to the next part.')
     await frame.getByRole('button', { name: 'Skip ahead' }).click()
-    await expect.poll(() => second(learner)).toBeGreaterThanOrEqual(6)
+    await expect.poll(() => second(learner), patient).toBeGreaterThanOrEqual(6)
   })
 
   it('holds the learner at a question that must be right: no Continue, and a press beside it says why', async () => {
@@ -218,7 +229,7 @@ describe('Interactive Video', () => {
     await frame.getByRole('button', { name: retry }).click()
     await answer(learner, 'Volga')
     await onward(learner).click()
-    await expect.poll(() => paused(learner)).toBe(false)
+    await expect.poll(() => paused(learner), patient).toBe(false)
   })
 
   it('lets the learner back, but no further forward than they have watched, where the author said so', async () => {
@@ -238,9 +249,9 @@ describe('Interactive Video', () => {
     // The bar's arrow keys move five seconds a press: back freely, and forward as far as was watched.
     await frame.getByRole('slider', { name: 'Video progress' }).focus()
     await page.keyboard.press('ArrowLeft')
-    await expect.poll(() => second(learner)).toBe(0)
+    await expect.poll(() => second(learner), patient).toBe(0)
     await page.keyboard.press('ArrowRight')
-    await expect.poll(() => second(learner)).toBeCloseTo(reached, 1)
+    await expect.poll(() => second(learner), patient).toBeCloseTo(reached, 1)
   })
 
   it('lets no one move in the video where the author turned navigation off', async () => {
@@ -266,6 +277,43 @@ describe('Interactive Video', () => {
     expect(await frame.getByRole('button', { name: retry }).count()).toBe(0)
     expect(await frame.getByRole('button', { name: solution }).count()).toBe(0)
     await onward(learner).waitFor()
+  })
+
+  it('runs on past a question shown as a button until the learner opens it, waits while it is open, and plays on after', async () => {
+    const learner = await play('asked')
+    const { frame } = learner
+    await press(learner)
+    const opener = frame.locator('.h5p-overlay').getByRole('button', { name: 'The longest river' })
+    await opener.waitFor()
+    await expect.poll(() => second(learner), patient).toBeGreaterThan(1.5)
+    expect(await paused(learner)).toBe(false)
+
+    await opener.click()
+    await stopped(learner)
+    expect(await opener.getAttribute('aria-expanded')).toBe('true')
+    await answer(learner, 'Volga')
+    await learner.checked()
+    await frame.locator('.h5p-dialog-wrapper').getByRole('button', { name: 'Close', exact: true }).click()
+    await expect.poll(() => paused(learner), patient).toBe(false)
+    await frame.locator('.h5p-seekbar-interaction.h5p-interaction-answered').waitFor()
+
+    await star(learner).click()
+    expect(await rows(learner)).toEqual([['0:01', 'Multiple Choice', '1/1']])
+    await submit(learner).click()
+    expect(await learner.result()).toEqual({ raw: 1, max: 1, success: undefined })
+  })
+
+  it('reports nothing for a video with no question: no star, no submit screen, and no statement', async () => {
+    const learner = await play('watch')
+    await press(learner)
+    await expect.poll(async () => (await clip(learner)).ended, patient).toBe(true)
+    await stopped(learner)
+
+    expect(await learner.frame.getByRole('button', { name: 'Open summary dialog' }).count()).toBe(0)
+    expect(await screen(learner).count()).toBe(0)
+    const { statements, finished } = await learner.heard()
+    expect(statements).toEqual([])
+    expect(finished).toEqual([])
   })
 
   it('counts the summary task at the video’s end as a question', async () => {
@@ -295,7 +343,7 @@ describe('Interactive Video', () => {
 
     await learner.comeBack()
 
-    await expect.poll(() => shown(learner)).toBe('0:03')
+    await expect.poll(() => shown(learner), patient).toBe('0:03')
     await frame.locator('.h5p-seekbar-interaction.h5p-interaction-answered').waitFor()
     await press(learner)
     await answer(learner, 'True')
