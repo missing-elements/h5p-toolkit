@@ -80,7 +80,8 @@ jobs:
           lanes=$(printf '%s\n' $picked | jq -Rsc '
             (split("\n") | map(select(. != "")) | unique) as $picked
             | ["@missing-elements/h5p-offline-player", "@missing-elements/h5p-verify",
-               "@missing-elements/h5p-skills", "@missing-elements/h5p-embed"] as $heavy
+               "@missing-elements/h5p-skills", "@missing-elements/h5p-embed",
+               "@missing-elements/h5p-journeys"] as $heavy
             | [$heavy[] | select(IN($picked[])) | {name: sub("@missing-elements/h5p-(offline-)?"; ""), select: "--filter \(.)"}]
               + ([$picked[] | select(IN($heavy[]) | not)]
                  | if length > 0 then [{name: "other", select: (map("--filter \(.)") | join(" "))}] else [] end)')
@@ -140,8 +141,8 @@ jobs:
         env:
           SELECT: ${{ matrix.lane.select }}
 
-  # The player's browser suite and the app's tests in Firefox and WebKit, weekly and by hand. One
-  # engine per job: they share the dev server's switches and would flip them under each other.
+  # The player's browser suite, the app's tests and the learner journeys in Firefox and WebKit,
+  # weekly and by hand. One engine per job: the player's share the dev server's switches.
   engines:
     name: browser suite (${{ matrix.browser }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
