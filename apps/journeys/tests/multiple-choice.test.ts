@@ -122,7 +122,7 @@ describe('Multiple Choice with several right answers', () => {
 
     await learner.comeBack()
 
-    expect(await learner.frame.getByRole('checkbox', { checked: true }).allInnerTexts()).toEqual(expect.arrayContaining([expect.stringContaining('Danube'), expect.stringContaining('Dnieper')]))
+    await expect.poll(() => learner.frame.getByRole('checkbox', { checked: true }).allInnerTexts()).toEqual(expect.arrayContaining([expect.stringContaining('Danube'), expect.stringContaining('Dnieper')]))
     expect(await learner.frame.getByRole('checkbox', { checked: true }).count()).toBe(2)
     await learner.frame.getByRole('button', { name: check }).click()
     expect(await learner.result()).toEqual({ raw: 2, max: 2, success: true })

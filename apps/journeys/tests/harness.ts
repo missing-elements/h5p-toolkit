@@ -73,6 +73,8 @@ export interface Learner {
   result(count?: number): Promise<{ raw: number; max: number; success: boolean | undefined }>
   /** Waits for the question's feedback to read `text`: the line a learner sees, not its copy for a screen reader. */
   says(text: string): Promise<void>
+  /** Waits for Check to go: a question changes all its buttons in one call, a tick after the press. */
+  checked(): Promise<void>
   /** Waits for the content to save a state, and gives the last it saved, parsed. */
   saved(): Promise<unknown>
   /** Drags with the mouse, in steps: jQuery UI, which the content types drag with, starts on movement. */
@@ -185,6 +187,7 @@ export function journeys() {
         return { raw: result?.score?.raw ?? NaN, max: result?.score?.max ?? NaN, success: result?.success }
       },
       says: (text) => page.frameLocator('h5p-player iframe').locator('.h5p-question-feedback-content-text:visible').getByText(text, { exact: true }).waitFor(),
+      checked: () => page.frameLocator('h5p-player iframe').getByRole('button', { name: /^Check/ }).waitFor({ state: 'detached' }),
       async saved() {
         await page.waitForFunction(() => (window as JourneyWindow).journey.saved.some((save) => save.dataType === 'state' && save.data !== null), null, { timeout: 30_000 })
         const states = (await heard()).saved.filter((save) => save.dataType === 'state' && save.data !== null)

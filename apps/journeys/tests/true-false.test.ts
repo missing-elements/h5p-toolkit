@@ -21,13 +21,14 @@ const solution = /^Show the solution/
 
 describe('True/False', () => {
   it('scores the right answer its one point, says the author’s words, and offers no other go', async () => {
-    const { frame, result, heard, says } = await play('rhine')
+    const { frame, result, heard, says, checked } = await play('rhine')
     await frame.getByRole('radio', { name: 'True' }).click()
     await frame.getByRole('button', { name: check }).click()
 
     expect(await result()).toEqual({ raw: 1, max: 1, success: true })
     expect((await heard()).finished[0].result?.response).toBe('true')
     await says('Yes: at Rotterdam. 1 of 1.')
+    await checked()
     expect(await frame.getByRole('button', { name: retry }).count()).toBe(0)
     expect(await frame.getByRole('button', { name: solution }).count()).toBe(0)
   })

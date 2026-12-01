@@ -35,6 +35,7 @@ describe.skipIf(!dragsWords)('Drag the Words', () => {
 
     expect(await learner.result()).toEqual({ raw: 2, max: 2, success: undefined })
     await learner.says('All 2.')
+    await learner.checked()
     expect(await learner.frame.getByRole('button', { name: retry }).count()).toBe(0)
     expect(await learner.frame.getByRole('button', { name: solution }).count()).toBe(0)
   })
@@ -86,9 +87,9 @@ describe.skipIf(!dragsWords)('Drag the Words', () => {
     await learner.drag(word(learner, 'Danube'), zone(learner, 0))
     // Marked right at once, and the word held where it is.
     await zone(learner, 0).locator('.h5p-dropzone-correct .h5p-draggable-correct.ui-draggable-disabled').waitFor()
-    expect((await learner.heard()).finished).toHaveLength(0)
 
     await learner.drag(word(learner, 'Tiber'), zone(learner, 1))
+    // One result, for both: one sent on the first drop would have reached the page first.
     expect(await learner.result()).toEqual({ raw: 2, max: 2, success: undefined })
   })
 

@@ -85,6 +85,8 @@ describe('Question Set', () => {
     for (let i = 0; i < 3; i++) await frame.getByRole('button', { name: next }).click()
     const word = frame.locator('.h5p-drag-draggables-container .h5p-draggable', { hasText: 'Danube' }).first()
     await learner.drag(word, frame.locator('.h5p-dropzone:visible').nth(0))
+    // The set settles Finish in the call that marks the question's dot answered.
+    await frame.locator('.h5p-progress-dot.answered[data-index="3"]').waitFor()
     expect(await frame.getByRole('button', { name: finish }).count()).toBe(0)
 
     await frame.getByRole('button', { name: previous }).click()

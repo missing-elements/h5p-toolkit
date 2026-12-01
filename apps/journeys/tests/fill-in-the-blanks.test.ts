@@ -22,7 +22,7 @@ const solution = /^Show the solution/
 
 describe('Fill in the Blanks', () => {
   it('gives a point a blank, and takes any of a blank’s alternatives', async () => {
-    const { frame, result, heard } = await play('rivers')
+    const { frame, result, heard, checked } = await play('rivers')
     const blanks = frame.getByRole('textbox')
     await blanks.nth(0).fill('Donau')
     await blanks.nth(1).fill('Thames')
@@ -31,6 +31,7 @@ describe('Fill in the Blanks', () => {
     expect(await result()).toMatchObject({ raw: 2, max: 2 })
     expect((await heard()).finished[0].result?.response).toBe('Donau[,]Thames')
     // Nothing is left to try or to be shown.
+    await checked()
     expect(await frame.getByRole('button', { name: retry }).count()).toBe(0)
     expect(await frame.getByRole('button', { name: solution }).count()).toBe(0)
   })

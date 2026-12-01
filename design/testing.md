@@ -10,9 +10,8 @@ change. A change under `skills/` adds the author package and `apps/skills`. Any 
 the packages (the lockfile, a workflow, the root's `package.json`) tests every package, unless it
 is one of the docs below. The player, the verifier, the skills, the embed package and the learner
 journeys take most of the time, so each tests in a job of its own, side by side, and the rest in
-one more. Every package
-that has a `typecheck` script runs it whatever the change, since each package's check writes the
-types the next one reads. A change to `design/`, `docs/`, a root `.md` or `LICENSE` alone starts
+one more. Every package that has a `typecheck` script runs it whatever the change, since each
+package's check writes the types the next one reads. A change to `design/`, `docs/`, a root `.md` or `LICENSE` alone starts
 no run. The `scope` job in `ci.yml` decides.
 
 **The costly checks run weekly and by hand.** These are Firefox and WebKit, the player's browser
@@ -160,7 +159,7 @@ below says that each of the pack's types starts; a journey says that one of them
   and never goes below nothing". Three things only the scripts said: Question Set offers Finish
   only once every question has an answer; True/False unchecks an answer in a timeout of its own;
   and an Interactive Video reports a result only with a submit screen, which H5P's editor gives a
-  new video and a source built by h5p-author lacks.
+  new video (#317).
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its
@@ -169,13 +168,15 @@ below says that each of the pack's types starts; a journey says that one of them
   150 ms after a press, and a click inside that, which no hand makes, was lost in Firefox. A drag
   waits until the word and the zone have stopped moving, as a frame that has just changed height
   moves both.
+- **A check that something is not there first waits for what comes with it.** A question changes
+  its buttons in one call, a tick after a press: Retry is counted once Check has gone.
 - **They run with a pull request, in Chromium**, when a package they play changes, and in Firefox
   and WebKit with the weekly run (`pnpm test:engine`). Chrome where it is installed, as the sweep
-  plays. 33 cases take 45 s on a laptop.
-- **The cases that drag one word after another are not run in Firefox**: 12 of the 33
-  (`dragsWords`). The first drag leaves text selected there, and a press on a word inside the
-  selection starts the browser's own text drag, which takes the mouse. Whether a person's Firefox
-  does the same is not known (#314).
+  plays.
+- **The cases that drag one word after another are not run in Firefox** (`dragsWords`). The
+  first drag leaves text selected there, and a press on a word inside the selection starts the
+  browser's own text drag, which takes the mouse. Whether a person's Firefox does the same is not
+  known (#314).
 
 Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10 and
 Question Set 1.21.
