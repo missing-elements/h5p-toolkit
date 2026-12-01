@@ -2,8 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { journeys, patient, source } from './harness'
 
 /**
- * Fill in the Blanks 1.14, as `js/blanks.js` and `js/cloze.js` score it: a point a blank, any of a
- * blank's alternatives, compared as typed unless the author let case or a wrong letter pass.
+ * Fill in the Blanks 1.14, as `js/blanks.js` scores it: a point a blank, any of its alternatives,
+ * compared as typed unless the author let case or a wrong letter pass, and no `success` in its result.
  */
 
 const { build, play } = journeys()
@@ -28,7 +28,7 @@ describe('Fill in the Blanks', () => {
     await blanks.nth(1).fill('Thames')
     await frame.getByRole('button', { name: check }).click()
 
-    expect(await result()).toMatchObject({ raw: 2, max: 2 })
+    expect(await result()).toEqual({ raw: 2, max: 2, success: undefined })
     expect((await heard()).finished[0].result?.response).toBe('Donau[,]Thames')
     // Nothing is left to try or to be shown.
     await checked()
@@ -41,13 +41,13 @@ describe('Fill in the Blanks', () => {
     await strict.frame.getByRole('textbox').nth(0).fill('danube')
     await strict.frame.getByRole('textbox').nth(1).fill('THAMES')
     await strict.frame.getByRole('button', { name: check }).click()
-    expect(await strict.result()).toMatchObject({ raw: 0, max: 2 })
+    expect(await strict.result()).toEqual({ raw: 0, max: 2, success: undefined })
 
     const loose = await play('any-case')
     await loose.frame.getByRole('textbox').nth(0).fill('danube')
     await loose.frame.getByRole('textbox').nth(1).fill('THAMES')
     await loose.frame.getByRole('button', { name: check }).click()
-    expect(await loose.result()).toMatchObject({ raw: 2, max: 2 })
+    expect(await loose.result()).toEqual({ raw: 2, max: 2, success: undefined })
   })
 
   it('lets one wrong letter pass in a word of more than three, where the author asked', async () => {
@@ -56,7 +56,7 @@ describe('Fill in the Blanks', () => {
     await frame.getByRole('textbox').nth(1).fill('Pa')
     await frame.getByRole('button', { name: check }).click()
 
-    expect(await result()).toMatchObject({ raw: 1, max: 2 })
+    expect(await result()).toEqual({ raw: 1, max: 2, success: undefined })
   })
 
   it('shows the solution only once every blank is filled, and Retry empties them', async () => {
@@ -64,7 +64,7 @@ describe('Fill in the Blanks', () => {
     const blanks = frame.getByRole('textbox')
     await blanks.nth(0).fill('Danube')
     await frame.getByRole('button', { name: check }).click()
-    expect(await result()).toMatchObject({ raw: 1, max: 2 })
+    expect(await result()).toEqual({ raw: 1, max: 2, success: undefined })
 
     await frame.getByRole('button', { name: solution }).click()
     await says('Please fill in all blanks to view solution')
@@ -74,7 +74,7 @@ describe('Fill in the Blanks', () => {
     await blanks.nth(0).fill('Danube')
     await blanks.nth(1).fill('Seine')
     await frame.getByRole('button', { name: check }).click()
-    expect(await result(2)).toMatchObject({ raw: 1, max: 2 })
+    expect(await result(2)).toEqual({ raw: 1, max: 2, success: undefined })
 
     await frame.getByRole('button', { name: solution }).click()
     await frame.locator('.h5p-correct-answer', { hasText: 'Thames' }).waitFor()
@@ -91,6 +91,6 @@ describe('Fill in the Blanks', () => {
     expect(await learner.frame.getByRole('textbox').nth(1).inputValue()).toBe('Thames')
     await learner.frame.getByRole('textbox').nth(0).fill('Danube')
     await learner.frame.getByRole('button', { name: check }).click()
-    expect(await learner.result()).toMatchObject({ raw: 2, max: 2 })
+    expect(await learner.result()).toEqual({ raw: 2, max: 2, success: undefined })
   })
 })

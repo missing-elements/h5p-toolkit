@@ -11,7 +11,10 @@ const questions = [
   { library: 'H5P.MultiChoice', metadata: { title: 'The longest river' }, params: { question: 'Which river is the longest in Europe?', answers: [{ text: 'Volga', correct: true }, { text: 'Danube', correct: false }] } },
   { library: 'H5P.TrueFalse', metadata: { title: 'The Rhine' }, params: { question: 'The Rhine flows into the North Sea.', correct: 'true' } },
   { library: 'H5P.Blanks', metadata: { title: 'Two capitals' }, params: { text: 'Fill in the names of the rivers.', questions: ['Paris lies on the *Seine*, London on the *Thames*.'] } },
-  { library: 'H5P.DragText', metadata: { title: 'Two more' }, params: { textField: 'Vienna lies on the *Danube*.\nRome lies on the *Tiber*.' } }
+  // Typed where words do not drag (Firefox, design/testing.md): two points either way, and the set the same.
+  dragsWords
+    ? { library: 'H5P.DragText', metadata: { title: 'Two more' }, params: { textField: 'Vienna lies on the *Danube*.\nRome lies on the *Tiber*.' } }
+    : { library: 'H5P.Blanks', metadata: { title: 'Two more' }, params: { text: 'Fill in the names of the rivers.', questions: ['Vienna lies on the *Danube*, Rome on the *Tiber*.'] } }
 ]
 const statements = ['The Elbe reaches the North Sea.', 'The Loire reaches the Atlantic.', 'The Ebro reaches the Mediterranean.', 'The Oder reaches the Baltic.']
 const trueOrFalse = statements.map((question) => ({ library: 'H5P.TrueFalse', params: { question, correct: 'true' } }))
@@ -28,17 +31,26 @@ const check = /^Check/
 const next = /^Next/
 const finish = /^Finish/
 
+/** The question on screen: the set keeps the others in the page, hidden or on their way out. */
+const shown = ({ frame }: Learner) => frame.locator('.question-container:visible')
+
 /** Answers the four questions in turn, each right or wrong as `right` says, and presses Finish. */
 async function answer(learner: Learner, right: [boolean, boolean, boolean, boolean], { checks = true, from = 0 } = {}) {
   const { frame } = learner
+  const blank = (index: number) => shown(learner).getByRole('textbox').nth(index)
   const steps = [
     () => frame.getByRole('radio', { name: right[0] ? 'Volga' : 'Danube' }).click(),
     () => frame.getByRole('radio', { name: right[1] ? 'True' : 'False' }).click(),
     async () => {
-      await frame.getByRole('textbox').nth(0).fill(right[2] ? 'Seine' : 'Rhine')
-      await frame.getByRole('textbox').nth(1).fill(right[2] ? 'Thames' : 'Rhine')
+      await blank(0).fill(right[2] ? 'Seine' : 'Rhine')
+      await blank(1).fill(right[2] ? 'Thames' : 'Rhine')
     },
     async () => {
+      if (!dragsWords) {
+        await blank(0).fill(right[3] ? 'Danube' : 'Tiber')
+        await blank(1).fill(right[3] ? 'Tiber' : 'Danube')
+        return
+      }
       const word = (text: string) => frame.locator('.h5p-drag-draggables-container .h5p-draggable', { hasText: text }).first()
       await learner.drag(word('Danube'), frame.locator('.h5p-dropzone:visible').nth(right[3] ? 0 : 1))
       await learner.drag(word('Tiber'), frame.locator('.h5p-dropzone:visible').nth(right[3] ? 1 : 0))
@@ -51,9 +63,8 @@ async function answer(learner: Learner, right: [boolean, boolean, boolean, boole
   }
 }
 
-// Six of these answer the set's Drag the Words question, and so are not run where words do not drag.
 describe('Question Set', () => {
-  it.skipIf(!dragsWords)('reports once, on Finish: the sum of its questions’ points, each of which says it is a part', async () => {
+  it('reports once, on Finish: the sum of its questions’ points, each of which says it is a part', async () => {
     const learner = await play('quiz')
     await answer(learner, [true, true, true, true])
 
@@ -68,7 +79,7 @@ describe('Question Set', () => {
     expect(page.split('\n')).toEqual(expect.arrayContaining(['The longest river', '1/1', 'Two capitals', '2/2']))
   })
 
-  it.skipIf(!dragsWords)('passes from its pass mark up, and fails below it', async () => {
+  it('passes from its pass mark up, and fails below it', async () => {
     const half = await play('quiz')
     await answer(half, [true, false, true, false])
     expect(await half.result()).toEqual({ raw: 3, max: 6, success: true })
@@ -78,19 +89,19 @@ describe('Question Set', () => {
     expect(await less.result()).toEqual({ raw: 2, max: 6, success: false })
   })
 
-  it.skipIf(!dragsWords)('offers Finish on the last question only once every question has an answer, checked or not', async () => {
+  it('offers Finish on the last question only once every question has an answer, checked or not', async () => {
     const learner = await play('quiz')
     const { frame } = learner
     const previous = /^Previous/
     for (let i = 0; i < 3; i++) await frame.getByRole('button', { name: next }).click()
-    const word = frame.locator('.h5p-drag-draggables-container .h5p-draggable', { hasText: 'Danube' }).first()
-    await learner.drag(word, frame.locator('.h5p-dropzone:visible').nth(0))
+    if (dragsWords) await learner.drag(frame.locator('.h5p-drag-draggables-container .h5p-draggable', { hasText: 'Danube' }).first(), frame.locator('.h5p-dropzone:visible').nth(0))
+    else await shown(learner).getByRole('textbox').nth(0).fill('Danube').then(() => shown(learner).getByRole('textbox').nth(0).press('Tab'))
     // The set settles Finish in the call that marks the question's dot answered.
     await frame.locator('.h5p-progress-dot.answered[data-index="3"]').waitFor()
     expect(await frame.getByRole('button', { name: finish }).count()).toBe(0)
 
     await frame.getByRole('button', { name: previous }).click()
-    await frame.getByRole('textbox').nth(0).fill('Seine')
+    await shown(learner).getByRole('textbox').nth(0).fill('Seine')
     await frame.getByRole('button', { name: previous }).click()
     await frame.getByRole('radio', { name: 'True' }).click()
     await frame.getByRole('button', { name: previous }).click()
@@ -98,11 +109,11 @@ describe('Question Set', () => {
     for (let i = 0; i < 3; i++) await frame.getByRole('button', { name: next }).click()
     await frame.getByRole('button', { name: finish }).click()
 
-    // What was chosen counts as it stands: one blank of two, and one word of two.
+    // What was chosen counts as it stands: one of two in each of the last two.
     expect(await learner.result()).toEqual({ raw: 4, max: 6, success: true })
   })
 
-  it.skipIf(!dragsWords)('starts over on Retry, and reports the next go as well', async () => {
+  it('starts over on Retry, and reports the next go as well', async () => {
     const learner = await play('quiz')
     await answer(learner, [false, false, false, false])
     expect(await learner.result()).toEqual({ raw: 0, max: 6, success: false })
@@ -126,7 +137,7 @@ describe('Question Set', () => {
     await expect.poll(() => frame.getByRole('button', { name: next }).isDisabled()).toBe(false)
   })
 
-  it.skipIf(!dragsWords)('scores what was chosen at Finish where the author took the Check buttons away', async () => {
+  it('scores what was chosen at Finish where the author took the Check buttons away', async () => {
     const learner = await play('no-checks')
     expect(await learner.frame.getByRole('button', { name: check }).count()).toBe(0)
     await answer(learner, [true, true, true, false], { checks: false })
@@ -146,14 +157,14 @@ describe('Question Set', () => {
     expect(await result()).toEqual({ raw: 1, max: 2, success: true })
   })
 
-  it.skipIf(!dragsWords)('comes back at the question a learner had reached, with the answers before it', async () => {
+  it('comes back at the question a learner had reached, with the answers before it', async () => {
     const learner = await play('quiz', { resume: 'device', 'save-interval': '1' })
     const { frame } = learner
     await frame.getByRole('radio', { name: 'Volga' }).click()
     await frame.getByRole('button', { name: check }).click()
     await frame.getByRole('button', { name: next }).click()
     await frame.getByRole('radio', { name: 'True' }).click()
-    await expect.poll(() => learner.saved(), patient).toMatchObject({ progress: 1, answers: [{ answers: [0] }, { answer: true }, ['', ''], []] })
+    await expect.poll(() => learner.saved(), patient).toMatchObject({ progress: 1, answers: [{ answers: [0] }, { answer: true }, ['', ''], dragsWords ? [] : ['', '']] })
 
     await learner.comeBack()
 

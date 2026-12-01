@@ -173,10 +173,12 @@ below says that each of the pack's types starts; a journey says that one of them
 - **They run with a pull request, in Chromium**, when a package they play changes, and in Firefox
   and WebKit with the weekly run (`pnpm test:engine`). Chrome where it is installed, as the sweep
   plays.
-- **The cases that drag one word after another are not run in Firefox** (`dragsWords`). The
-  first drag leaves text selected there, and a press on a word inside the selection starts the
-  browser's own text drag, which takes the mouse. Whether a person's Firefox does the same is not
-  known (#314).
+- **The cases that drag one word after another are not run in Firefox** (`dragsWords`). A drag
+  there selects the text it crosses, and a press on a word inside that selection starts Firefox's
+  own text drag: the word is left hanging and its gap empty. Firefox 161 itself, driven over
+  WebDriver BiDi in a window, does the same, so it is what a learner meets, not the harness's
+  doing: reported as [h5p/h5p-drag-text#231](https://github.com/h5p/h5p-drag-text/issues/231).
+  Question Set's fourth question is typed there instead.
 
 Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10 and
 Question Set 1.21.

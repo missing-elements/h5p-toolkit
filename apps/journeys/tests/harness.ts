@@ -38,8 +38,8 @@ export const engine: Engine = (() => {
 })()
 
 /**
- * Whether this engine drags one word after another: in Firefox the first drag leaves text selected,
- * and a press on a word inside it starts the browser's own text drag, which takes the mouse (#314).
+ * Whether this engine drags one word after another: in Firefox a drag selects the text it crosses,
+ * and a press on a word inside that selection starts Firefox's own text drag (h5p/h5p-drag-text#231).
  */
 export const dragsWords = engine !== 'firefox'
 
