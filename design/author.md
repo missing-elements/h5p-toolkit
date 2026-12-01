@@ -69,7 +69,7 @@ text to the content check's rules, and `apps/skills` plays every example untrust
     video's end: the library moves a screen past the end to the end as the video loads
     (`addControls`), by the length its player says, so one time serves every source and a source
     that changes its video. Measured with an MP4 and a WebM file, YouTube, Vimeo and Panopto;
-    Echo360 not: it plays only where a video's owner made an H5P link, and none was at hand. A
+    Echo360 not: it plays only where a video's owner made an H5P link, and none was at hand (#319). A
     screen written past the end is at the end too, and not refused. The build's label is the
     word alone, `Submit screen` in the content's language, which the library replaces as it
     moves it.
