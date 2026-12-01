@@ -1098,6 +1098,8 @@ describe('media', () => {
     await expect(build({ ...META, type: 'H5P.InteractiveVideo', params: video('river.mp4', { endscreens: [{ time: 80 }] }).params }, { base: dir })).rejects.toMatchObject({
       problems: [{ path: 'params.interactiveVideo.assets.endscreens[0].time', message: 'is 80 s, after the video ends at 75.5 s' }]
     })
+    // Past any end is at the end, whoever writes it.
+    expect(await screens('river.mp4', { endscreens: [{ time: 86400, label: 'Done' }] })).toEqual([{ time: 86400, label: 'Done' }])
     // Wherever the type is, and with no length read.
     const held = await build({ ...META, type: 'H5P.Column', params: { content: [{ content: video('river.mp4') }] } }, { base: dir })
     expect((held.content as any).content[0].content.params.interactiveVideo.assets.endscreens).toEqual(past)

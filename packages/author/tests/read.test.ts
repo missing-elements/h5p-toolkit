@@ -200,11 +200,11 @@ describe('a package read back', () => {
     const question = { duration: { from: 1, to: 3 }, action: { library: 'H5P.TrueFalse', params: { question: 'Rivers flow uphill.', correct: 'false' } } }
     const text = { duration: { from: 1, to: 3 }, action: { library: 'H5P.Text', params: { text: 'Look' } } }
     /** A package built from a 30 s video holding `interactions`, its screens then stored as `screens` says. */
-    async function stored(interactions: unknown[], screens?: (built: any[]) => unknown) {
+    async function stored(interactions: unknown[], screens?: (built: any[]) => unknown, language = 'en') {
       const at = await folder()
       await writeFile(join(at, 'river.mp4'), mp4(true, { seconds: 30, tracks: [['vide', 'avc1'], ['soun', 'mp4a']] }))
       const built = join(at, 'built.h5p')
-      await buildPackage({ ...META, type: 'H5P.InteractiveVideo', params: { interactiveVideo: { video: { files: [{ path: 'river.mp4' }] }, assets: { interactions } } } }, built, { base: at })
+      await buildPackage({ ...META, language, type: 'H5P.InteractiveVideo', params: { interactiveVideo: { video: { files: [{ path: 'river.mp4' }] }, assets: { interactions } } } }, built, { base: at })
       if (!screens) return { at, output: built }
       const { manifest, content } = await opened(built)
       content.interactiveVideo.assets.endscreens = screens(content.interactiveVideo.assets.endscreens)
@@ -221,6 +221,10 @@ describe('a package read back', () => {
 
     it('leaves the build\'s own out, so a build puts it at the end of whatever video the source names', async () => {
       expect(await roundTrip(await stored([question]))).toEqual({ notes: [], written: undefined, rebuilt: [{ time: 86400, label: 'Submit screen' }] })
+      expect(await roundTrip(await stored([question], undefined, 'de'))).toEqual({ notes: [], written: undefined, rebuilt: [{ time: 86400, label: 'Einsendebildschirm' }] })
+      // Past the end under a word of its own, it is the package's.
+      const named = await roundTrip(await stored([question], () => [{ time: 86400, label: 'Done' }]))
+      expect(named).toEqual({ notes: [], written: [{ time: 86400, label: 'Done' }], rebuilt: [{ time: 86400, label: 'Done' }] })
     })
 
     it('writes one a build would not make as the package has it', async () => {

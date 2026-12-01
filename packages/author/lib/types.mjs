@@ -435,8 +435,10 @@ const interactiveVideo = {
     const video = written?.interactiveVideo
     if (!isObject(video)) return
     const screens = video.assets?.endscreens
-    // One screen is left to the build: read.mjs writes it back as stored where a build makes another.
-    if (Array.isArray(screens) && screens.length === 1) delete video.assets.endscreens
+    const word = written.l10n?.endscreen ?? fieldAt(context.semantics, ['l10n', 'endscreen'])?.default
+    const own = (/** @type {any} */ screen) => isObject(screen) && typeof screen.time === 'number' && screen.time >= PAST_THE_END && (screen.label === undefined || screen.label === word)
+    // The build's own screen is left out, as a build makes it again; any other is the package's.
+    if (Array.isArray(screens) && screens.length === 1 && own(screens[0])) delete video.assets.endscreens
     else if (screens === undefined || (Array.isArray(screens) && !screens.length)) {
       // None says so in the source, or a build would give it one.
       video.assets = { ...video.assets, endscreens: [] }
@@ -492,10 +494,9 @@ export function submitScreen(params) {
  * @param {string} path where they are
  * @param {(file: string) => import('./media.mjs').MediaLength | undefined} lengthOf a video's length, by its path in the package or the address it stays at
  * @param {(path: string, message: string) => void} report
- * @param {boolean} [screens] whether its submit screens are the source's to hold, not the build's own
  * @returns {import('./media.mjs').MediaLength | undefined} the length the times were held to
  */
-export function videoTimes(params, path, lengthOf, report, screens = true) {
+export function videoTimes(params, path, lengthOf, report) {
   const known = videoLength(params, lengthOf)
   if (known === undefined) return undefined
   const { seconds: length, host } = known
@@ -509,8 +510,10 @@ export function videoTimes(params, path, lengthOf, report, screens = true) {
     const moved = movedInteraction(interaction?.duration, last)
     if (moved) report(`${path}.interactiveVideo.assets.interactions[${i}].duration`, `runs from ${interaction.duration.from} to ${interaction.duration.to} s, and ${end}: Interactive Video plays it from ${moved.from} to ${moved.to} s instead, so end it by ${last} s`)
   })
-  for (const key of screens ? ['bookmarks', 'endscreens'] : ['bookmarks']) {
+  for (const key of ['bookmarks', 'endscreens']) {
     list(assets?.[key]).forEach((mark, i) => {
+      // A submit screen past any end is at the end, as the build puts its own.
+      if (key === 'endscreens' && mark?.time >= PAST_THE_END) return
       if (late(mark?.time)) report(`${path}.interactiveVideo.assets.${key}[${i}].time`, `is ${mark.time} s, after ${end}`)
     })
   }

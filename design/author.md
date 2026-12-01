@@ -68,12 +68,12 @@ text to the content check's rules, and `apps/skills` plays every example untrust
     the control bar. Where a source writes no `endscreens`, a build puts one at 86400 s, past any
     video's end: the library moves a screen past the end to the end as the video loads
     (`addControls`), by the length its player says, so one time serves every source and a source
-    that changes its video. Measured with an MP4 and a WebM file, YouTube and Vimeo; Panopto and
-    Echo360 say their length before `loaded` too, by their scripts. Its label is the word alone,
-    `Submit screen` in the content's language, which the library replaces as it moves it.
-  - A package's one submit screen reads back left out where a build makes the same, and as stored
-    where it does not. None reads back as `[]`, with a note where the video has a question or a
-    summary, since it then sends no score.
+    that changes its video. Measured with an MP4 and a WebM file, YouTube, Vimeo and Panopto;
+    Echo360 not, with no public video. A screen written past the end is at the end too, and not
+    refused. The build's label is the word alone, `Submit screen` in the content's language,
+    which the library replaces as it moves it.
+  - The build's own submit screen reads back left out, and any other as stored. None reads back
+    as `[]`, with a note where the video has a question or a summary, since it then sends no score.
   - Stages get ids and types, neighbours named by label become indices both ways, and end screens
     are numbered.
   - A Drag and Drop's boxes with no place are laid out (#295), and those with no size sized: the
