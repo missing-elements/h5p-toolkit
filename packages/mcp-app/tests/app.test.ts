@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import { createServer, type AddressInfo, type Server } from 'node:net'
@@ -16,7 +17,9 @@ import { createApp } from '../lib/app.mjs'
  */
 
 const COMMAND = resolve(import.meta.dirname, '../bin/h5p-mcp-app.mjs')
-const META = { language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }] }
+/** The card's own origin in Claude's form, for a connector's address (#329). */
+const claude = (connector: string) => `${createHash('sha256').update(connector).digest('hex').slice(0, 32)}.claudemcpcontent.com`
+const META ={ language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }] }
 const QUIZ = { ...META, type: 'H5P.TrueFalse', title: 'Boiling point', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } }
 const VIDEO = {
   ...META,
@@ -330,7 +333,7 @@ describe('the app server', () => {
     await expect(createApp({ site: 'data:text/html,<p>x</p>' })).rejects.toThrow(/site is not a web address/)
   })
 
-  it('names the card\'s own origin only where a host gives one, under both names, in the listing and on the card', async () => {
+  it('names the card\'s own origin in each chat\'s form, in the listing and on the card', async () => {
     const cardOf = async (options: Parameters<typeof createApp>[0]) => {
       const app = await createApp({ site: 'https://lesson.example', ...options })
       const ask = async (method: string, params: unknown) => {
@@ -344,15 +347,16 @@ describe('the app server', () => {
       await app.close()
       return { uri: app.cardUri, metas: [listed, read] }
     }
+    // Claude's, from the address it asked at: Claude shows an error in place of a card with another (#329).
     const none = await cardOf({})
     for (const meta of none.metas) {
-      expect(meta.ui.domain).toBeUndefined()
+      expect(meta.ui.domain).toBe(claude('https://lesson.example/mcp'))
       expect(meta).not.toHaveProperty('openai/widgetDomain')
     }
+    // ChatGPT's where a host gives one, under ChatGPT's own name, beside Claude's.
     const named = await cardOf({ domain: 'https://lesson.example' })
-    // ChatGPT's alone: Claude refuses a `ui.domain` that is not its own hash of the connector's address.
     for (const meta of named.metas) {
-      expect(meta.ui.domain).toBeUndefined()
+      expect(meta.ui.domain).toBe(claude('https://lesson.example/mcp'))
       expect(meta['openai/widgetDomain']).toBe('https://lesson.example')
     }
     // A chat keeps a card by its address: a card given an origin has another.
@@ -377,6 +381,12 @@ describe('the app server', () => {
     expect(one.card.text).toContain("const SITE = 'https://lesson.example'")
     expect(one.card._meta.ui.csp.frameDomains).toEqual(['https://lesson.example'])
     expect((await cardAt('https://other.example/mcp')).uri).not.toBe(one.uri)
+    // Claude's origin for the card, as Claude's documentation computes it for this address.
+    expect((await cardAt('https://example.com/mcp')).card._meta.ui.domain).toBe('c3d80a4ed901ee05b21755a88273b4a4.claudemcpcontent.com')
+    // Another connector's address for the same site: Claude's origin differs, the card's address does not.
+    const queried = await cardAt('https://lesson.example/mcp?team=1')
+    expect(queried.card._meta.ui.domain).not.toBe(one.card._meta.ui.domain)
+    expect(queried.uri).toBe(one.uri)
     await app.close()
     // The command takes the scheme a proxy that ends TLS says, and the host the request names.
     const card = await new Promise<string>((done, failed) => {
@@ -409,7 +419,9 @@ describe('the app server', () => {
         return JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result
       }
       const uri = (await ask('tools/list', {})).tools.find((tool: { name: string }) => tool.name === 'h5p_play')._meta['openai/outputTemplate']
-      expect((await ask('resources/read', { uri })).contents[0]._meta['openai/widgetDomain']).toBe('https://card.example')
+      const meta = (await ask('resources/read', { uri })).contents[0]._meta
+      expect(meta['openai/widgetDomain']).toBe('https://card.example')
+      expect(meta.ui.domain).toBe(claude(`${at}/mcp`))
     } finally {
       other.kill()
     }

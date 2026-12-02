@@ -12,7 +12,7 @@ import { SOURCE_PROPERTIES, TYPES, answer, heldLines, refusal, skillCatalog, typ
  * @typedef {object} AppOptions
  * @property {string} [site] the origin of the site whose play page the card frames; by default the origin each request was sent to, where the command serves the page
  * @property {string} [build] the build page's address, which a chat with no card hands the source to and the card may open; missing-elements.github.io's by default
- * @property {string} [domain] the card's own origin in ChatGPT (#307), as `https://example.org`, which it asks for to submit an app; other chats pick their own (#329); none by default
+ * @property {string} [domain] the card's own origin in ChatGPT (#307), as `https://example.org`, which it asks for to submit an app; none by default. Claude's is computed from the address it calls (#329)
  * @property {string} [title] the name the server gives itself, which a chat shows; `H5P Author MCP by Missing Elements` by default
  * @property {string} [libraries] the pack's `parts/` folder to check with; the installed pack by default
  * @property {string} [references] the folder of the author package's type files and brief, its `references/`, with the skill's `SKILL.md` and `LICENSE` beside it, as in the package; the installed package's by default
@@ -81,6 +81,13 @@ const handOver = (build, files) => `hand the activity over to be built in the pe
 const FILE_HOSTS = ['https://*.blob.core.windows.net', 'https://files.oaiusercontent.com', 'https://*.oaiusercontent.com']
 
 /**
+ * The card's own origin in Claude's form (#329): the first 32 hex of the SHA-256 of the connector's
+ * address, as configured in Claude, which is the address Claude sends its requests to.
+ * @param {string} connector
+ */
+const claudeDomain = (connector) => `${createHash('sha256').update(connector).digest('hex').slice(0, 32)}.claudemcpcontent.com`
+
+/**
  * What of the chat's reference to an attached file goes to the card: its id, and its name and type
  * where they came. Not its address, which lets its holder read the file and a call could make up.
  * @param {unknown} file
@@ -123,7 +130,8 @@ export async function createApp(options = {}) {
   // The build page is missing-elements.github.io's, wherever the play page is (#299).
   const build = web(options.build ?? BUILD, 'build').href
   const title = options.title ?? TITLE
-  // ChatGPT's alone: Claude checks `ui.domain` against a form of its own (#329), so it is not written there.
+  // ChatGPT's, as `openai/widgetDomain`: Claude's is computed from the address it calls (#329). The form
+  // is ChatGPT's to check, so here it is only one word.
   const domain = options.domain
   if (domain !== undefined && !/^\S{1,255}$/.test(domain)) throw new Error(`domain is not a card's origin, as https://example.org: ${domain}`)
   // A Worker's bundle (#272) has no package folder for `import.meta` to find: it passes `version` and `card`.
@@ -137,22 +145,27 @@ export async function createApp(options = {}) {
   const skills = await skillCatalog({ references: options.references })
 
   /**
-   * The card, its policy and the MCP handler for the site whose play page the card frames.
+   * The card, its policy and the MCP handler for the site whose play page the card frames, as
+   * asked at the connector's address.
    * @param {string} site
+   * @param {string} connector
    */
-  function forSite(site) {
+  function forSite(site, connector) {
     const card = cardText.replaceAll('__SITE__', site).replaceAll('__BUILD__', new URL(build).origin)
-    // A chat keeps a card by its address, so a card that changed has another, and so has one
-    // given another origin of its own.
-    const cardUri = `ui://h5p-play/card-${createHash('sha256').update(card).update(domain ?? '').digest('hex').slice(0, 12)}.html`
     // The card's policy: the one site it frames, and the chat's file store, which it asks for the
     // attached file. Written twice, as the MCP Apps specification places it and as ChatGPT reads it.
-    const cardMeta = {
+    const policy = {
       ui: { csp: { frameDomains: [site], connectDomains: FILE_HOSTS, resourceDomains: FILE_HOSTS }, prefersBorder: true },
       ...(domain ? { 'openai/widgetDomain': domain } : {}),
       'openai/widgetCSP': { frame_domains: [site], connect_domains: FILE_HOSTS, resource_domains: FILE_HOSTS, redirect_domains: [...new Set([site, new URL(build).origin])] },
       'openai/widgetDescription': 'Plays the H5P activity, built in the person\'s browser, with its download.'
     }
+    // A chat keeps a card by its address, policy and all, so a card or a policy that changed has
+    // another. Claude's origin is left out: it differs by the address a chat calls, not by the card.
+    const cardUri = `ui://h5p-play/card-${createHash('sha256').update(card).update(JSON.stringify(policy)).digest('hex').slice(0, 12)}.html`
+    // Claude shows an error in place of a card whose origin is not this; with it, the play page
+    // framed in the card may keep storage (#329).
+    const cardMeta = { ...policy, ui: { ...policy.ui, domain: claudeDomain(connector) } }
 
     function server() {
       const mcp = new McpServer({ name: 'h5p-mcp-app', title, version }, { instructions: INSTRUCTIONS })
@@ -252,12 +265,16 @@ export async function createApp(options = {}) {
 
   /** @type {Map<string, ReturnType<typeof forSite>>} */
   const sites = new Map()
-  /** @param {string} site */
-  const held = (site) => {
-    let found = sites.get(site)
+  /**
+   * @param {string} site
+   * @param {string} connector
+   */
+  const held = (site, connector) => {
+    const key = `${site} ${connector}`
+    let found = sites.get(key)
     if (!found) {
-      found = forSite(site)
-      sites.set(site, found)
+      found = forSite(site, connector)
+      sites.set(key, found)
       // Dropped, not closed: a request still running on it finishes.
       for (const oldest of sites.keys()) {
         if (sites.size <= SITES_HELD) break
@@ -269,19 +286,21 @@ export async function createApp(options = {}) {
 
   return {
     version,
-    cardUri: fixed === null ? undefined : held(fixed).cardUri,
+    // The same at every address: Claude's origin is not in it.
+    cardUri: fixed === null ? undefined : held(fixed, `${fixed}/mcp`).cardUri,
     /**
      * @param {Request} request
      * @returns {Promise<Response>}
      */
     async fetch(request) {
-      const { pathname } = new URL(request.url)
+      const { origin, pathname, search } = new URL(request.url)
       // For whoever opens the address, and for a host that asks whether the server is up.
       if (pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) return new Response(`${title}: the MCP endpoint is /mcp\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
       if (pathname !== '/mcp') return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // Said before a body is read, where its length is given; the handler holds one that gives none to the same bound.
       if (Number(request.headers.get('content-length')) > MOST) return new Response('A request takes 1 MB at most\n', { status: 413, headers: { 'content-type': 'text/plain; charset=utf-8' } })
-      return held(fixed ?? new URL(request.url).origin).handler.fetch(request)
+      // The connector's address is the one asked, query and all, as Claude hashes it.
+      return held(fixed ?? origin, `${origin}/mcp${search}`).handler.fetch(request)
     },
     close: async () => { await Promise.all([...sites.values()].map(({ handler }) => handler.close())) }
   }

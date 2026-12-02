@@ -229,11 +229,14 @@ command is that handler on a port. Its endpoint is `/mcp`.
   by a stand-in card that hands it a file, and in the card itself; in ChatGPT itself ran the
   probe's card, which this one is without its test parts.
 
-- **The card names an origin of its own for ChatGPT alone** (#307), as `domain`: ChatGPT asks for
-  one to submit an app and reads it from `openai/widgetDomain`. It is not written to
-  `_meta.ui.domain`, whose form MCP Apps leaves to each chat: Claude refuses a card whose
-  `ui.domain` is not its own hash of the connector's address (#329), and picks its own when none
-  is given. The card's address takes `domain` into its hash.
+- **The card names an origin of its own in each chat's form** (#307, #329). MCP Apps leaves the
+  form of `_meta.ui.domain` to each chat. ChatGPT's is `domain`, an origin it asks for to submit
+  an app, written as `openai/widgetDomain`. Claude's, in `_meta.ui.domain`, is the first 32 hex
+  of the SHA-256 of the connector's address with `.claudemcpcontent.com`, computed from the
+  address each request was sent to (`/mcp`, the only path the server answers): Claude shows an
+  error in place of a card whose `ui.domain` is not that, and lets a site framed in the card use
+  `localStorage` only with one. The card's address hashes the card and its policy, Claude's origin
+  aside, which differs by address and not by card.
 - **A host runs `createApp()`, the package's main export, with its own site and name.** It takes
   the play page's `site`, the `build` page a chat with no card is sent to, missing-elements.github.io's
   by default, which the card may open too, and the server's `title`; and, for a bundle such as a Cloudflare Worker, what
