@@ -10,9 +10,9 @@
     "@missing-elements/h5p-author": "workspace:*",
     "@missing-elements/h5p-libraries": "workspace:*",
     "@missing-elements/h5p-verify": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
