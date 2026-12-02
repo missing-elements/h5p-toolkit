@@ -511,10 +511,12 @@ text to the content check's rules, and `apps/skills` plays every example untrust
   installing it runs none of this. The skill names no hash of the file: checking one would add a command to
   every run of route 3, and copies of the skill installed earlier would stop at each release.
 - **A preview inside Claude is the desktop app's browser panel, not a card.** A connector's card
-  in Claude is an iframe under Claude's policy: it can register no worker, and Claude drops
-  `frameDomains`, so neither the player's page nor a YouTube frame opens in it. The desktop app's
-  browser panel is a real browser, where the verifier's preview runs as it is. The owner chose the
-  panel, and the card was not built.
+  in Claude is an iframe under Claude's policy: it can register no worker, and for a server on
+  the person's computer, as `h5p-mcp` is, Claude blocks every site the card would frame, so
+  neither the player's page nor a YouTube frame opens in it. (A remote connector's card may frame
+  its site where Claude allows it: [mcp.md](mcp.md).) The desktop app's browser panel is a real
+  browser, where the verifier's preview runs as it is. The owner chose the panel, and the card
+  was not built.
 - **A problem says what to write, and what is in the wrong place is checked all the same** (#172).
   A chat with the skill's text alone learns a type's shape from the build's problems, and what
   costs it rounds is a type's levels: sub-content in the place of the group that holds it, a field

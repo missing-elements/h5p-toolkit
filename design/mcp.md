@@ -198,7 +198,13 @@ command is that handler on a port. Its endpoint is `/mcp`.
   violation the card saw, and spun on. The page's own word from the frame takes the card back: a wrong conclusion
   never hides a player that works. Where the page starts in the frame and the player then cannot,
   the page offers the tab itself (the site's #116). The chat's theme is ChatGPT's `window.openai.theme` or MCP
-  Apps' `hostContext.theme`. In Claude the tab was seen to work (the owner, 2026-11-25). Not
+  Apps' `hostContext.theme`. In Claude, a custom connector's card plays the page in its frame
+  where Claude allows the site: for a limited set of organizations, once the person allows the
+  origin, and with the card's own origin (#329). Of two accounts in Chrome, one played it there
+  and the other got the tab; a save from the card worked, and an attached video's address did
+  not reach the card, so the page asks for the file (the owner, 2026-12-02). A directory
+  listing's site is blocked unless the listing is Verified and allows it (Claude's
+  documentation, that day). Not
   known: Open WebUI itself, which the card met only as a stand-in. A player without the Service
   Worker is not built for such a chat ([scope.md](scope.md)).
 - **Until the activity comes, the card says what the chat is doing** (#276). A chat may draw the
