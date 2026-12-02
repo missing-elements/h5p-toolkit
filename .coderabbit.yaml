@@ -4,6 +4,10 @@ reviews:
   high_level_summary: false
   in_progress_fortune: false
   suggested_reviewers: false
+  # A version bump has nothing of ours to review; CI checks it.
+  auto_review:
+    ignore_usernames:
+      - 'dependabot[bot]'
   # Not ours to change: H5P's vendored core, the pack's generated index, lz-string as shipped.
   path_filters:
     - '!packages/runtime/vendor/**'
@@ -20,9 +24,14 @@ reviews:
       enabled: false
     languagetool:
       enabled: false
+    htmlhint:
+      enabled: false
+    stylelint:
+      enabled: false
+    yamllint:
+      enabled: false
 knowledge_base:
   code_guidelines:
-    # The rules are the bold sentences in design/, one file per area; AGENTS.md is their index.
+    # Added to the defaults, which read AGENTS.md: the rules it indexes are the bold sentences in design/.
     filePatterns:
-      - AGENTS.md
       - design/*.md

@@ -12,6 +12,7 @@ on:
       - 'docs/**'
       - '*.md'
       - LICENSE
+      - .coderabbit.yaml
   pull_request:
     branches:
       - main
@@ -20,6 +21,7 @@ on:
       - 'docs/**'
       - '*.md'
       - LICENSE
+      - .coderabbit.yaml
   # Everything, and the week's caches saved on main, which pull requests restore.
   schedule:
     - cron: '0 5 * * 1'
@@ -35,7 +37,7 @@ env:
 
 jobs:
   # Heavy packages get a lane each, the rest one. A change picks its packages and dependents; a file
-  # outside packages/, apps/, skills/, design/, docs/, root *.md, LICENSE picks all (reach unknown).
+  # outside packages/, apps/, skills/, design/, docs/, root *.md, LICENSE, .coderabbit.yaml picks all.
   scope:
     runs-on: ubuntu-latest
     outputs:
@@ -64,7 +66,7 @@ jobs:
           esac
           if [ -n "$base" ]; then
             changed=$(git diff --name-only "$base" HEAD)
-            if grep -qvE '^(packages|apps|skills|design|docs)/|^[^/]+\.md$|^LICENSE$' <<< "$changed"; then all=true; fi
+            if grep -qvE '^(packages|apps|skills|design|docs)/|^[^/]+\.md$|^LICENSE$|^\.coderabbit\.yaml$' <<< "$changed"; then all=true; fi
           fi
           # pnpm counts a file outside the packages as the root's, whose test script tests them all.
           names() { pnpm "$@" ls --depth -1 --json | jq -r --arg root "$PWD" '.[] | select(.path != $root) | .name'; }
