@@ -23,8 +23,9 @@ Its endpoint is `/mcp`, with no sign-in, and the play page is at `/h5p/play/`. I
 - `--build`: the build page a chat with no card is sent to,
   [missing-elements.github.io's](https://missing-elements.github.io/h5p/build/) by default.
 - `--title`: the name the server gives itself.
-- `--domain`: the card's own origin, in the chat's own form. ChatGPT takes an origin, as
-  `https://lessons.example`, and asks for one to submit an app. None by default.
+- `--domain`: the card's own origin in ChatGPT, as `https://lessons.example`, which it asks for
+  to submit an app. None by default. Claude's is computed from the address it calls, the
+  connector's, so a proxy in front of the server must pass on the public host.
 
 It has two tools: `h5p_types`, which lists the content types and says how to write each one, and
 `h5p_play`, which checks an activity's source and shows the card.
