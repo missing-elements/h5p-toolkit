@@ -34,7 +34,8 @@ and a CI runner builds packages and writes bundles two to four times slower than
 tests failed there in three days, each at 5.0 s, each after the one before it got a number of its
 own. So embed, mcp, mcp-app, the demo, the skills project, the author's Node project and the verifier each
 set `testTimeout` and `hookTimeout` to 120 s in their config, and the author's browser project sets
-both to 180 s, for a build in Chromium and a play in the verifier. A test names its own only to ask
+both to 180 s, for a build in Chromium and a play in the verifier. The journeys set `expect.poll`'s
+limit to 30 s too: its own 1 s ran out on a runner during one read of the frame. A test names its own only to ask
 for more, or where the time is what it tests. A package whose tests run in milliseconds keeps the
 default, until one of them needs a number: then the package gets its limit, not the test.
 
