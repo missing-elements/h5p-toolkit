@@ -390,15 +390,15 @@ export class H5PPlayerElement extends HTMLElement {
     this.setAttribute('save-interval', String(value))
   }
   /**
-   * Plays the package as data, for one the host did not make: none of its own code runs, libraries
-   * come from `libraries` (the pack if unset), `content/` serves only H5P's file types. Next load.
+   * Plays the package as it is, with its own code: for one the host made. Without it a package plays
+   * as data: libraries from `libraries` (the pack if unset), only H5P's file types. Next load.
    */
-  get untrusted(): boolean {
-    return this.hasAttribute('untrusted')
+  get trusted(): boolean {
+    return this.hasAttribute('trusted')
   }
 
-  set untrusted(value: boolean) {
-    this.toggleAttribute('untrusted', Boolean(value))
+  set trusted(value: boolean) {
+    this.toggleAttribute('trusted', Boolean(value))
   }
 
 
@@ -1066,7 +1066,7 @@ export class H5PPlayerElement extends HTMLElement {
    * not count, so without the attribute it takes the pack: otherwise nothing could play it.
    */
   private librarySources(): LibrarySource[] {
-    return parseLibrarySources(this.getAttribute('libraries')?.trim() || (this.untrusted ? 'pack' : null))
+    return parseLibrarySources(this.getAttribute('libraries')?.trim() || (this.trusted ? null : 'pack'))
   }
 
   private async resolveSource(
@@ -1099,7 +1099,7 @@ export class H5PPlayerElement extends HTMLElement {
       allowOrigins: this.allowOrigins(),
       frameOptions: this.frameOptions(source),
       language: this.frameLanguage(),
-      ...(this.untrusted ? { untrusted: true } : {}),
+      ...(this.trusted ? {} : { untrusted: true }),
       status: 'registered',
       lastPlayed: Date.now(),
       version: VERSION

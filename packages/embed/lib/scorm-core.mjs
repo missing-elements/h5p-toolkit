@@ -391,9 +391,9 @@ export function scormEntries({ manifest, source, title, build, version, packVers
     .replace('%TITLE%', () => escapeHtml(title))
     .replace('%BUILD%', build)
     .replace('%SCORM%', () => told)
-    // The element plans from the zip's index what the writer planned, and plays the package's own
-    // libraries as they are.
-    .replace('%LIBRARIES%', pack ? ` libraries="pack" pack-base="./${LIBRARIES}/" refresh-libraries="off"` : '')
+    // The author's own package, trusted: the element plans from the zip's index what the writer
+    // planned, and plays the package's own libraries as they are.
+    .replace('%LIBRARIES%', ` trusted${pack ? ` libraries="pack" pack-base="./${LIBRARIES}/" refresh-libraries="off"` : ''}`)
     // Without the compressor, which a page that bundles the launch files may not give, the page
     // names none, rather than a script the zip lacks.
     .replace(/\n[ \t]*<script src="\.\/lz-string\.js"><\/script>/, (line) => (files.lz ? line : ''))

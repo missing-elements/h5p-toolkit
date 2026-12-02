@@ -31,7 +31,8 @@ const HEARTBEAT_MS = 15_000
  * @typedef {object} PreviewOptions
  * @property {string} file the `.h5p` to show
  * @property {string} [libraries] where libraries come from, as for the check
- * @property {boolean} [untrusted] play it as a site that did not make it plays it
+ * @property {boolean} [trusted] play it as it is, with its own code; without it, as a site that did
+ *   not make it plays it
  * @property {boolean} [refreshLibraries] with the pack, play its newer versions of the libraries the
  *   package carries; default true
  * @property {boolean} [downgradeLibraries] play a library the content names at a newer minor than any
@@ -63,7 +64,7 @@ export async function previewPackage(options) {
     packBase: sources.packBase,
     refreshLibraries: options.refreshLibraries !== false,
     downgradeLibraries: options.downgradeLibraries !== false,
-    untrusted: options.untrusted === true
+    trusted: options.trusted === true
   }
   // `<` as an escape, so that no file name can end the script block it is written into.
   const page = (await readFile(join(here, 'preview.html'), 'utf8')).replace('{{settings}}', () => JSON.stringify(settings).replaceAll('<', '\\u003c'))

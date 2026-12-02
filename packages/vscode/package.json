@@ -105,10 +105,10 @@
     "configuration": {
       "title": "H5P Preview",
       "properties": {
-        "h5pPreview.untrusted": {
+        "h5pPreview.trusted": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Play packages `untrusted`, as a site plays packages it did not make: none of their own code runs, their libraries come only from the library pack the extension carries, and their content is checked against the libraries' semantics. In Restricted Mode every package plays this way."
+          "markdownDescription": "Play packages `trusted`, with their own code, as a site plays packages it made. Off, a package plays untrusted, as a site plays one it did not make: none of its own code runs, its libraries come only from the library pack the extension carries, and its content is checked against the libraries' semantics. In Restricted Mode every package plays untrusted."
         },
         "h5pPreview.newestLibraries": {
           "type": "boolean",

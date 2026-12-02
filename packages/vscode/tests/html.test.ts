@@ -303,21 +303,21 @@ describe('VS Code’s theme', () => {
 
 describe('the page a preview frames', () => {
   it('sets the element up by its attributes, which it reads once its module has defined it', () => {
-    const { player } = runPage({ untrusted: true, newest: false, lang: 'de' })
+    const { player } = runPage({ untrusted: false, newest: false, lang: 'de' })
     expect(Object.fromEntries(player.attributes)).toEqual({
       libraries: 'pack',
       'pack-base': '/__pack/',
       'refresh-libraries': 'off',
       lang: 'de',
-      untrusted: '',
+      trusted: '',
       src: 'http://127.0.0.1:4646/__package/0123456789abcdef/quiz.h5p'
     })
     // A property set before the element is defined would stay on it, over the element's own.
-    expect(Object.keys(player)).not.toContain('untrusted')
+    expect(Object.keys(player)).not.toContain('trusted')
   })
 
-  it('plays trusted unless the preview says otherwise', () => {
-    expect(runPage().player.hasAttribute('untrusted')).toBe(false)
+  it('plays untrusted unless the preview says otherwise', () => {
+    expect(runPage({ untrusted: true }).player.hasAttribute('trusted')).toBe(false)
   })
 
   it('tells what the element reached to the webview around it, and to no other window', () => {

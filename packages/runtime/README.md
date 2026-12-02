@@ -42,7 +42,7 @@ Worker gives it.
 
 ## Checking content
 
-For a package the element plays `untrusted`, the boot script checks the content against the
+For a package the element plays untrusted, which is the default, the boot script checks the content against the
 `semantics.json` of the libraries served before the runtime reads it, as the H5P platforms do:
 every field held to its type, text stripped to the tags its field allows, plain text escaped,
 numbers held to their range, sub-content to the libraries a field names, anything else removed. It
@@ -50,7 +50,7 @@ is a port of h5p-php-library's `H5PContentValidator`, stricter or forced where i
 in
 [`src/content-check.ts`](https://github.com/missing-elements/h5p-toolkit/blob/main/packages/runtime/src/content-check.ts)).
 Content whose main library has no `semantics.json` does not play. The player serves such a
-package's `content.json` only to a boot script that checks it, so `untrusted` needs this package at
+package's `content.json` only to a boot script that checks it, so the default needs this package at
 0.2 or later.
 
 ## Languages

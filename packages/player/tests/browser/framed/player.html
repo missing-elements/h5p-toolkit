@@ -10,6 +10,7 @@
     if (event.data?.type !== 'play-file') return
     document.body.innerHTML = ''
     const player = document.createElement('h5p-player')
+    player.trusted = true
     player.style.height = '400px'
     document.body.append(player)
     const answer = (result) => parent.postMessage({ type: 'played', ...result }, '*')

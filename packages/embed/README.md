@@ -94,7 +94,7 @@ To update, run the command again with `--force` and redeploy.
 | `xapi=<origin>` | Relay statements to the embedding page ([Messages](#messages)) |
 
 A custom script and a learner's name cannot be set on the address. Opened unframed, the page plays
-a package from another origin `untrusted` unless `--packages` names it: none of the package's own
+a package from another origin untrusted unless `--packages` names it: none of the package's own
 code runs, its libraries come from this domain's pack or `--default-libraries` (never from the
 address's `libraries=`), and a button offers to play it with its own scripts, only when it needs
 them.

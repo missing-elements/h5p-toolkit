@@ -29,16 +29,17 @@ When a package has MP4, WebM, M4A or YouTube media, on any slide or tab, a line 
 what VS Code will not play, with an **Open in Browser** button that plays the package in your
 browser, sound included.
 
-## Packages you did not make
+## Safe by default
 
-A package carries JavaScript. By default the preview runs it, as it plays your own work.
+A package carries JavaScript. By default the preview plays every package untrusted, as a site plays
+one it did not make: none of its own code runs, its libraries come only from those the extension
+carries, and its content is checked against those libraries' semantics, as the H5P plugins for
+Moodle, WordPress and Drupal check it.
 
-- **Untrusted**, the switch above the content, plays a package as a site plays one it did not
-  make. None of its own code runs, its libraries come only from those the extension carries, and
-  its content is checked against those libraries' semantics, as the H5P plugins for Moodle,
-  WordPress and Drupal check it.
-- **In Restricted Mode** every package plays untrusted. Trust the workspace to play packages with
-  their own code.
+- **Untrusted**, the switch above the content, starts on. Switch it off to play a package with its
+  own code, as you would your own work.
+- **In Restricted Mode** every package plays untrusted, and the switch stays on. Trust the workspace
+  to play packages with their own code.
 - **Newest libraries**, the other switch, plays the extension's newer version of a library a
   package carries, as a site with up-to-date libraries would. Turn it off to see the package
   exactly as exported.
@@ -47,7 +48,7 @@ A package carries JavaScript. By default the preview runs it, as it plays your o
 
 | Setting | Default | |
 |---|---|---|
-| `h5pPreview.untrusted` | `false` | Play every package untrusted. |
+| `h5pPreview.trusted` | `false` | Play packages with their own code. Off, every package plays untrusted. |
 | `h5pPreview.newestLibraries` | `true` | Play the newer versions of the libraries a package carries. |
 
 The switches above each preview override them for that tab.

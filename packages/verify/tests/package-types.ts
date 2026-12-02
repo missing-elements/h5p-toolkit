@@ -7,7 +7,7 @@ import { VerifyError, openBrowser, previewPackage, summarize, verifyPackage, typ
 import { contentChanges } from '@missing-elements/h5p-verify'
 
 export async function asACallerWould(): Promise<string> {
-  const report: VerifyReport = await verifyPackage({ file: 'course.h5p', untrusted: true, out: 'report/' })
+  const report: VerifyReport = await verifyPackage({ file: 'course.h5p', trusted: true, out: 'report/' })
   const passed: boolean = report.verdict === 'pass'
   const missing: string[] | undefined = report.errors.find((error) => error.missingLibraries)?.missingLibraries?.folders
   const changed: string[] = (report.contentCheck?.changes ?? []).map(({ path, change }) => `${path}: ${change}`)
@@ -17,7 +17,7 @@ export async function asACallerWould(): Promise<string> {
   await verifyPackage({ file: 'course.h5p', timeout: 1_000 })
 
   // The preview, as a tool beside the verifier opens one: its address, and when it ended.
-  const preview = await previewPackage({ file: 'course.h5p', untrusted: true })
+  const preview = await previewPackage({ file: 'course.h5p', trusted: true })
   const opened: boolean = await openBrowser(`${preview.url}/`)
   const ended: 'closed' | 'unopened' | 'stopped' = await preview.closed
   preview.close()

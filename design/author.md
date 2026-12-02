@@ -7,8 +7,9 @@ content type is chosen with the user first, the h5p-author skill has a file per 
 works out how a type is built, the skill is short, and one package covers the whole pack. A
 source is 1,000 to 1,800 tokens where a `content.json` written by hand was about 3,500, after
 reading 3,900 to 9,500 of a type's semantics. The first skill's quiz format is still a source the
-build takes (`lib/quiz.mjs`). The skill runs the verifier once, trusted: the build already holds
-text to the content check's rules, and `apps/skills` plays every example untrusted.
+build takes (`lib/quiz.mjs`). The skill runs the verifier once, which plays untrusted by default: the
+build already holds text to the content check's rules, so the check finds nothing, and `apps/skills`
+plays every example untrusted.
 
 - **One generator, three ways to run it.** `ContentGenerator` runs `lenient` for the sweep
   (`apps/demo/scripts/lib/sweep-content.mjs`), keeping what its files write and filling every

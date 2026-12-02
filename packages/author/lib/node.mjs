@@ -45,8 +45,8 @@ import { SourceError } from './source-error.mjs'
 /**
  * The parts folder a pack is read from: the one named, or the pinned pack's. A type's bundle
  * unzipped into a folder named `parts` has its index in `parts/parts/`, the pack (#285).
- * @internal
  * @param {string} [folder]
+ * @returns {string}
  */
 export function partsFolder(folder) {
   if (!folder) return dirname(fileURLToPath(import.meta.resolve('@missing-elements/h5p-libraries/parts/index.json')))

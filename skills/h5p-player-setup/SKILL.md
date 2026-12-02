@@ -17,35 +17,36 @@ has to be served from the site's own origin; browsers refuse a cross-origin Serv
 
 ## 1. Pick the setup
 
-Decide by what is on the site's origin, not by its tooling. An H5P package is JavaScript and
-the player runs it on the origin that serves the frame: installed on the site, a package can
-read the page, its non-`HttpOnly` cookies and storage, and call the site's APIs as the signed-in
-user. Ask, or read from the project: does the site have signed-in users; who makes the
-packages; does it need results with the learner's identity, `resume="host"`, cmi5 or a file
-picker; can it host a file at all.
+Decide by what is on the site's origin, not by its tooling. An H5P package is JavaScript. The
+player plays every package as data by default, none of its own code running; with `trusted` it runs
+the package's code on the origin that serves the frame, where it can read the page, its
+non-`HttpOnly` cookies and storage, and call the site's APIs as the signed-in user. Ask, or read
+from the project: does the site have signed-in users; who makes the packages; does it need results
+with the learner's identity, `resume="host"`, cmi5 or a file picker; can it host a file at all.
 
 | The site | Setup |
 |---|---|
 | Needs the element's API (above) and plays only packages its own team made | **Install**: with a bundler if it has one (Vite, webpack 5, Rollup, Next, Nuxt, Astro, SvelteKit), else without a build step |
 | Static, no sessions, its own packages | **Install**, keeping every request on its own domain; **Embed** works too, at the cost of a second domain |
-| Has signed-in users: an LMS, a portal, anything with accounts or an admin area | **Embed**, from a player domain the organisation runs, or **Install** with every package `untrusted` |
-| Plays packages it did not make: uploads, links from users or teachers, a marketplace | **Install** with `untrusted` on them, or **Embed** |
+| Has signed-in users: an LMS, a portal, anything with accounts or an admin area | **Embed**, from a player domain the organisation runs, or **Install**, leaving `trusted` off |
+| Plays packages it did not make: uploads, links from users or teachers, a marketplace | **Install**, leaving `trusted` off, or **Embed** |
 | Cannot host a file: a page builder, a hosted CMS, an LMS page the user only edits | **Embed**, from a player domain the organisation runs; the page itself only takes the snippet |
 
-When the site has sessions *and* needs the API, the safety rows win, and say why: installed,
-a package played as it is runs as the site. Offer the three ways out — install and play every
-package `untrusted`, embed a player page hosted on a separate domain and take results by the xAPI
+When the site has sessions *and* needs the API, the safety rows win, and say why: with `trusted`,
+a package runs as the site. Offer the three ways out — install and play every package untrusted,
+which is the default, embed a player page hosted on a separate domain and take results by the xAPI
 relay, or install the player only on an origin that holds no session (a separate origin for the
-course pages) — and install on the session origin without `untrusted` only if the user confirms
-every package is their own team's.
+course pages) — and set `trusted` on the session origin only if the user confirms every package is
+their own team's.
 
-`untrusted` (`<h5p-player untrusted src="…">`) plays a package as data: none of its own code runs,
-its libraries come from the library pack, and its content is checked against each library's field
-definitions before it is shown, as the H5P CMS plugins check an author's upload — as contained as
-in an H5P plugin on the same site. Content made for a newer minor version of a library than the
-pack has plays at the pack's older one (`downgrade-libraries="off"` refuses it instead); a package
-that needs a library the pack lacks, or a newer major, is refused. Embed adds a separate origin on
-top.
+By default (no attribute: `<h5p-player src="…">`) a package plays as data: none of its own code
+runs, its libraries come from the library pack, and its content is checked against each library's
+field definitions before it is shown, as the H5P CMS plugins check an author's upload — as
+contained as in an H5P plugin on the same site. Content made for a newer minor version of a
+library than the pack has plays at the pack's older one (`downgrade-libraries="off"` refuses it
+instead); a package that needs a library the pack lacks, or a newer major, is refused until the
+site sets `trusted` (`<h5p-player trusted src="…">`), which plays it as it is, with its own code.
+Embed adds a separate origin on top.
 
 ## 2. Do it
 
@@ -79,7 +80,7 @@ assets-base="/the/runtime's/dist/"`.
 **Install without a build step**
 
 Copy the files onto the site, so that nothing a learner's browser loads comes from another
-server; npm only fetches them. `public/` is the folder the site is served from:
+server, the pack aside, which is copied below; npm only fetches them. `public/` is the folder the site is served from:
 
 ```bash
 npm install @missing-elements/h5p-offline-player @missing-elements/h5p-runtime
@@ -93,10 +94,10 @@ cp -r node_modules/@missing-elements/h5p-runtime/dist public/h5p-player/frame-as
 ```
 
 No `sw` or `assets-base`: the element finds `h5p-sw.js` and `frame-assets/` beside its own
-script, and the worker always matches the element's version. For `libraries="pack"`, also copy
-`@missing-elements/h5p-libraries`' `parts/` to `public/h5p-libraries/`, with its `libraries.txt`
-beside them, and set `pack-base="/h5p-libraries/"`. On an upgrade, delete the folders and copy
-them again: `cp -r` into a folder that exists nests the copy inside it.
+script, and the worker always matches the element's version. The pack loads from jsDelivr; to serve
+it from the site, also copy `@missing-elements/h5p-libraries`' `parts/` to `public/h5p-libraries/`,
+with its `libraries.txt` beside them, and set `pack-base="/h5p-libraries/"`. On an upgrade, delete
+the folders and copy them again: `cp -r` into a folder that exists nests the copy inside it.
 
 If the user prefers a CDN to copying the files, read `references/cdn.md`: the worker still has
 to be copied onto the site.

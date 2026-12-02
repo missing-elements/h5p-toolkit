@@ -15,13 +15,15 @@ it could not start.
 
 Options:
   --preview              open the package in your browser instead of checking it; it takes
-                         --untrusted, --libraries, --no-refresh-libraries and
+                         --trusted, --libraries, --no-refresh-libraries and
                          --no-downgrade-libraries
   --no-open              with --preview, print the address instead of opening a browser
-  --untrusted            play it as a site plays a package it did not make: none of its own
-                         code runs, its libraries come only from --libraries (pack by
-                         default), and its content is checked against their semantics. What
-                         the check removed is reported as warnings
+  --trusted              play it as a site plays a package it made, with its own code.
+                         Without it, it plays as a site plays a package it did not make:
+                         none of its own code runs, its libraries come only from --libraries
+                         (pack by default), and its content is checked against their
+                         semantics, with what the check removed reported as warnings.
+                         --untrusted, which asked for that, is still taken
   --libraries <sources>  where libraries come from, tried in order: pack (the published
                          library pack), a bundle's URL, a bundle on disk, or a copy of the
                          pack's parts/ folder, which keeps the check offline. With the
@@ -50,6 +52,8 @@ try {
       preview: { type: 'boolean' },
       'no-open': { type: 'boolean' },
       libraries: { type: 'string' },
+      trusted: { type: 'boolean' },
+      // The default since 2.0, taken so that older scripts and installed skills still run.
       untrusted: { type: 'boolean' },
       'no-refresh-libraries': { type: 'boolean' },
       'no-downgrade-libraries': { type: 'boolean' },
@@ -91,7 +95,7 @@ if (args.values.preview) {
     preview = await previewPackage({
       file,
       libraries: args.values.libraries,
-      untrusted: args.values.untrusted,
+      trusted: args.values.trusted,
       refreshLibraries: !args.values['no-refresh-libraries'],
       downgradeLibraries: !args.values['no-downgrade-libraries']
     })
@@ -127,7 +131,7 @@ try {
   const report = await verifyPackage({
     file,
     libraries: args.values.libraries,
-    untrusted: args.values.untrusted,
+    trusted: args.values.trusted,
     refreshLibraries: !args.values['no-refresh-libraries'],
     downgradeLibraries: !args.values['no-downgrade-libraries'],
     out,

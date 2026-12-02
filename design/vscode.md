@@ -93,13 +93,13 @@ screenshots (`pnpm demo:screenshots`), which show the bar.
   over the content. The README names the image by a relative path that `--baseImagesUrl` turns into
   the file on `main`, so it reaches `main` before a package naming it is published.
 - **Trust follows the workspace.** In Restricted Mode every package plays `untrusted`, the switch
-  disabled. A trusted workspace plays as the settings say (`h5pPreview.untrusted`,
-  `h5pPreview.newestLibraries`), with a switch for each in every editor. A change of setting, or
-  trust granted, plays the open previews again as the settings now say. The page sets `untrusted`
-  as an attribute, as it sets the others: its script runs before the module defines
+  disabled. A trusted workspace plays as the settings say (`h5pPreview.trusted`, off by
+  default, and `h5pPreview.newestLibraries`), with a switch for each in every editor. A change of
+  setting, or trust granted, plays the open previews again as the settings now say. The page sets
+  `trusted` as an attribute, as it sets the others: its script runs before the module defines
   `<h5p-player>`, and a property set then stays on the element as its own, in front of the class's
-  accessor, so the attribute would never be there and an element reading it would play Restricted
-  Mode's packages trusted while the bar said untrusted. The page's report reads the attribute, so
+  accessor, so the attribute would never be there and an element reading it would play untrusted
+  while the bar said trusted. The page's report reads the attribute, so
   the suite's untrusted tests check what the element plays by. Restricted Mode is the server's to
   keep, not the address's: `startServer` asks the workspace's trust at each page and, while it is
   restricted, plays every page untrusted whatever the address says. An untrusted package's content
@@ -148,7 +148,7 @@ player, runtime and pack, with its run of ports and Restricted Mode, and the web
 page's scripts run against stand-ins. `tests/vscode/run.mjs` downloads VS Code into `.vscode-test/`
 and runs `suite.cjs` in its extension host. The suite opens the demo's packages and waits on the
 extension's `onDidChangeState`, the one thing `activate` exports: the quiz, the Interactive Video, a
-content-only export played from the pack, Reload, untrusted by setting and live, a package on a file
+content-only export played from the pack, Reload, trusted by setting and live, a package on a file
 system of the suite's own, copied again when it changes and kept when it cannot be read, and a file
 written again under a name with brackets and braces. CI runs it on Linux under `xvfb-run`, in the
 `vscode` job, weekly, by hand and when `packages/vscode` changes, which also uploads the `.vsix`.

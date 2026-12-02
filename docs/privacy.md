@@ -7,8 +7,8 @@ and the content you play have their own answers. This is not legal advice.
 ## In short
 
 - No account, no cookies, no telemetry. The player itself contacts no service of ours or of
-  H5P Group's. With `libraries="pack"` it fetches the libraries a package needs from jsDelivr,
-  unless you serve the pack yourself.
+  H5P Group's. By default it fetches the libraries a package needs from jsDelivr, unless you
+  serve the pack yourself.
 - Nothing it stores leaves the learner's browser. It stores no xAPI statements and no results.
 - Results reach your page as `xapi` events. Where they go from there is your decision.
 - Self-hosted, the only processor in the learner's path is your own hosting. That stays true if
@@ -29,10 +29,10 @@ setup, that is your player domain, kept separately for each site that frames it.
 The learner's name and email, if you set the `user` property, are not stored. They go into each
 statement and nowhere else.
 
-Any package played on the same origin can read all three. With `resume` on, or with packages you
-did not make, that is a reason to use the Embed setup on a domain of its own; see
-[Which setup](setup.md#which-setup). A package played
-`untrusted` runs none of its own code, which is what could read them.
+Any package played `trusted` on the same origin can read all three. With `resume` on, or with
+`trusted` packages you did not make, that is a reason to use the Embed setup on a domain of its
+own; see [Which setup](setup.md#which-setup). A package played untrusted, the default, runs none
+of its own code, which is what could read them.
 
 ## What is sent, and to whom
 
@@ -40,7 +40,7 @@ did not make, that is a reason to use the Embed setup on a domain of its own; se
 |---|---|---|
 | The package | The host in `src` | Every load from a URL. A picked file is not sent anywhere |
 | The player and runtime files | Your site, or a CDN if `assets-base` names one (jsDelivr in the README's example) | Every load |
-| Library pack | `cdn.jsdelivr.net` for `pack`, unless `pack-base` or the `pack` property names your own copy | With `libraries="pack"`: the libraries a package lacks, and those the pack has newer versions of than the package carries, once each per device. The requests show which libraries, so which content types, are played. Serve the pack from your own domain to keep this on your hosting |
+| Library pack | `cdn.jsdelivr.net` for `pack`, unless `pack-base` or the `pack` property names your own copy | By default, every library a package needs; with `trusted` and `libraries="pack"`, those a package lacks and those the pack has newer versions of than the package carries. Once each per device. The requests show which libraries, so which content types, are played. Serve the pack from your own domain to keep this on your hosting |
 | Library bundle | The `.h5p` URL in `libraries` | A package without its own libraries, once per bundle |
 | MathJax | `cdn.jsdelivr.net` or `cdnjs.cloudflare.com` | Only a package carrying an old `H5P.MathDisplay` that loads MathJax from a CDN. The pack's MathDisplay renders from its own folder, and sends nothing |
 | Web fonts | `ajax.googleapis.com`, `fonts.googleapis.com`, `fonts.gstatic.com` (Google) | Only content types that load Google Fonts |
@@ -51,7 +51,7 @@ did not make, that is a reason to use the Embed setup on a domain of its own; se
 Every one of these requests carries the learner's IP address to its host. The last five rows
 depend on the content, not on the player: the frame's CSP allows those hosts so that the content
 types work, and blocks any other script, style or font source. Images, media and embedded frames
-may come from anywhere the content names, whether the package plays `untrusted` or not. List what your packages actually use in your privacy
+may come from anywhere the content names, whether the package plays untrusted or not. List what your packages actually use in your privacy
 notice. A German court has held that loading Google Fonts from Google's servers without consent
 breaches the GDPR (LG München I, 3 O 17493/20, 2022).
 

@@ -417,7 +417,7 @@ it.skipIf(noHandles)('keeps a copy in a tab even where the browser gives a handl
   await page.close()
 })
 
-const untrusted = (page: Page) => page.evaluate(() => (document.querySelector('h5p-player') as HTMLElement & { untrusted: boolean }).untrusted)
+const untrusted = (page: Page) => page.evaluate(() => !(document.querySelector('h5p-player') as HTMLElement & { trusted: boolean }).trusted)
 
 it('plays a link from another site untrusted, with the libraries it carries and no question', async () => {
   const { page, errors } = await openApp(`/app/?src=${elsewhere.origin}/quiz.h5p`)
@@ -435,13 +435,37 @@ it('plays a link from another site untrusted, with the libraries it carries and 
 it('asks before playing a link from another site with its own code, and only when it needs it', async () => {
   const { page, errors } = await openApp(`/app/?src=${elsewhere.origin}/own-code-only.h5p`)
   await page.waitForSelector('#confirm-src:not([hidden])')
-  expect(await page.textContent('#confirm-src .host')).toBe(new URL(elsewhere.origin).host)
+  expect(await page.textContent('#confirm-src .host')).toBe(`from ${new URL(elsewhere.origin).host}`)
   expect((await seen(page)).message).toBe('')
 
   await page.click('#confirm-open')
   await playerIs(page, 'ready')
   expect(await untrusted(page)).toBe(false)
   expect(await page.isVisible('#confirm-src')).toBe(false)
+  expect(errors).toEqual([])
+  await page.close()
+})
+
+it('plays a link to this site untrusted too', async () => {
+  const { page, errors } = await openApp('/app/?src=/demo/content/glossary.h5p')
+  await playerIs(page, 'ready')
+  expect(await untrusted(page)).toBe(true)
+  expect(await page.isVisible('#confirm-src')).toBe(false)
+  expect(errors).toEqual([])
+  await page.close()
+})
+
+it('asks before playing a file with its own code, naming the file, and only when it needs it', async () => {
+  const { page, errors } = await openApp()
+  const choosing = page.waitForEvent('filechooser')
+  await page.click('#open')
+  await (await choosing).setFiles(OWN_CODE_ONLY)
+  await page.waitForSelector('#confirm-src:not([hidden])')
+  expect(await page.textContent('#confirm-src .host')).toBe('untrusted-newer.h5p')
+
+  await page.click('#confirm-open')
+  await playerIs(page, 'ready')
+  expect(await untrusted(page)).toBe(false)
   expect(errors).toEqual([])
   await page.close()
 })

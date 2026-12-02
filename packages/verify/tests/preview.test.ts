@@ -80,7 +80,7 @@ describe('byteRange', () => {
 describe('h5p-verify --preview', () => {
   it('answers for the package as a static host with Range does', async () => {
     const bytes = await readFile(quiz)
-    const preview = await previewPackage({ file: quiz, port: 0 })
+    const preview = await previewPackage({ trusted: true, file: quiz, port: 0 })
     try {
       // By name: YouTube's player refuses a page opened at an IP address (#283).
       expect(preview.url).toMatch(/^http:\/\/localhost:\d+$/)
@@ -115,7 +115,7 @@ describe('h5p-verify --preview', () => {
   it('plays the package in a browser by range, reads no video nobody asked for, and ends with its tab', async () => {
     const file = await withUnwatchedVideo()
     const answers: { range: string | null, bytes: number }[] = []
-    const preview = await previewPackage({ file, port: 0, closeGrace: 200, onArchiveRequest: (answer) => answers.push(answer) })
+    const preview = await previewPackage({ trusted: true, file, port: 0, closeGrace: 200, onArchiveRequest: (answer) => answers.push(answer) })
     // Started here, under this test's timeout: beside the other file's browsers on CI, Chrome
     // took longer than a hook's ten seconds to start.
     const browser = await launch(undefined)
@@ -148,7 +148,7 @@ describe('h5p-verify --preview', () => {
   })
 
   it('offers the package for download, until its server has gone', async () => {
-    const preview = await previewPackage({ file: quiz, port: 0 })
+    const preview = await previewPackage({ trusted: true, file: quiz, port: 0 })
     const browser = await launch(undefined)
     try {
       const page = await browser.newPage()
@@ -179,7 +179,7 @@ describe('h5p-verify --preview', () => {
   })
 
   it('follows a theme switched in another tab of the same preview', async () => {
-    const preview = await previewPackage({ file: quiz, port: 0 })
+    const preview = await previewPackage({ trusted: true, file: quiz, port: 0 })
     const browser = await launch(undefined)
     try {
       // One context, so the two tabs share the origin's storage, as a browser's tabs do.
@@ -198,7 +198,7 @@ describe('h5p-verify --preview', () => {
   })
 
   it('ends by itself when no tab opens it in time', async () => {
-    const preview = await previewPackage({ file: quiz, port: 0, openWait: 100 })
+    const preview = await previewPackage({ trusted: true, file: quiz, port: 0, openWait: 100 })
     expect(await preview.closed).toBe('unopened')
   })
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { SourceError, buildPackage, coreApiLine, describeMedia, inside, mediaLine, publicFetch, readPackage } from '@missing-elements/h5p-author'
+import { SourceError, buildPackage, coreApiLine, describeMedia, inside, mediaLine, partsFolder, publicFetch, readPackage } from '@missing-elements/h5p-author'
 import { VerifyError, openBrowser, previewPackage, summarize, verifyPackage } from '@missing-elements/h5p-verify'
 import { SOURCE_PROPERTIES, TYPES, answer, heldLines, refusal, skillCatalog, typeAnswers } from './answers.mjs'
 import { defaultFolders, fileStem, rootFolders } from './folders.mjs'
@@ -187,7 +187,8 @@ export async function createServer(options = {}) {
     if (verify) {
       const out = await mkdtemp(join(tmpdir(), 'h5p-mcp-'))
       try {
-        const report = await verifyPackage({ file: target, out, libraries: options.libraries })
+        // Untrusted, as a site plays it, against the pack the build used: offline, and the same versions.
+        const report = await verifyPackage({ file: target, out, libraries: partsFolder(options.libraries) })
         // Its screenshot goes with the answer as an image; the path it was written to is gone.
         lines.push('', summarize(report).split('\n').filter((line) => !/^\s*screenshot:/.test(line)).join('\n'))
         const shot = await readFile(join(out, 'screenshot.png')).catch(() => null)
@@ -256,7 +257,7 @@ export async function createServer(options = {}) {
     if (!allowed.length || !(await inside(path, allowed))) return refusal(`${file} is not in a folder this server may use.`)
     let preview
     try {
-      preview = await previewPackage({ file: path, libraries: options.libraries })
+      preview = await previewPackage({ file: path, libraries: partsFolder(options.libraries) })
     } catch (error) {
       return refusal(error instanceof Error ? error.message : String(error))
     }

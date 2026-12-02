@@ -21,7 +21,7 @@ const playUntrusted: BrowserCommand<[name: string, base64: string]> = async (_co
   try {
     const file = join(dir, name)
     await writeFile(file, Buffer.from(base64, 'base64'))
-    const { verdict, reasons, warnings, errors, state, untrusted, contentCheck } = await verifyPackage({ file, untrusted: true, libraries: parts, settle: 500 })
+    const { verdict, reasons, warnings, errors, state, untrusted, contentCheck } = await verifyPackage({ file, libraries: parts, settle: 500 })
     return { verdict, reasons, warnings, errors, state, untrusted, contentCheck }
   } finally {
     await rm(dir, { recursive: true, force: true })

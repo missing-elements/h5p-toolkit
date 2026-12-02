@@ -228,7 +228,7 @@ describe('lateTimes', () => {
 
 describe('h5p-verify', () => {
   it('fails a package whose library throws while booting, even though the content comes up', async () => {
-    const report = await verifyPackage({ file: await quizWithBrokenLibrary(), out: join(dir, 'broken') })
+    const report = await verifyPackage({ trusted: true, file: await quizWithBrokenLibrary(), out: join(dir, 'broken') })
 
     expect(report.state).toBe('ready')
     expect(report.rendered?.elements).toBeGreaterThan(0)
@@ -239,7 +239,7 @@ describe('h5p-verify', () => {
 
   it('passes a complete package, with its revision and a screenshot', async () => {
     const out = join(dir, 'quiz')
-    const report = await verifyPackage({ file: quiz, out })
+    const report = await verifyPackage({ trusted: true, file: quiz, out })
 
     expect(report.verdict).toBe('pass')
     expect(report.reasons).toEqual([])
@@ -258,7 +258,7 @@ describe('h5p-verify', () => {
   })
 
   it('fails a package without its libraries, naming them', async () => {
-    const report = await verifyPackage({ file: await strippedQuiz(), out: join(dir, 'stripped') })
+    const report = await verifyPackage({ trusted: true, file: await strippedQuiz(), out: join(dir, 'stripped') })
 
     expect(report.verdict).toBe('fail')
     expect(report.state).toBe('error')
@@ -274,12 +274,12 @@ describe('h5p-verify', () => {
     const page = await rewritten(video, 'page-video.h5p', async (entry, bytes, writer) => {
       await writer.add(entry.filename, new Uint8ArrayReader(entry.filename.endsWith('.mp4') ? new TextEncoder().encode('<!DOCTYPE html><title>File:clip.mp4</title>') : bytes))
     })
-    const report = await verifyPackage({ file: page })
+    const report = await verifyPackage({ trusted: true, file: page })
     // The rest of the content plays: a warning, as it stood unseen beside pass before.
     expect(report.verdict).toBe('pass')
     expect(report.warnings).toContainEqual(expect.stringMatching(/^video (?:does not play|not checked): videos\/[^/]+\.mp4: /))
     // The demo's own video plays, and is not named.
-    const played = await verifyPackage({ file: video })
+    const played = await verifyPackage({ trusted: true, file: video })
     expect(played.warnings.filter((warning) => warning.startsWith('video does not play'))).toEqual([])
     // A name with an escape that is not one, `%zz`, is named as written, and loses no warning.
     const odd = await rewritten(video, 'odd-video.h5p', async (entry, bytes, writer) => {
@@ -287,7 +287,7 @@ describe('h5p-verify', () => {
       else if (entry.filename === 'content/content.json') await writer.add(entry.filename, new TextReader(new TextDecoder().decode(bytes).replace(/videos\/[^"]+\.mp4/, 'videos/odd%zz.mp4')))
       else await writer.add(entry.filename, new Uint8ArrayReader(bytes))
     })
-    expect((await verifyPackage({ file: odd })).warnings).toContainEqual(expect.stringMatching(/^video (?:does not play|not checked): videos\/odd%zz\.mp4: /))
+    expect((await verifyPackage({ trusted: true, file: odd })).warnings).toContainEqual(expect.stringMatching(/^video (?:does not play|not checked): videos\/odd%zz\.mp4: /))
   })
 
   it("warns of an Interactive Video's time past the end of its video, whose length its player says (#283)", async () => {
@@ -299,7 +299,7 @@ describe('h5p-verify', () => {
       params.interactiveVideo.assets.bookmarks = [{ time: 950, label: 'Past the end' }]
       await writer.add(entry.filename, new TextReader(JSON.stringify(params)))
     })
-    const report = await verifyPackage({ file: late })
+    const report = await verifyPackage({ trusted: true, file: late })
     expect(report.verdict).toBe('pass')
     const times = report.warnings.filter((warning) => warning.startsWith('video time: '))
     // The length was read, or the video is named as not checked, which covers its times.
@@ -315,13 +315,13 @@ describe('h5p-verify', () => {
       ])
     }
     // The demo's own video holds every time within it.
-    expect((await verifyPackage({ file: video })).warnings.filter((warning) => /^video times?[: ]/.test(warning))).toEqual([])
+    expect((await verifyPackage({ trusted: true, file: video })).warnings.filter((warning) => /^video times?[: ]/.test(warning))).toEqual([])
   })
 
   it('fails a file that is not an archive', async () => {
     const path = join(dir, 'not-a-zip.h5p')
     await writeFile(path, 'this is not a zip file')
-    const report = await verifyPackage({ file: path })
+    const report = await verifyPackage({ trusted: true, file: path })
 
     expect(report.verdict).toBe('fail')
     expect(report.errors[0]?.code).toBe('bad-archive')
@@ -332,7 +332,7 @@ describe('h5p-verify', () => {
       params.questions[0].params.question = '<p>Sign in first</p><form action="https://sign-in.example/"><input type="password" name="p"></form>'
       params.progressType = 'bogus'
     })
-    const report = await verifyPackage({ file, untrusted: true, libraries: pack, out: join(dir, 'hostile') })
+    const report = await verifyPackage({ file, libraries: pack, out: join(dir, 'hostile') })
 
     expect(report.verdict).toBe('pass')
     expect(report.untrusted).toBe(true)
@@ -359,7 +359,7 @@ describe('h5p-verify', () => {
   })
 
   it('played untrusted, passes the quiz unchanged', async () => {
-    const report = await verifyPackage({ file: quiz, untrusted: true, libraries: pack })
+    const report = await verifyPackage({ file: quiz, libraries: pack })
 
     expect(report.verdict).toBe('pass')
     expect(report.untrusted).toBe(true)
@@ -368,7 +368,7 @@ describe('h5p-verify', () => {
   })
 
   it('played untrusted, plays a package made for a newer minor than the pack has at the pack\'s, with a warning (#85)', async () => {
-    const report = await verifyPackage({ file: await quizNeedingNewerLibrary(), untrusted: true, libraries: pack })
+    const report = await verifyPackage({ file: await quizNeedingNewerLibrary(), libraries: pack })
 
     expect(report.verdict).toBe('pass')
     expect(report.downgraded).toEqual([{ library: 'H5P.QuestionSet', from: '1.99', to: expect.stringMatching(/^1\.21\.\d+$/) }])
@@ -379,7 +379,7 @@ describe('h5p-verify', () => {
   it('played trusted with no library source, warns of a library played at the older minor the package carries (#85)', async () => {
     // Nothing supplied anything, so there is no library bundle. The report took the list from it
     // once, and this passed with no warning, where before the fallback it failed naming 1.99.
-    const report = await verifyPackage({ file: await quizNamingNewerThanItCarries() })
+    const report = await verifyPackage({ trusted: true, file: await quizNamingNewerThanItCarries() })
 
     expect(report.verdict).toBe('pass')
     expect(report.downgraded).toEqual([{ library: 'H5P.QuestionSet', from: '1.99', to: expect.stringMatching(/^1\.\d+\.\d+$/) }])
@@ -387,31 +387,31 @@ describe('h5p-verify', () => {
   })
 
   it('played untrusted with --no-downgrade-libraries, refuses a package that needs its own copy of a library, and says what to do', async () => {
-    const report = await verifyPackage({ file: await quizNeedingNewerLibrary(), untrusted: true, libraries: pack, downgradeLibraries: false })
+    const report = await verifyPackage({ file: await quizNeedingNewerLibrary(), libraries: pack, downgradeLibraries: false })
 
     expect(report.verdict).toBe('fail')
     expect(report.errors[0]?.missingLibraries?.carried).toBe(true)
     expect(report.errors[0]?.missingLibraries?.folders).toContain('H5P.QuestionSet-1.99')
     expect(summarize(report)).toContain('played untrusted its libraries come only from')
     // Trusted, the same package plays with its own copy.
-    expect((await verifyPackage({ file: await quizNeedingNewerLibrary() })).verdict).toBe('pass')
+    expect((await verifyPackage({ trusted: true, file: await quizNeedingNewerLibrary() })).verdict).toBe('pass')
   }, 240_000)
 
   it("with a copy of the pack, plays its newer version of a library the package carries, and says so", async () => {
     const file = await quizWithOlderPatch()
-    const report = await verifyPackage({ file, libraries: parts })
+    const report = await verifyPackage({ trusted: true, file, libraries: parts })
     expect(report.verdict, summarize(report)).toBe('pass')
     // The demo's quiz is older than the pack in other libraries too, by a patch or two.
     expect(report.refreshed).toContainEqual({ library: 'H5P.QuestionSet', from: '1.21.0', to: expect.stringMatching(/^1\.21\.\d+$/) })
     expect(summarize(report)).toMatch(/refreshed from the pack: H5P\.QuestionSet 1\.21\.0 → 1\.21\.\d+/)
 
-    const asExported = await verifyPackage({ file, libraries: parts, refreshLibraries: false })
+    const asExported = await verifyPackage({ trusted: true, file, libraries: parts, refreshLibraries: false })
     expect(asExported.verdict).toBe('pass')
     expect(asExported.refreshed).toEqual([])
   }, 240_000)
 
   it('plays an export without its libraries from the parts of the pack it needs', async () => {
-    const report = await verifyPackage({ file: await strippedQuiz(), libraries: parts })
+    const report = await verifyPackage({ trusted: true, file: await strippedQuiz(), libraries: parts })
     expect(report.verdict, summarize(report)).toBe('pass')
     expect(report.revision).toMatch(/^sha256:[0-9a-f]{64}; libraries sha256:[0-9a-f]{64}$/)
   }, 240_000)

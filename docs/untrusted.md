@@ -2,26 +2,33 @@
 
 An H5P package is code as well as content: its library folders hold the JavaScript that draws it.
 Played as it is, that code runs on your site's origin, where it can read your page's storage and
-cookies. `untrusted` plays a package as data instead, which is how the H5P plugins for Moodle,
-WordPress and Drupal treat an author's upload:
+cookies. So every package plays as data by default, which is how the H5P plugins for Moodle,
+WordPress and Drupal treat an author's upload. There is nothing to set:
 
 ```html
-<h5p-player src="https://elsewhere.example/course.h5p" untrusted></h5p-player>
+<h5p-player src="https://elsewhere.example/course.h5p"></h5p-player>
 ```
 
-Played as it is suits packages your own team made. `untrusted` is for everything else: uploads,
-links from users, a marketplace, exports from another site.
+`trusted` plays a package as it is, with its own code. It is for packages your own team made; for
+everything else (uploads, links from users, a marketplace, exports from another site) leave it off:
+
+```html
+<h5p-player src="/packages/our-course.h5p" trusted></h5p-player>
+```
+
+Before 2.0 a package played as it is unless the page set `untrusted`. That attribute and property
+are gone: the attribute asks for the default, and `untrusted = false` no longer trusts anything.
 
 ## The two modes, and the H5P plugins
 
-| | Played as it is | `untrusted` | An H5P plugin: Moodle, WordPress, Drupal |
+| | Default: untrusted | `trusted` | An H5P plugin: Moodle, WordPress, Drupal |
 |---|---|---|---|
-| The package's own scripts | Run, as your site | Never served | Installed from an upload only for a user who may update libraries |
-| Where the libraries come from | The package, at the pack's newer version where `libraries` names the pack, then `libraries` for what it lacks | `libraries` only: the pack's libraries it needs, or a bundle you name | The libraries installed on the site |
-| Files in `content/` | All of them | H5P's list of content file types | H5P's list of content file types |
-| The content's fields | As written | Checked against each library's `semantics.json` | Checked the same way, on upload |
-| Scripts the frame allows | Your origin, and the hosts the runtime needs | Exact paths only | Whatever the site's own policy allows |
-| A package carrying a newer library than the site has | Plays with its own copy | A newer minor plays at the site's older one. A newer major, or a newer minor with `downgrade-libraries="off"`, is refused with `missingLibraries.carried` set, so you can offer to play it as it is | Refused, unless the uploader may update libraries |
+| The package's own scripts | Never served | Run, as your site | Installed from an upload only for a user who may update libraries |
+| Where the libraries come from | `libraries` only: the pack's libraries it needs, or a bundle you name | The package, at the pack's newer version where `libraries` names the pack, then `libraries` for what it lacks | The libraries installed on the site |
+| Files in `content/` | H5P's list of content file types | All of them | H5P's list of content file types |
+| The content's fields | Checked against each library's `semantics.json` | As written | Checked the same way, on upload |
+| Scripts the frame allows | Exact paths only | Your origin, and the hosts the runtime needs | Whatever the site's own policy allows |
+| A package carrying a newer library than the site has | A newer minor plays at the site's older one. A newer major, or a newer minor with `downgrade-libraries="off"`, is refused with `missingLibraries.carried` set, so you can offer to play it as it is | Plays with its own copy | Refused, unless the uploader may update libraries |
 
 ## What is withheld
 
@@ -71,15 +78,15 @@ or, with `downgrade-libraries="off"`, a newer minor. Without that attribute a ne
 the pack's older one; see [Content newer than the pack](libraries.md#content-newer-than-the-pack).
 
 If the package carries that library itself, `missingLibraries.carried` is `true`. Playing it
-without `untrusted` would run the package's own copy. That is a decision for your site, so ask
+with `trusted` would run the package's own copy. That is a decision for your site, so ask
 the visitor, naming the package's host:
 
 ```js
 player.addEventListener('error', (e) => {
   const missing = e.detail.missingLibraries
-  if (missing?.carried && player.untrusted && userAgreesToRunCodeFrom(new URL(player.src, location.href).host)) {
+  if (missing?.carried && !player.trusted && userAgreesToRunCodeFrom(new URL(player.src, location.href).host)) {
     const src = player.src
-    player.untrusted = false
+    player.trusted = true
     player.removeAttribute('src')
     player.src = src
   }
@@ -88,7 +95,7 @@ player.addEventListener('error', (e) => {
 
 ## Checks every package gets
 
-With or without `untrusted`:
+In either mode:
 
 - **Entry names.** An entry whose name is not a plain relative path, such as `../index.html`, is
   rejected, and the rest of the package still plays.
@@ -108,9 +115,9 @@ With or without `untrusted`:
   allows images, media and frames from anywhere, as content types need. Script requests stay on
   your origin (`connect-src`), with two exceptions: your `allow-origins`, and the record Vimeo's player reads before it starts
   ([The frame's CSP](frame-csp.md)).
-- **Your origin.** `untrusted` keeps a package's code off your origin, but its content still plays
+- **Your origin.** Untrusted keeps a package's code off your origin, but its content still plays
   there. For a site with signed-in users, [Embed](setup.md#embed) puts the player on a separate
   domain as well.
 - **Correctness.** The check is about safety. Whether a package works at all is what
-  [`h5p-verify`](verify.md) answers; `h5p-verify --untrusted` plays it the way your site will, and
+  [`h5p-verify`](verify.md) answers; `h5p-verify` plays it untrusted, the way your site will, and
   lists what the check removes from it.

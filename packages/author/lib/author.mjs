@@ -9,7 +9,7 @@ import { schemaLines, schemaMarkdown } from './schema.mjs'
 import { LAYOUTS } from './types.mjs'
 
 export * from './core.mjs'
-export { buildPackage, describeMedia, inside, openPack, publicFetch, readPackage, writeBundle, writeBundles } from './node.mjs'
+export { buildPackage, describeMedia, inside, openPack, partsFolder, publicFetch, readPackage, writeBundle, writeBundles } from './node.mjs'
 
 /**
  * @typedef {import('./node.mjs').BuildResult} BuildResult

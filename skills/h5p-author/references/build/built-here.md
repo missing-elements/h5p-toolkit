@@ -25,8 +25,8 @@ It writes `course.verify/report.json` and `course.verify/screenshot.png` beside 
 (`--out <folder>` puts them elsewhere). Read the report's `verdict`, `reasons`, `errors` and
 `warnings`: a run that fails may say why only in `reasons`, such as content that never reached
 ready or drew nothing. Look at the screenshot too: layout mistakes raise no error. One run is
-enough: the build already writes what an H5P site's content check keeps, so `--untrusted` finds
-nothing more. Where it fails, follow the `h5p-verify` skill's loop if it is installed, and fix the
+enough: the build already writes what an H5P site's content check keeps, so the default run's content
+check finds nothing to remove. Where it fails, follow the `h5p-verify` skill's loop if it is installed, and fix the
 source, never by removing what fails.
 
 ## Hand over

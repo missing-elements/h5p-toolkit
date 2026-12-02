@@ -20,9 +20,9 @@ another build is dropped, and H5P tells the learner the content has changed.
 
 **Privacy.** It is off by default: on a shared machine, one person's state is what the next
 finds. With it on, the content's state, answers included, sits in that origin's browser storage,
-and any package played as it is (not `untrusted`) on the site can read what every other package
-saved there and send it out. Play only packages you trust on a site with `resume` on, and ask
-before opening a package from a link's `?src=`.
+and any package played `trusted` on the site can read what every other package saved there and
+send it out. Set `trusted` only on packages you trust on a site with `resume` on, and ask before
+opening a package from a link's `?src=`.
 
 **Kept by the host.** `resume="host"` stores nothing on the device. The element fires `userdata`
 on every save; keep the latest `data` per `dataType` and `subContentId` under your own user and

@@ -61,9 +61,10 @@ not.
   what fails, and what a pass does not claim: nothing about the content's correctness, level,
   licensing or accessibility. After a pass it opens the preview for the user, as h5p-author's
   does.
-- **`--untrusted` plays a package as a site that did not make it does**: the element's
-  `untrusted`, read back from it for the report rather than taken from the option, the libraries
-  from `--libraries` or the element's own `pack`. What the content check changed is measured, not
+- **A package plays untrusted, as a site that did not make it plays it, unless `--trusted`**:
+  the report's `untrusted` is read back from the element rather than taken from the option, the
+  libraries from `--libraries` or the element's own `pack`. `--untrusted` is still accepted and
+  does nothing, so older scripts and installed skills run. What the content check changed is measured, not
   told, because the runtime's notes cover six kinds of change and none of the markup it strips.
   So the verifier fetches the package's `content.json` through the frame with
   `X-H5P-Content-Check: semantics`, which the worker answers with the file as written, and
@@ -127,7 +128,7 @@ not.
 Not built, deliberately: steps that click through the content and check the xAPI it sends, and a
 content digest for reviewing what was generated. A check of library versions against the hub's
 catalogue, the commonest reason a package that plays here is refused on upload (h5p-cli builds
-from GitHub `master`, and h5p.com carries the hub's versions), is not built either; `--untrusted`
+from GitHub `master`, and h5p.com carries the hub's versions), is not built either; the default
 checks them against the pack's, which follows the hub weekly.
 The tests need the player built (`pnpm build`); the package's `test` script does that first.
 The repository's own sweep does click through content and read its statements (*The content-type

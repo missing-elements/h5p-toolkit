@@ -1,6 +1,6 @@
 # Untrusted packages and security
 
-What keeps a hostile package in its place: entry names, `untrusted` and the content check, the frame's policy and its messages. The code: `packages/player/src/shared/entry-names.ts`, the reader opened untrusted, the policy in `src/sw/frame-document.ts`, and `packages/runtime/src/content-check.ts`.
+What keeps a hostile package in its place: entry names, the untrusted default and `trusted`, the content check, the frame's policy and its messages. The code: `packages/player/src/shared/entry-names.ts`, the reader opened untrusted, the policy in `src/sw/frame-document.ts`, and `packages/runtime/src/content-check.ts`.
 
 ## Invariants
 
@@ -27,11 +27,12 @@ What keeps a hostile package in its place: entry names, `untrusted` and the cont
   zip.js reads whole whatever its entry count, and an entry of an honest, enormous size, which is
   a large package like any other and evicts idle ones to fit. `tests/unit/declared-size.test.ts`
   holds each path, and `jobs-worker.test.ts` the extraction through the real worker.
-- **An untrusted package plays as data.** This matches what lets the CMS plugins accept packages
+- **An untrusted package plays as data, and every package is untrusted unless the page sets
+  `trusted`.** This matches what lets the CMS plugins accept packages
   from authors: they install library code from an upload only for a user who may update
   libraries, keep `content/` to a list of file types, and filter every field against the
-  library's `semantics.json`. `untrusted` on the element puts `untrusted: true` in the record, and
-  the worker opens the reader with it (`servedWhenUntrusted`): the package serves `h5p.json` and,
+  library's `semantics.json`. An element without `trusted` puts `untrusted: true` in the record
+  (the old `untrusted` attribute is not read), and the worker opens the reader with it (`servedWhenUntrusted`): the package serves `h5p.json` and,
   under `content/`, only `H5PCore::$defaultContentWhitelist`'s types — images, audio, video,
   fonts, office documents, subtitles, JSON, no `.js`, `.css`, `.html`, `.svg` or `.xml`.
   Everything else it carries is withheld, its library folders above all, so the libraries come
@@ -98,8 +99,8 @@ What keeps a hostile package in its place: entry names, `untrusted` and the cont
   Fail closed across versions: the boot script asks for an untrusted package's `content.json` with
   `X-H5P-Content-Check: semantics` (`CONTENT_CHECK_HEADER`), and the worker answers anything else
   with a 403, so a runtime older than the check, which would play the content as written, plays
-  nothing. Packages a site did not make can therefore be installed with `untrusted`, and a site
-  with signed-in users can install with every package `untrusted`, which is the plugins'
+  nothing. Packages a site did not make can therefore be installed as they are, and a site
+  with signed-in users can install with `trusted` on no package, which is the plugins'
   arrangement: library code the host chose, content checked, same origin. Embed adds a separate
   origin on top.
 

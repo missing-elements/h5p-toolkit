@@ -70,11 +70,11 @@ list a breaking change, or a fix of either kind, first, with what to do about it
 
 ### The library pack, `@missing-elements/h5p-libraries`
 
-`libraries="pack"` plays against the pack version a player release pins, so one player version
-always plays a package against the same libraries. The pin moves in a minor release, never in a
-patch: with `pack`, a library a package carries plays at the pack's newer version, so a new pack
-changes what packages that carry their libraries play, and their `revision`, and a learner's state
-saved against the build before starts over. Libraries move to newer minors, and content written
+`libraries="pack"`, the default unless `trusted`, plays against the pack version a player release
+pins, so one player version always plays a package against the same libraries. The pin moves in a
+minor release, never in a patch: the pack's libraries play in place of those a package carries
+(with `trusted`, those it has newer versions of), so a new pack changes what packages play, and
+their `revision`, and a learner's state saved against the build before starts over. Libraries move to newer minors, and content written
 for an older minor is brought up by the libraries' own upgrade steps. Content written for a newer
 minor than any source has plays at the newest older one unless `downgrade-libraries="off"`, and
 plays at the newer one once a pack has it. A pack that drops a content type or a library major the
@@ -168,7 +168,7 @@ in any release.
 - The routes inside `h5p/`, the messages between the element, the workers and the frame, and how
   the database and the caches are laid out. They may change in any release, within what
   *Versions side by side* promises.
-- The frame's document and its policy, beyond what `allow-origins` and `untrusted` promise.
+- The frame's document and its policy, beyond what `allow-origins` and the untrusted default promise.
 - Content types. The libraries are H5P's and their authors', and how one looks or behaves changes
   with the pack.
 - Exports and files this page does not name: a package's other exports, the rest of the

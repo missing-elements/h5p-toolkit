@@ -53,7 +53,7 @@
               "Offline: an installable app plays .h5p files with no network",
               "SCORM: a .h5p file as a package that Moodle, ILIAS, OpenOLAT or Chamilo plays and grades",
               "Exports without their libraries play against a pinned library pack",
-              "Packages played untrusted run none of their own code, and their content is checked"
+              "Packages play untrusted by default: none of their own code runs, and their content is checked"
             ],
             "sameAs": ["https://github.com/missing-elements/h5p-toolkit", "https://www.npmjs.com/package/@missing-elements/h5p-offline-player"],
             "author": { "@type": "Organization", "name": "missing-elements", "url": "https://github.com/missing-elements" }
@@ -98,7 +98,7 @@
         </li>
         <li>
           <strong>Any export</strong>
-          Missing or older libraries come from a pinned pack, only those needed; untrusted packages play as checked data.
+          Missing or older libraries come from a pinned pack, only those needed. Every package plays safely by default, as checked data, with none of its own code running.
         </li>
         <li>
           <strong>Learning records</strong>
@@ -125,8 +125,8 @@
              newer content plays at an older one: changing any replays the package. -->
         <div class="mode-row">
           <div class="mode" role="radiogroup" aria-label="How to play the package" aria-describedby="mode-note">
-            <label><input type="radio" name="mode" value="trusted" checked />Trusted</label>
-            <label><input type="radio" name="mode" value="untrusted" />Untrusted</label>
+            <label><input type="radio" name="mode" value="untrusted" checked />Untrusted</label>
+            <label><input type="radio" name="mode" value="trusted" />Trusted</label>
           </div>
           <div class="mode">
             <label><input type="checkbox" id="refresh" checked aria-describedby="mode-note" />Newest libraries</label>
@@ -135,7 +135,7 @@
             <label><input type="checkbox" id="downgrade" checked aria-describedby="mode-note" />Older if needed</label>
           </div>
           <p class="mode-note" id="mode-note">
-            The package's own scripts run on this site. What it lacks comes from this site's library pack.
+            None of the package's own scripts run. Its libraries come from this site's pack, only the ones it needs, and every field is checked against its library's definition, as the H5P plugins for Moodle, WordPress and Drupal check an upload.
           </p>
         </div>
       </form>

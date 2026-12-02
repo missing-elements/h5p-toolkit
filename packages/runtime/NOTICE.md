@@ -54,7 +54,7 @@ player's part of `getLocalization()` in `h5p.classes.php` at the same commit as 
 `scripts/sync-core.mjs` takes into `vendor/h5p-core/strings.json`: the settings it builds start
 from them, and a language's strings from `l10n.js` are laid over them.
 
-It also includes `src/content-check.ts`, which checks the content of a package played `untrusted`
+It also includes `src/content-check.ts`, which checks the content of a package played untrusted
 against its libraries' semantics. That one is a port: of `H5PContentValidator` in `h5p.classes.php`
 from [h5p/h5p-php-library](https://github.com/h5p/h5p-php-library) at commit
 `cb64a1f3884408487c3178e31fc140f5d45ca165`, **GPL-3.0**, and of the HTML filter that class copied

@@ -28,6 +28,7 @@ describe('playing a package', () => {
     await clearPackageCaches()
 
     const player = document.createElement('h5p-player')
+    player.toggleAttribute('trusted')
     document.body.innerHTML = ''
     document.body.append(player)
 

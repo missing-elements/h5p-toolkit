@@ -57,6 +57,7 @@ describe('recovering from cleared storage', () => {
     await waitFor(() => old.active === null)
 
     const second = document.createElement('h5p-player') as H5PPlayerElement
+    second.trusted = true
     second.style.height = '400px'
     document.body.append(second)
     const played = waitForSettled(second)

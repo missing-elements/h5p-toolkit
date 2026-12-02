@@ -95,7 +95,7 @@ afterAll(async () => { if (dir) await rm(dir, { recursive: true, force: true }) 
  */
 async function playsBothWays(file: string) {
   for (const untrusted of [false, true]) {
-    const report = await verifyPackage({ file, untrusted, libraries: untrusted ? parts : undefined, settle: 500 })
+    const report = await verifyPackage({ file, trusted: !untrusted, libraries: untrusted ? parts : undefined, settle: 500 })
     expect(report.verdict, JSON.stringify(report)).toBe('pass')
     expect(report.warnings, `${file}, untrusted: ${untrusted}`).toEqual([])
     expect(report.errors).toEqual([])

@@ -139,7 +139,7 @@ async function play(context, { entry, override, file, mode }) {
   }
   try {
     const query = new URLSearchParams({ libraries: `${server.url}/libraries.h5p`, attributes: JSON.stringify(override.attributes ?? {}) })
-    if (mode === 'untrusted') query.set('untrusted', '')
+    if (mode === 'trusted') query.set('trusted', '')
     await page.goto(`${server.url}/?${query}`)
     await page.setInputFiles('#file', file)
     const settled = await page
@@ -263,7 +263,7 @@ function pageHtml() {
   const record = (window.__sweep = { started: null, readyMs: null, errors: [], statements: [], finished: [] })
   const player = document.querySelector('h5p-player')
   const query = new URLSearchParams(location.search)
-  if (query.has('untrusted')) player.setAttribute('untrusted', '')
+  if (query.has('trusted')) player.setAttribute('trusted', '')
   player.setAttribute('libraries', query.get('libraries'))
   for (const [name, value] of Object.entries(JSON.parse(query.get('attributes') || '{}'))) player.setAttribute(name, value)
   const describe = (statement) => ({

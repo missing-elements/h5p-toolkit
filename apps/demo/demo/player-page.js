@@ -120,7 +120,7 @@ player.addEventListener('ready', () => {
   const downgraded = player.downgradedLibraries
   const libraries = (count) => (count === 1 ? 'one library' : `${count} libraries`)
   modeTag.textContent =
-    (player.untrusted
+    (!player.trusted
       ? "Untrusted · libraries from this site's pack · content checked"
       : refreshed.length > 0
         ? `Trusted · ${libraries(refreshed.length)} at the pack's newer version`
@@ -160,7 +160,7 @@ player.addEventListener('error', (event) => {
   bar.hidden = true
   // Played untrusted, the package needs its own copy of a library. From another site the visitor
   // decides, naming the host; otherwise the switch is the way back.
-  if (missingLibraries?.carried && player.untrusted) {
+  if (missingLibraries?.carried && !player.trusted) {
     write(`refused  its own code: ${missingLibraries.folders.join(', ')}`)
     const host = currentLink && foreignHost(currentLink)
     if (host) {
@@ -273,7 +273,7 @@ setMode(form.elements.mode.value)
 
 const applyMode = () => {
   const untrusted = playsUntrusted()
-  player.untrusted = untrusted
+  player.trusted = !untrusted
   if (refreshToggle.checked) player.removeAttribute('refresh-libraries')
   else player.setAttribute('refresh-libraries', 'off')
   if (downgradeToggle.checked) player.removeAttribute('downgrade-libraries')
