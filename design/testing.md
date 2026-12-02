@@ -22,6 +22,10 @@ which also runs when `packages/vscode` changes. The slow files are `stalling-hos
 publishing the player, run CI by hand on main (`gh workflow run ci.yml`) and publish once it is
 green.
 
+**CodeRabbit reviews each pull request against `AGENTS.md` and `design/`.** `.coderabbit.yaml`
+skips what `pnpm lint` skips, leaves linting to oxlint alone, and writes nothing into a pull
+request's description. `@coderabbitai review` in a comment asks it again.
+
 **A test's time limit is its package's, set once in its config for a slow runner** (#255). A
 limit stops a hang; it does not time a test. The author's Node tests ran on vitest's 5 s a test,
 and a CI runner builds packages and writes bundles two to four times slower than a laptop: three
