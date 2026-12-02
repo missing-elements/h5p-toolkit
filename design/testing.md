@@ -181,7 +181,7 @@ below says that each of the pack's types starts; a journey says that one of them
   and moves up 100 ms later. None asks whether the video ended once the screen is up, which can
   stop it a moment before. No case presses a row of the submit screen: from a paused video it
   moves the picture, but not the time shown or the question on screen, until the learner presses
-  Play.
+  Play ([h5p/h5p-interactive-video#429](https://github.com/h5p/h5p-interactive-video/issues/429)).
 - **They run with a pull request, in Chromium**, when a package they play changes, and in Firefox
   and WebKit with the weekly run (`pnpm test:engine`). Chrome where it is installed, as the sweep
   plays.
