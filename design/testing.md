@@ -11,7 +11,7 @@ the packages (the lockfile, a workflow, the root's `package.json`) tests every p
 is one of the docs below. The player, the verifier, the skills, the embed package and the learner
 journeys take most of the time, so each tests in a job of its own, side by side, and the rest in
 one more. Every package that has a `typecheck` script runs it whatever the change, since each
-package's check writes the types the next one reads. A change to `design/`, `docs/`, a root `.md` or `LICENSE` alone starts
+package's check writes the types the next one reads. A change to `design/`, `docs/`, a root `.md`, `LICENSE` or `.coderabbit.yaml` alone starts
 no run. The `scope` job in `ci.yml` decides.
 
 **The costly checks run weekly and by hand.** These are Firefox and WebKit, the player's browser
@@ -21,6 +21,12 @@ which also runs when `packages/vscode` changes. The slow files are `stalling-hos
 `H5P_TEST_SKIP_SLOW`. A bug that shows only there reaches main and is found on Monday, so before
 publishing the player, run CI by hand on main (`gh workflow run ci.yml`) and publish once it is
 green.
+
+**CodeRabbit reviews each pull request against `AGENTS.md` and `design/`.** `.coderabbit.yaml`
+skips what `pnpm lint` skips and Dependabot's pull requests, leaves linting to oxlint alone, and
+writes nothing into a pull request's description. It reads the file from the pull request's own
+branch, so a branch made before a change to it is reviewed without that change until rebased.
+`@coderabbitai review` in a comment asks it again.
 
 **A test's time limit is its package's, set once in its config for a slow runner** (#255). A
 limit stops a hang; it does not time a test. The author's Node tests ran on vitest's 5 s a test,

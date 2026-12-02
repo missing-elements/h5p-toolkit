@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  # The description is the author's: no summary written into it, nor a fortune while it runs.
+  high_level_summary: false
+  in_progress_fortune: false
+  suggested_reviewers: false
+  # A version bump has nothing of ours to review; CI checks it.
+  auto_review:
+    ignore_usernames:
+      - 'dependabot[bot]'
+  # Not ours to change: H5P's vendored core, the pack's generated index, lz-string as shipped.
+  path_filters:
+    - '!packages/runtime/vendor/**'
+    - '!packages/libraries/index.js'
+    - '!packages/libraries/install.js'
+    - '!packages/embed/scorm/lz-string.js'
+  # The repository lints with oxlint (pnpm lint); the others would hold it to rules it does not keep.
+  tools:
+    biome:
+      enabled: false
+    eslint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+    htmlhint:
+      enabled: false
+    stylelint:
+      enabled: false
+    yamllint:
+      enabled: false
+knowledge_base:
+  code_guidelines:
+    # Added to the defaults, which read AGENTS.md. A plain entry would govern design/ alone, but the
+    # rules there, its bold sentences, are for the whole repository.
+    filePatterns:
+      - files: design/*.md
+        applyTo: '**'
