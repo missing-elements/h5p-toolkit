@@ -400,9 +400,9 @@ var askForUserData = function (): Promise<UserDataPreload | null> {
  * minor, or the bare name); `upgrades.js` is fetched only from a folder the worker listed.
  */
 var librarySource = function (base: string, listed: string[]): UpgradeSource & { semantics(folder: string): Promise<SemanticField[] | null> } {
-  var served: Record<string, Promise<ServedLibrary | null>> = {};
-  var steps: Record<string, Promise<UpgradeTable | null>> = {};
-  var semantics: Record<string, Promise<SemanticField[] | null>> = {};
+  var served: Record<string, Promise<ServedLibrary | null> | undefined> = {};
+  var steps: Record<string, Promise<UpgradeTable | null> | undefined> = {};
+  var semantics: Record<string, Promise<SemanticField[] | null> | undefined> = {};
 
   var readLibrary = function (folder: string, machineName: string): Promise<ServedLibrary | null> {
     // Bounded, and a timeout fails the upgrade, not "not served": without `Range` a miss waits
@@ -442,7 +442,7 @@ var librarySource = function (base: string, listed: string[]): UpgradeSource & {
           return found || readLibrary(machineName, machineName);
         });
       }
-      return served[versioned];
+      return served[versioned]!;
     },
     steps: function (machineName, library) {
       if (listed.indexOf(library.folder) < 0) return Promise.resolve(null);
@@ -454,12 +454,13 @@ var librarySource = function (base: string, listed: string[]): UpgradeSource & {
             // Evaluated, not added as a script, as platforms use `importScripts` in a try: a throw
             // rejects this chain, so `upgradeToServed`'s catch takes it and the boot is not hit.
             window.H5PUpgrades = window.H5PUpgrades || {};
+            // oxlint-disable-next-line no-eval -- an upgrade script, from the libraries the load trusts
             (0, eval)(code + '\n//# sourceURL=' + url);
             return window.H5PUpgrades[machineName] || null;
           });
         });
       }
-      return steps[url];
+      return steps[url]!;
     }
   };
 };
@@ -659,7 +660,7 @@ askForUserData()
     var fonts = document.fonts;
     if (fonts && typeof H5P.trigger === 'function') {
       var afterFonts = function () {
-        fonts.ready.then(function () {
+        void fonts.ready.then(function () {
           requestAnimationFrame(function () {
             requestAnimationFrame(function () {
               (H5P.instances || []).forEach(function (instance) {
@@ -694,5 +695,3 @@ window.addEventListener('error', function (event: Event) {
   }
   post({ type: 'error', message: String((event as ErrorEvent).message || 'Script error in H5P content') });
 }, true);
-
-export {}

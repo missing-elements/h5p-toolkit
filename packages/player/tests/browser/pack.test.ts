@@ -26,7 +26,7 @@ async function loadOf(player: H5PPlayerElement): Promise<{ parts: string[]; supe
   const partIds = view?.parts ?? []
   const parts = await Promise.all(partIds.map((id) => db.getPackage(id)))
   return {
-    parts: parts.map((part) => (part?.source as { url: string }).url.split('/').pop()!).sort(),
+    parts: parts.map((part) => (part!.source as { url: string }).url.split('/').pop()!).sort(),
     superseded: view?.superseded ?? [],
     partIds
   }

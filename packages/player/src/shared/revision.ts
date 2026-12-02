@@ -88,7 +88,7 @@ export function withProvenance(statement: unknown, revision: string | null, plat
   const objectType = source.object?.objectType
   if (objectType !== undefined && objectType !== 'Activity') return statement
 
-  const context = { ...(source.context ?? {}) }
+  const context = { ...source.context }
   if (revision && context.revision === undefined) context.revision = revision
   if (context.platform === undefined) context.platform = platform
   return { ...source, context }

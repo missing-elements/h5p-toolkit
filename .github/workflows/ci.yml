@@ -116,6 +116,8 @@ jobs:
       # Every package that has a type check, whatever the change: each one's check writes the
       # types the packages after it read.
       - run: pnpm typecheck
+      # After the type check, whose declarations the type-aware rules read: design/build.md.
+      - run: pnpm lint
       - run: pnpm build
 
   # The tests in Chromium, a lane per job. Each package's test script builds what it needs.

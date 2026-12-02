@@ -559,7 +559,7 @@ export class MediaStore {
     /** @type {string[]} */
     const notes = []
     // A problem names the file; a note comes after its facts, where the file is named already.
-    const own = (/** @type {string} */ message) => (/^it /.test(message) ? `${source}: ${message}` : message)
+    const own = (/** @type {string} */ message) => (message.startsWith('it ') ? `${source}: ${message}` : message)
     const report = (/** @type {string} */ _at, /** @type {string} */ message) => { problems.push(own(message)) }
     const note = (/** @type {string} */ _at, /** @type {string} */ message) => { notes.push(message.startsWith(`${source}: `) ? message.slice(source.length + 2) : message) }
     const failed = () => ({ source, notes, problem: problems[0] })

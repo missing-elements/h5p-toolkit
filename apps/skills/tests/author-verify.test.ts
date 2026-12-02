@@ -140,7 +140,7 @@ describe.concurrent('every type file', () => {
     const result = await buildPackage(source, output, { base: folder })
     // Notes every build makes and this expects: the demo's clip has no sound (#218), and content
     // placed or timed by numbers alone must be looked at in the preview (#260).
-    const expected = (message: string) => /\.mp4 has no sound$/.test(message) ||
+    const expected = (message: string) => message.endsWith('.mp4 has no sound') ||
       /^holds \d+ \w+ (?:placed by numbers, which a build cannot hold to the (?:picture|map): look at (?:it|each) in the preview|shown at the times written, which a build cannot hold to what the video shows then: play it through in the preview)$/.test(message)
     expect(result.notes.filter(({ message }) => !expected(message))).toEqual([])
     await checksAsSaved(output)

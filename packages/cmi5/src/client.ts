@@ -109,14 +109,14 @@ export function createCmi5Client(options: Cmi5ClientOptions = {}): Cmi5Client {
     return { data, initializedDate }
   }
 
-  const lrs = async (path: string, init: RequestInit = {}) => {
+  // No caller names headers: a spread of a `Headers` or of pairs would have dropped them.
+  const lrs = async (path: string, init: Omit<RequestInit, 'headers'> = {}) => {
     const response = await request(`${endpoint}${path}`, {
       ...init,
       headers: {
         'X-Experience-API-Version': XAPI_VERSION,
         Authorization: `Basic ${authToken}`,
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...init.headers
+        ...(init.body ? { 'Content-Type': 'application/json' } : {})
       }
     })
     const body = await readBody(response)

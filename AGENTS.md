@@ -90,6 +90,7 @@ pnpm test              # every package, one at a time
 pnpm test:unit         # fast, no browser
 pnpm test:browser
 pnpm typecheck         # every package
+pnpm lint              # oxlint with type-aware rules; after typecheck
 pnpm build             # the player: types, element, both workers; builds the runtime package on the way
 pnpm verify course.h5p             # play a package in a headless browser and report whether it works
 pnpm author build source.json course.h5p  # after pnpm build, or the player's build:plan

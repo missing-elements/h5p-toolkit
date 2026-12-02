@@ -262,7 +262,7 @@ export async function createServer(options = {}) {
       return refusal(error instanceof Error ? error.message : String(error))
     }
     previews.add(preview)
-    preview.closed.then(() => previews.delete(preview))
+    void preview.closed.then(() => previews.delete(preview))
     const address = `${preview.url}/`
     const opened = options.open !== false && (await openBrowser(address))
     return answer(`${opened ? `Opened ${basename(path)} in the browser at ${address}.` : `The preview of ${basename(path)} is at ${address}: open it in a browser.`} It is served from this computer until its tab is closed.`)

@@ -63,6 +63,7 @@ export class BlockCache {
       const id = blockId(key, index)
       parts.push(this.use(id) ?? this.pending.get(id)!)
     }
+    // oxlint-disable-next-line typescript/await-thenable -- blocks in memory join the ones still arriving
     const blocks = await Promise.all(parts)
 
     const out = new Uint8Array(end - start + 1)

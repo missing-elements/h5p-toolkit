@@ -426,7 +426,7 @@ async function choose() {
 openButton.addEventListener('click', choose)
 // The whole drop area opens the picker too, a larger target than its button.
 dropzone.addEventListener('click', (event) => {
-  if (!event.target.closest('button, a')) choose()
+  if (!event.target.closest('button, a')) void choose()
 })
 
 fileInput.addEventListener('change', () => {

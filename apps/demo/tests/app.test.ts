@@ -1,6 +1,6 @@
 import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Page } from 'playwright'
 import { browserType, engine } from './engine'
 import { OWN_CODE_ONLY, QUIZ, packageHost, playerIs, startSite } from './harness'
