@@ -350,8 +350,9 @@ describe('the app server', () => {
       expect(meta).not.toHaveProperty('openai/widgetDomain')
     }
     const named = await cardOf({ domain: 'https://lesson.example' })
+    // ChatGPT's alone: Claude refuses a `ui.domain` that is not its own hash of the connector's address.
     for (const meta of named.metas) {
-      expect(meta.ui.domain).toBe('https://lesson.example')
+      expect(meta.ui.domain).toBeUndefined()
       expect(meta['openai/widgetDomain']).toBe('https://lesson.example')
     }
     // A chat keeps a card by its address: a card given an origin has another.
@@ -408,7 +409,7 @@ describe('the app server', () => {
         return JSON.parse(text.split('\n').find((line) => line.startsWith('data: '))?.slice(6) ?? text).result
       }
       const uri = (await ask('tools/list', {})).tools.find((tool: { name: string }) => tool.name === 'h5p_play')._meta['openai/outputTemplate']
-      expect((await ask('resources/read', { uri })).contents[0]._meta.ui.domain).toBe('https://card.example')
+      expect((await ask('resources/read', { uri })).contents[0]._meta['openai/widgetDomain']).toBe('https://card.example')
     } finally {
       other.kill()
     }

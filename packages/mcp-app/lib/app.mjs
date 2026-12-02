@@ -12,7 +12,7 @@ import { SOURCE_PROPERTIES, TYPES, answer, heldLines, refusal, skillCatalog, typ
  * @typedef {object} AppOptions
  * @property {string} [site] the origin of the site whose play page the card frames; by default the origin each request was sent to, where the command serves the page
  * @property {string} [build] the build page's address, which a chat with no card hands the source to and the card may open; missing-elements.github.io's by default
- * @property {string} [domain] the card's own origin, in the chat's own form (#307): ChatGPT takes an origin, as `https://example.org`, and asks for one to submit an app; none by default
+ * @property {string} [domain] the card's own origin in ChatGPT (#307), as `https://example.org`, which it asks for to submit an app; other chats pick their own (#329); none by default
  * @property {string} [title] the name the server gives itself, which a chat shows; `H5P Author MCP by Missing Elements` by default
  * @property {string} [libraries] the pack's `parts/` folder to check with; the installed pack by default
  * @property {string} [references] the folder of the author package's type files and brief, its `references/`, with the skill's `SKILL.md` and `LICENSE` beside it, as in the package; the installed package's by default
@@ -123,7 +123,7 @@ export async function createApp(options = {}) {
   // The build page is missing-elements.github.io's, wherever the play page is (#299).
   const build = web(options.build ?? BUILD, 'build').href
   const title = options.title ?? TITLE
-  // Each chat reads it its own way, so its form is not checked here beyond being one word.
+  // ChatGPT's alone: Claude checks `ui.domain` against a form of its own (#329), so it is not written there.
   const domain = options.domain
   if (domain !== undefined && !/^\S{1,255}$/.test(domain)) throw new Error(`domain is not a card's origin, as https://example.org: ${domain}`)
   // A Worker's bundle (#272) has no package folder for `import.meta` to find: it passes `version` and `card`.
@@ -148,7 +148,7 @@ export async function createApp(options = {}) {
     // The card's policy: the one site it frames, and the chat's file store, which it asks for the
     // attached file. Written twice, as the MCP Apps specification places it and as ChatGPT reads it.
     const cardMeta = {
-      ui: { csp: { frameDomains: [site], connectDomains: FILE_HOSTS, resourceDomains: FILE_HOSTS }, prefersBorder: true, ...(domain ? { domain } : {}) },
+      ui: { csp: { frameDomains: [site], connectDomains: FILE_HOSTS, resourceDomains: FILE_HOSTS }, prefersBorder: true },
       ...(domain ? { 'openai/widgetDomain': domain } : {}),
       'openai/widgetCSP': { frame_domains: [site], connect_domains: FILE_HOSTS, resource_domains: FILE_HOSTS, redirect_domains: [...new Set([site, new URL(build).origin])] },
       'openai/widgetDescription': 'Plays the H5P activity, built in the person\'s browser, with its download.'

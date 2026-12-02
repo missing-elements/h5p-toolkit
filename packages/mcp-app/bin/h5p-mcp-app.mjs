@@ -23,8 +23,8 @@ Options:
                     https://missing-elements.github.io/h5p/build/ by default
   --title <name>    the name the server gives itself in a chat;
                     H5P Author MCP by Missing Elements by default
-  --domain <origin> the card's own origin, in the chat's own form: ChatGPT takes an origin,
-                    as https://example.org, and asks for one to submit an app; none by default
+  --domain <origin> the card's own origin in ChatGPT, as https://example.org, which it asks
+                    for to submit an app; other chats pick their own; none by default
   --version
   -h, --help
 `
