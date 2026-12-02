@@ -32,6 +32,8 @@ reviews:
       enabled: false
 knowledge_base:
   code_guidelines:
-    # Added to the defaults, which read AGENTS.md: the rules it indexes are the bold sentences in design/.
+    # Added to the defaults, which read AGENTS.md. A plain entry would govern design/ alone, but the
+    # rules there, its bold sentences, are for the whole repository.
     filePatterns:
-      - design/*.md
+      - files: design/*.md
+        applyTo: '**'
