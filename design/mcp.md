@@ -181,7 +181,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
   inside: the page there has no Service Worker, so no frame is tried (Open WebUI 0.13.4 frames a
   card with `sandbox="allow-scripts allow-downloads allow-popups"`). A chat that refuses the
   frame has the browser raise `securitypolicyviolation` for the page's address (Claude lets a card
-  frame `blob:` and `data:` only, its `frameDomains` dropped). The card then
+  frame `blob:` and `data:` only, its `frameDomains` dropped where it has not allowed the site),
+  and in Firefox the frame fires `error` and no `load`. The card then
   shows one state in the loader's place, as tall as what it says: what happens, and "Open the
   activity", which asks the chat to open the play page's address with the source in it
   (`ui/open-link`, or ChatGPT's `openExternal`). The tab is the chat's to open, from its own
@@ -189,10 +190,12 @@ command is that handler on a port. Its endpoint is `/mcp`.
   would keep the card's sandbox and have no origin either (probed in Chromium, Firefox and
   WebKit, 2026-11-25). Whether a tab opened is not the
   card's to see, so the address is there to copy from the first press on, and at once in a chat
-  that opens no link. A page that has said nothing 10 s after its frame loaded did not start
-  there, refused without the browser saying so or blocked by a network, and the card offers the
-  tab too, saying the activity did not start in the reply (#276): the page speaks within a moment
-  of its load. The page's own word from the frame takes the card back: a wrong conclusion
+  that opens no link. A page that has said nothing 10 s after the card set its frame's address
+  did not start there, refused without the browser saying so or blocked by a network, and the
+  card offers the tab too, saying the activity did not start in the reply (#276): the page speaks
+  within a moment of its load. The count starts at the address, not the load: in Claude, a card
+  given its own origin (`ui.domain`, #329) was refused in Firefox with neither a `load` nor a
+  violation the card saw, and spun on. The page's own word from the frame takes the card back: a wrong conclusion
   never hides a player that works. Where the page starts in the frame and the player then cannot,
   the page offers the tab itself (the site's #116). The chat's theme is ChatGPT's `window.openai.theme` or MCP
   Apps' `hostContext.theme`. In Claude the tab was seen to work (the owner, 2026-11-25). Not

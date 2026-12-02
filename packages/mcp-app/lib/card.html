@@ -121,10 +121,10 @@ async function show(input) {
   if (self.origin === 'null') return void inTab()
   // The loader gives way at the page's first message, or 300 ms after its load. Ten seconds of silence
   // offer the tab, as a chat may refuse the frame unseen or a network block the site; a message takes it back.
-  frame.addEventListener('load', () => {
-    setTimeout(reveal, 300)
-    setTimeout(() => { if (!spoke) inTab('silent') }, 10_000)
-  }, { once: true })
+  frame.addEventListener('load', () => setTimeout(reveal, 300), { once: true })
+  // Firefox fires `error`, and no `load`, for a frame the card's policy refuses: so the silence counts from here.
+  frame.addEventListener('error', () => inTab(), { once: true })
+  setTimeout(() => { if (!spoke) inTab('silent') }, 10_000)
   frame.src = PLAY + (theme ? `?theme=${theme}` : '') + fragment
   sizeToContent()
 }

@@ -34,6 +34,8 @@ let CARD: string
 /** How many times the play page was asked for, and how long it waits before it speaks: never, below 0. */
 let played = 0
 let lateBy = 0
+/** Whether the site holds the play page's answer, so its frame never loads, as a refused one in Firefox. */
+let holding = false
 /** Links the stand-in play page asks the card to open, once it has said its height. */
 let links: string[] = []
 /** The files the stand-in play page asks the card for, and the chat's store that holds them, counted. */
@@ -70,6 +72,7 @@ beforeAll(async () => {
   site = createServer((request, response) => {
     if (!request.url?.startsWith('/h5p/play/')) { response.statusCode = 404; return response.end() }
     played++
+    if (holding) return
     response.setHeader('Content-Type', 'text/html; charset=utf-8')
     response.end(lateBy < 0 ? '<!doctype html><p>The play page, which says nothing</p>' : `<!doctype html><p>The play page</p><script>setTimeout(() => { parent.postMessage({ source: 'h5p-play', type: 'height', height: 321 }, '*'); for (const href of ${inScript(links)}) parent.postMessage({ source: 'h5p-play', type: 'open', href }, '*'); if (${inScript(needs)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needs)} }, '*') }, ${lateBy})
 window.got = []
@@ -134,6 +137,7 @@ ${sandboxed ? `card.srcdoc = ${inScript(srcdoc)}` : `card.src = ${inScript(`${CA
 
 afterAll(async () => {
   await browser?.close()
+  site?.closeAllConnections()
   site?.close()
   store?.close()
   chat?.close()
@@ -370,5 +374,40 @@ describe('the card, before the activity comes or in its place', () => {
     await card.locator('#open').click()
     expect(sourceIn((await page.evaluate<string[]>(ASKED))[0]!)).toEqual(SOURCE)
     await page.close()
+  })
+
+  it('offers the tab where the frame never loads, counting from its address', async () => {
+    // In Claude, Firefox refused the frame with no `load` and no violation the card saw (#335).
+    holding = true
+    try {
+      const { page, card } = await open('kind=framed')
+      await card.waitForSelector('#wait.tab', { timeout: 15_000 })
+      expect(await offered(card)).toMatchObject({
+        title: 'The activity opens in a new tab',
+        note: 'The activity did not start inside this reply. In a tab of its own it is built and played in your browser, and nothing is sent to a server.',
+        button: true, frame: false
+      })
+      await page.close()
+    } finally {
+      holding = false
+    }
+  })
+
+  it('offers the tab at once where the frame fires an error, as Firefox does for a refused one', async () => {
+    holding = true
+    try {
+      const { page, card } = await open('kind=framed')
+      await expect.poll(() => card.locator('#page').getAttribute('src')).toContain('/h5p/play/')
+      await card.locator('#page').dispatchEvent('error')
+      await card.waitForSelector('#wait.tab', { timeout: 2000 })
+      expect(await offered(card)).toMatchObject({
+        title: 'The activity opens in a new tab',
+        note: 'This chat does not play an activity inside a reply. It is built and played in your browser, and nothing is sent to a server.',
+        button: true, frame: false
+      })
+      await page.close()
+    } finally {
+      holding = false
+    }
   })
 })
