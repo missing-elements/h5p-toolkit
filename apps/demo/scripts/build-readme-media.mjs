@@ -51,7 +51,8 @@ try {
   // The SCORM page with one package chosen, down to what its zip will hold.
   await page.goto(`${base}/demo/scorm.html`)
   await page.locator('#file').setInputFiles(quiz)
-  await page.locator('#files li').first().waitFor()
+  // A row is listed as soon as it is chosen, and says "Reading…" until its plan is known.
+  await page.locator('#files li[data-state="planned"]').first().waitFor()
   await shoot('scorm.png', await page.locator('#files').evaluate((rows) => rows.getBoundingClientRect().bottom + 24))
 } finally {
   await browser.close()

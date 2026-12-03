@@ -92,8 +92,10 @@ They need Node 22 or later, and `h5p-verify` a Chromium-based browser such as Ch
 </p>
 
 [H5P to SCORM](https://h5p-offline-player.vercel.app/demo/scorm.html) builds the same zip in your
-browser, and nothing is uploaded. The LMS records the score, each answer and the learner's place.
-For a cmi5 unit, there is [`h5p-cmi5`](packages/cmi5/README.md).
+browser, and nothing is uploaded. The LMS records the score, each question's result and the
+learner's place, as far as the content and SCORM allow
+([what is recorded](packages/embed/README.md#a-scorm-package-for-an-lms)). For a cmi5 unit, there
+is [`h5p-cmi5`](packages/cmi5/README.md).
 
 ## Play offline, and in your editor
 
@@ -121,7 +123,7 @@ in Cursor and VSCodium.
 | [`h5p-mcp`](packages/mcp/README.md) | Builds, reads and checks packages from Claude Desktop and other MCP apps on your computer | |
 | [`h5p-mcp-app`](packages/mcp-app/README.md) | Plays an activity in a chat app's reply | |
 | [`h5p-verify`](packages/verify/README.md) | Checks that a package plays, or previews it in your browser | [`h5p-verify`](skills/h5p-verify/SKILL.md) |
-| [`h5p-normalize`](packages/normalize/README.md) | Makes a package's video start at once, not after a full download | [`h5p-normalize`](skills/h5p-normalize/SKILL.md) |
+| [`h5p-normalize`](packages/normalize/README.md) | Rewrites a package so that its video can start at once, not after a full download | [`h5p-normalize`](skills/h5p-normalize/SKILL.md) |
 | [H5P Preview](packages/vscode/README.md) | Plays a `.h5p` in a VS Code editor tab | |
 
 The tools named `h5p-…` are on npm as `@missing-elements/h5p-…`. The skills are for Claude Code
