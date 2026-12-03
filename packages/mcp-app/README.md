@@ -1,7 +1,9 @@
 # H5P Author MCP app server by Missing Elements
 
-`@missing-elements/h5p-mcp-app` plays H5P content in a chat app's reply, ChatGPT first. The person
-asks for an activity, the reply plays it, and its `.h5p` is saved from there. It is an
+`@missing-elements/h5p-mcp-app` plays H5P content in a chat app's reply. The person
+asks for an activity, the reply plays it, and its `.h5p` is saved from there. A chat adds it as a
+custom connector by its public https address; the card has played in Claude, ChatGPT and Grok, and
+Grok's free web plan took the connector (2026-12-03). It is an
 [MCP](https://modelcontextprotocol.io) server over HTTP, and on the same origin it serves the play
 page the reply's card frames. The activity is built and played in the person's browser. For
 Claude Desktop and other apps on your computer, use [`h5p-mcp`](../mcp/README.md).

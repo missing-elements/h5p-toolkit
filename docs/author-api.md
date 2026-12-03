@@ -66,6 +66,7 @@ Its result:
 | Export | What it does |
 |---|---|
 | `openPack(libraries)` | Opens the pinned pack, or another copy's `parts/` folder; `close()` it after |
+| `partsFolder(folder)` | The `parts/` folder a pack is read from: the one named (or its inner `parts/`, as a type's unzipped bundle has it), or the pinned pack's |
 | `loadLibraries(pack, { type, language, params })` | Loads what a content brings in, with semantics in its language: `{ entries, main, translations }` |
 | `packageLibraries({ names, read }, pack)` | A package's own libraries where it carries them, and the pack's for the rest |
 | `checkContent(libraries, content)` | The check a build runs last on what it writes: `{ params, problems, notes }` |

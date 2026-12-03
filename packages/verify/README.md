@@ -107,6 +107,7 @@ The package stays on this computer. The preview ends when its tab is closed, or 
 ```js
 import { verifyPackage, summarize } from '@missing-elements/h5p-verify'
 
+// Untrusted, as a site plays a package it did not make; `trusted: true` plays it with its own code.
 const report = await verifyPackage({ file: 'course.h5p', out: 'report/' })
 console.log(summarize(report))
 if (report.verdict !== 'pass') process.exit(1)

@@ -34,8 +34,8 @@ runs, the libraries come only from the pack, and the content is checked against 
   bundle, `--libraries <path>` for one on disk or for a copy of the pack's `parts/` folder.
 - `--no-downgrade-libraries` — fail a package whose content names a newer minor version of a
   library than any source has, instead of passing it played at the newest older one with a
-  warning. Use it when the destination refuses such packages, as `h5p-embed --scorm` does when it
-  writes the zip, or a site that sets `downgrade-libraries="off"`.
+  warning. Use it when the destination refuses such packages, as a site that sets
+  `downgrade-libraries="off"` does.
 - `--out <dir>` — where `report.json` and `screenshot.png` go; default `<package>.verify/`.
 - `--json` — the report as JSON instead of the summary.
 - `--browser <path>` — a Chromium executable, for CI or a sandbox where none is found.
@@ -53,7 +53,9 @@ Exit 2: the check could not run (no browser, no such file).
 
 | It says | Usual cause | What to do |
 |---|---|---|
-| `bad-archive` … `Missing: <folders>` | no library folders, not the versions `content.json` names, or a version one of the package's own libraries asks for in its `library.json` and the package does not carry | add the library folders; with `--trusted`, rerun with `--libraries pack` if the destination supplies libraries |
+| `bad-archive` … `played untrusted, so its own copy of <X> does not run` | the package carries a library the pack does not have | ask whether the user made or trusts the package; if so, rerun with `--trusted` |
+| `bad-archive` … `The library sources do not have <X>, and the package does not carry` | a library neither the pack nor the package has | name a source that has it with `--libraries`, or re-export the package with its libraries and check it with `--trusted` |
+| `bad-archive` … `Missing: <folders>` (with `--trusted`) | no library folders, not the versions `content.json` names, or a version one of the package's own libraries asks for in its `library.json` and the package does not carry | add the library folders, or rerun with `--libraries pack` if the destination supplies libraries |
 | `bad-archive` otherwise | no `h5p.json`, bad entry names, not a zip | fix the packaging |
 | `runtime: …` with `state: error` | the runtime threw before the content came up: a script of a library it needed failed, or `content.json` breaks the content type at start | same fixes as the next row; the message names what threw |
 | `N uncaught errors while booting: …` | a library script threw as it loaded: a dependency listed that is not a runtime library (`H5PEditor is not defined`), or `content.json` missing a field the content type reads at start | for a manifest problem, list only runtime libraries in `preloadedDependencies`; for a content problem, compare `content.json` with `<Library-x.y>/semantics.json` inside the package and fill in the fields it expects |

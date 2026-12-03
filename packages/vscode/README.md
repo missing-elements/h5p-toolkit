@@ -40,9 +40,9 @@ Moodle, WordPress and Drupal check it.
   own code, as you would your own work.
 - **In Restricted Mode** every package plays untrusted, and the switch stays on. Trust the workspace
   to play packages with their own code.
-- **Newest libraries**, the other switch, plays the extension's newer version of a library a
-  package carries, as a site with up-to-date libraries would. Turn it off to see the package
-  exactly as exported.
+- **Newest libraries**, the other switch, with Untrusted off, plays the extension's newer version
+  of a library a package carries, as a site with up-to-date libraries would. Turn it off to see the
+  package exactly as exported.
 
 ## Settings and commands
 

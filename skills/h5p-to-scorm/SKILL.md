@@ -38,15 +38,16 @@ For a plain quiz, the defaults fit: ask about nothing but the LMS.
 
 ## 2. Check that the package plays
 
-    npx @missing-elements/h5p-verify@latest course.h5p --libraries pack --no-refresh-libraries --no-downgrade-libraries
+    npx @missing-elements/h5p-verify@latest course.h5p --libraries pack
 
-These options play it as the zip will: the libraries it carries as they are, the ones it lacks
-from the pack, and none older than the content was made for. Exit 0 is a pass. Exit 1 means
-the package does not play, and the summary says why: read it with the h5p-verify skill, if it is
-installed, and fix the package before going on. Exit 2 means the check could not run, for want of
-a browser or of a file at that path: fix that and run it again, or, where it cannot run, write
-the zip and tell the user the package is unchecked. Never change the package for an exit 2. A
-package h5p-author has just built and checked needs no second check.
+This plays it as the zip will: untrusted, every library from the pack, and content made for a newer
+minor at the pack's version, with a warning. For a zip written with `--trusted`, add
+`--trusted --no-refresh-libraries`: the libraries it carries as they are, the ones it lacks from the
+pack. Exit 0 is a pass. Exit 1 means the package does not play, and the summary says why: read it
+with the h5p-verify skill, if it is installed, and fix the package before going on. Exit 2 means the
+check could not run, for want of a browser or of a file at that path: fix that and run it again, or,
+where it cannot run, write the zip and tell the user the package is unchecked. Never change the
+package for an exit 2. A package h5p-author has just built and checked needs no second check.
 
 ## 3. Write the zip
 

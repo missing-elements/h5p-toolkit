@@ -133,7 +133,7 @@ cause and fix.
 
 ## 5. Hand over
 
-For an embed, tell the user the player page's domain is theirs to keep running and must hold nothing else, that results are the page's to collect through the relay or there are none, and that a package runs its own scripts on that domain. For an install, tell the user three
+For an embed, tell the user the player page's domain is theirs to keep running and must hold nothing else, that results are the page's to collect through the relay or there are none, and that a package's own scripts run on that domain only where it plays with them: from a `--trusted` origin, or on the visitor's press of the button the page offers. For an install, tell the user three
 things. The player is MIT; the H5P core runtime it loads is GPL-3.0, which
 is why it is the separate package `@missing-elements/h5p-runtime`, whose `LICENSE.txt` and
 `NOTICE.txt` must stay with any copy of its `dist/` — the player links against none of it and

@@ -24,7 +24,7 @@ npx @missing-elements/h5p-author@latest build rivers.json rivers.h5p
 ```
 
 ```
-Built /work/rivers.h5p: H5P.Blanks, 9 libraries from the library pack 1.1.1, 3 more for installing on an H5P site.
+Built /work/rivers.h5p: H5P.Blanks, 9 libraries from the library pack 1.1.2, 3 more for installing on an H5P site.
 Needs H5P core 1.28 or newer on a site it is uploaded to: Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later. An older site refuses it.
 Its source, naming H5P.Blanks 1.14 as what it was built with, is /work/rivers.source.json: hand it over with the package.
 H5P.Blanks 1.14: interface texts from its translation language/de.json.
@@ -90,7 +90,8 @@ is the workflow around it.
   translations, and the build lists what stayed English. A source may still set one by name.
 - **Layout**: the build does what the editor's own widgets do. It lays out a Course
   Presentation's slides and a Drag and Drop's words and zones, places Interactive Video
-  interactions, joins Game Map stages, numbers Branching Scenario end screens and names untitled
+  interactions and gives the video a submit screen at its end, from which its score is sent, joins
+  Game Map stages, numbers Branching Scenario end screens and names untitled
   Question Set questions. It refuses what they would: a scenario path with no end, a map with no
   start, a hotspot question with no right area.
 

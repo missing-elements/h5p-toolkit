@@ -34,7 +34,7 @@ The script line sizes the iframe to the content; a page that already has h5p.org
 `h5p-resizer.js` needs no second one. `title` is what screen readers announce, so name the
 activity; `min-height` is for a platform that strips the script. Encode `&`, `#`, `+`, `%` and
 spaces inside `src`. Parameters, by the element's attribute names: `libraries=pack` or
-`libraries=<url>` for a package without libraries (`libraries=none` turns off the site's default), `preload=auto`, `frame`, `copyright`,
+`libraries=<url>` for a `--trusted` origin's package without libraries (`libraries=none` turns off the site's default; an untrusted package takes the site's own), `preload=auto`, `frame`, `copyright`,
 `export`, `icon`, `reporting`, `fullscreen=off`, `activity-id=<IRI>`, `custom-css=<URL>`,
 `lang=<the page's language>` for H5P's own buttons and dialogs in a package that does not name its
 own language (one that does gets them in that language), and `xapi=<the page's origin>` to

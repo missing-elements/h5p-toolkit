@@ -113,7 +113,7 @@
         "h5pPreview.newestLibraries": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Play the library pack's newer version of a library a package carries, as a site with the pack plays it. Off: each package plays with its own libraries."
+          "markdownDescription": "For a package played trusted, play the library pack's newer version of a library it carries, as a site with the pack plays it. Off: such a package plays with its own libraries. An untrusted package always plays with the pack's."
         }
       }
     }

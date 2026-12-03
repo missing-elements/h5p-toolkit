@@ -163,7 +163,8 @@ says where it goes in each app.
 
 ## Status
 
-Every npm package is at version 1, except `h5p-mcp` and the H5P Preview extension, which are 0.x;
+The player, `h5p-embed` and `h5p-verify` are at version 2 and the other npm packages at 1, except
+`h5p-mcp`, `h5p-mcp-app` and the H5P Preview extension, which are 0.x;
 [Compatibility](docs/compatibility.md) says what a version number promises. Every week, CI rebuilds
 the library pack from the H5P hub and H5P's interface strings from Moodle's translations, opens a
 pull request when either changed, and plays every content type in the pack, trusted and untrusted.

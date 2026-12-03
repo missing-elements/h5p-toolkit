@@ -26,8 +26,9 @@ needs no second one. `microphone` is for Audio Recorder and Speak the Words, `ca
 that films: a frame from another site gets neither unless the page allows it.
 
 **Use a separate registrable domain** (`h5p-player.example.net`, not `h5p.example.com`) and put
-nothing else on it: no accounts, no cookies. A package is JavaScript and runs as that origin, and
-a subdomain shares your site's cookies.
+nothing else on it: no accounts, no cookies. The player and the libraries run as that origin, and
+so does a package's own code where it plays with it ([The address](#the-address)); a subdomain
+shares your site's cookies.
 
 ## Options
 
@@ -37,7 +38,7 @@ a subdomain shares your site's cookies.
 | `--trusted <origins>` | Play packages from these origins with their own code; `self` is the site's own. Each must be on `--packages` when there is one. Default: none, so every package plays untrusted ([The address](#the-address)) |
 | `--ancestors <origins>` | Only these sites may frame the page (`frame-ancestors`, sent as a header). Default: any site |
 | `--default-libraries <sources>` | Where libraries come from, `pack` or URLs, checked against `--packages`: for an untrusted package in place of the pack, and for a trusted origin's when its address names none. Default: the pack for an untrusted package; none for a trusted one, whose export without libraries is refused unless the address asks |
-| `--no-libraries` | Leave out the library pack (about 14 MB, `libraries/`). `libraries=pack` then fetches it from jsDelivr, which a `--packages` list must include as `https://cdn.jsdelivr.net`. The SCORM page then refuses a package that lacks its libraries |
+| `--no-libraries` | Leave out the library pack (about 14 MB, `libraries/`). `libraries=pack` then fetches it from jsDelivr, which a `--packages` list must include as `https://cdn.jsdelivr.net`. The SCORM page then writes a zip only with its own-code switch on, and refuses a package that lacks its libraries |
 | `--force` | Write into a non-empty folder, replacing only this tool's files; with `--scorm`, replace the zip |
 | `--scorm <package.h5p> [zip]` | Write a SCORM zip of one `.h5p` instead of the site, with none of the site's options above (`--force` still applies). The zip defaults to `./<package>.scorm.zip`; its folder must exist |
 | `--title`, `--scorm-version`, `--pass-mark`, `--completion-score`, `--trusted` | With `--scorm`: [Options of the zip](#options-of-the-zip) |
@@ -48,7 +49,8 @@ Exit codes: 0 written, 1 refused (reason on stderr), 2 wrong options.
 Origins are `https://host.example`, comma or space separated, each host on its own: no path,
 trailing slash or wildcard. `http://localhost` is accepted for local trials. **List every host a
 package URL redirects through:** the browser's policy applies to each hop, and a redirect off the
-list fails as a plain network error.
+list fails as a plain network error. A `--trusted` origin's package and a library bundle are read
+only from the origin their address names: one that redirects to another origin is refused.
 
 ```bash
 npx @missing-elements/h5p-embed@latest h5p-player \
@@ -279,10 +281,12 @@ await buildSite({ out: 'public/player', packages: ['https://cdn.example.org'] })
   `trusted` would avoid has `carried` set.
 - **`buildScormInPage`** and **`planScormInPage`**, from `@missing-elements/h5p-embed/scorm/browser`,
   are the same build in a page, from a `File` or `Blob`, the player's files at `base` and the
-  pack as `startEmbed` takes it. The plan stops before writing, to show what the zip will hold;
-  its `write()` writes it.
+  pack as `startEmbed` takes it, and `trusted` as `buildScorm` does. The plan stops before writing,
+  to show what the zip will hold; its `write()` writes it.
 - **`startScormPage()`**, from `@missing-elements/h5p-embed/scorm-page.js`, is the SCORM page's
-  script (see `site/scorm.html` for the elements it reads). The written site loads it bundled,
+  script (see `site/scorm.html` for the elements it reads). A page without the `#trusted` switch
+  writes untrusted zips unless it calls `startScormPage({ trusted: true })`. The written site loads
+  it bundled,
   with zip.js inside; a page that bundles imports the source.
 
 ```js

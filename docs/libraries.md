@@ -45,8 +45,9 @@ library ships in its `upgrades.js` on the content's parameters, as the H5P plugi
 Set written for 1.20 keeps its background image under 1.21, which reads it from a new place. If a
 step fails, the content plays as written and the console says so.
 
-`refresh-libraries="off"` plays the libraries a package carries as exported, and the pack only
-supplies what is missing: for content that has to show exactly what its author tested.
+With `trusted`, `refresh-libraries="off"` plays the libraries a package carries as exported, and
+the pack only supplies what is missing: for content that has to show exactly what its author
+tested.
 `libraryBundle.refreshed` and the `ready` event's detail list what played at the pack's version.
 
 A refreshed package is another build: its `revision` names the archives of the pack it played
@@ -99,7 +100,8 @@ The pack is found in one of three places:
 Serve `libraries.txt` beside it: each library's licence and authors, which those licences ask to
 travel with the code. The package also carries the whole pack as one file, `libraries.h5p`
 (15.5 MB, 1.9 MB of it libraries an H5P site's upload check wants and a player never reads). A
-`.h5p` URL in `libraries` takes it like any bundle, downloaded whole, with no refresh.
+`.h5p` URL in `libraries` takes it like any bundle, downloaded whole, with no refresh. A bundle is
+read only from the origin its address names: one that redirects to another origin is refused.
 
 ## Several sources
 

@@ -15,11 +15,11 @@ shows every statement in its log instead of sending it.
 
 ## Credentials
 
-An H5P package's scripts run on the page's origin and can read browser storage, so by default
-the LRS token is kept only in memory. A refresh is not a resumable launch: the `fetch` URL
-answers once, and the learner returns to the LMS for a new launch. Pass `storage` only when both
-the package and the origin are trusted; a kept session is reused only for the endpoint,
-registration and activity it was made under.
+A package's H5P libraries run on the page's origin, and with `trusted` its own scripts too, so they
+can read browser storage: by default the LRS token is kept only in memory. A refresh is not a
+resumable launch: the `fetch` URL answers once, and the learner returns to the LMS for a new launch.
+Pass `storage` only when both the package and the origin are trusted; a kept session is reused only
+for the endpoint, registration and activity it was made under.
 
 ## The launch
 

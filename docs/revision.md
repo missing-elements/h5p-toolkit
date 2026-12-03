@@ -6,7 +6,7 @@ them itself:
 ```json
 "context": {
   "revision": "sha256:500da158…",
-  "platform": "h5p-offline-player 1.7.0"
+  "platform": "h5p-offline-player 2.0.0"
 }
 ```
 

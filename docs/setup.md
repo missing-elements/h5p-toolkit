@@ -133,6 +133,10 @@ npx @missing-elements/h5p-embed@latest h5p-player --packages https://host.exampl
 It needs Node 22 or later. Write `@latest`: without it, npm on an older Node quietly installs the
 last version that supported it, which writes a player from before 1.0.
 
+Every package plays untrusted, none of its own code running, with the site's own libraries.
+`--trusted https://host.example` names the origins whose packages play with their own code, for
+packages you made.
+
 Deploy it to a separate registrable domain that holds nothing else (a subdomain would receive
 your site's cookies) and frame it:
 
