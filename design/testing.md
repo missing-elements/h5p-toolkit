@@ -163,14 +163,15 @@ below says that each of the pack's types starts; a journey says that one of them
 - **A journey is written from the content type's own script, read first.** What a type scores,
   what a wrong answer costs, when it offers Retry and what it saves are in its script, not in the
   labels of its fields, and each case names one of them: "takes a point off for each wrong answer,
-  and never goes below nothing". Five things only the scripts said: Question Set offers Finish
+  and never goes below nothing". Six things only the scripts said: Question Set offers Finish
   only once every question has an answer; True/False unchecks an answer in a timeout of its own;
   an Interactive Video reports a result only on Submit, on a submit screen that H5P's editor gives
   a new video (#317) and a video with no question never shows, and counts an answer chosen but
   never checked; Course Presentation reports each time its summary slide is drawn, and never
-  without one: where the author hid it, or in a deck with no task; and Drag and Drop takes a point
+  without one: where the author hid it, or in a deck with no task; Drag and Drop takes a point
   off for an element that belongs in no zone wherever it is dropped, and counts an element with
-  endless copies once for each zone it belongs in.
+  endless copies once for each zone it belongs in; and Column reports only once every task on it
+  has a result, then again each time one is checked, and never for a page with no task.
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its
@@ -201,7 +202,8 @@ below says that each of the pack's types starts; a journey says that one of them
   Question Set's fourth question is typed there instead.
 
 Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10,
-Question Set 1.21, Course Presentation 1.27, Interactive Video 1.28 and Drag and Drop 1.15.
+Question Set 1.21, Course Presentation 1.27, Interactive Video 1.28, Drag and Drop 1.15 and
+Column 1.22.
 
 ## The content-type sweep
 
