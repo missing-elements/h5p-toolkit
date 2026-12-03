@@ -160,6 +160,16 @@ command is that handler on a port. Its endpoint is `/mcp`.
   The card hands the files over together, the videos' addresses first: the page, given one, asked
   the person for the rest while they were on their way. A file that does not come is said by its
   name, and the page asks the person for it.
+- **A chat that drops fields of `source` sends the source as text** (#346). Gemini's web app
+  showed a call whose source had its `type` and `title`, and the server got one with neither, the
+  other fields there (2026-12-03); why is not known. `sourceJson` takes the whole source as JSON
+  text and is read in place of `source`, which stays required, so `{}` goes with it. Only a
+  refusal for a source that came with neither field says to use it: the instructions and the
+  tool's description do not, so a chat that sends `source` whole never writes a source twice.
+  It is shown and not enforced, as `files` is: one sent empty, null or not as text is passed
+  over, and text that is no source is refused in the server's own words, a parser's quoting what
+  it read. The card plays the source of a call's input only where that has a `type`, and
+  otherwise the result's, which is the text's.
 - **The card is the play page's way to the chat, and holds nothing of the activity.**
   `lib/card.html` frames `/h5p/play/` of its site, by default its own origin, with the source in
   its fragment; the page
@@ -224,13 +234,13 @@ command is that handler on a port. Its endpoint is `/mcp`.
   card's script is one function: a chat puts names of its own on the card's window.
 - **Tested as a host runs it.** `tests/app.test.ts` starts the command on a free port and asks it
   over HTTP with the SDK's own client: the two tools and their words, the file input's schema,
-  the card and its policy, a source checked, one refused, attachments handed to the card alone,
+  the card and its policy, a source checked, one refused, one sent as text, attachments handed to the card alone,
   each once, a call whose files are no references, a body over 1 MB, and that nothing was written.
   `tests/card.test.ts` runs the card in a browser, the verifier's, in three chats that stand in
   for the ones it was written against: one that sandboxes it without an origin, under the policy
   Open WebUI writes from the card's domains; one that refuses the frame; one that lets the page
   be framed. Each speaks MCP Apps to it, and the play page there says its height and no more:
-  the source streamed, a stopped call, a result with no input, nothing for a while, a page
+  the source streamed, a stopped call, a result with no input, a source that came as text, nothing for a while, a page
   that never speaks, and attached files the page asks for, matched and handed over together with
   the one it does not name left unfetched. `app.test.ts` asks as a chat on protocol 2026-07-28 too, with and without
   cards.

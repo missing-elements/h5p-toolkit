@@ -120,6 +120,8 @@ addEventListener('message', (event) => {
     else if (input === 'streamed') { part(); setTimeout(part, 400); setTimeout(whole, 1500) }
     else if (input === 'stopped') { part(); setTimeout(() => say('ui/notifications/tool-cancelled', { reason: 'The person stopped it' }), 400) }
     else if (input === 'result') say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)} } })
+    // The source sent as text beside an empty one, as a chat that drops its fields is told to (#346).
+    else if (input === 'text') { say('ui/notifications/tool-input', { arguments: { source: {}, sourceJson: JSON.stringify(${inScript(SOURCE)}) } }); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)} } }) }
     else if (input === 'attached') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/files': ${inScript(attachedNow)} } }) }
   }
   else if (message.method === 'ui/open-link') { window.asked.push(message.params.url); answer(${url.searchParams.get('answer') === 'no' ? "{ error: { code: -32000, message: 'no' } }" : '{ result: {} }'}) }
@@ -352,6 +354,14 @@ describe('the card, before the activity comes or in its place', () => {
     const { page, card } = await open('kind=framed&input=result')
     await card.waitForSelector('#page.on')
     expect(sourceIn((await card.locator('#page').getAttribute('src'))!)).toEqual(SOURCE)
+    await page.close()
+  })
+
+  it('plays the result\'s source where the input\'s came as text', async () => {
+    const { page, card } = await open('kind=framed&input=text')
+    await card.waitForSelector('#page.on')
+    expect(sourceIn((await card.locator('#page').getAttribute('src'))!)).toEqual(SOURCE)
+    expect(played).toBe(1)
     await page.close()
   })
 

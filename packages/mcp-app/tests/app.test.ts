@@ -105,7 +105,11 @@ describe('the app server', () => {
       }
     })
     expect(play.inputSchema.properties?.file).toBeUndefined()
+    // The source again as text, asked of no chat: `source` alone is required, as it was (#346).
+    expect(play.inputSchema.properties?.sourceJson).toEqual({ type: 'string', description: expect.stringMatching(/^Only where h5p_play said to use it/) })
+    expect(Object.keys(play.inputSchema.properties ?? {})).toEqual(['source', 'files', 'sourceJson'])
     expect(play.inputSchema.required).toEqual(['source'])
+    expect(`${client.getInstructions()}${play.description}${source.description}`).not.toContain('sourceJson')
     expect(play._meta).toMatchObject({ 'openai/fileParams': ['files'], 'openai/outputTemplate': expect.stringMatching(/^ui:\/\/h5p-play\/card-[0-9a-f]{12}\.html$/) })
     expect((play._meta as any).ui.resourceUri).toBe(play._meta!['openai/outputTemplate'])
     // Neither tool keeps or changes anything.
@@ -235,6 +239,42 @@ describe('the app server', () => {
     ] } } })
     // What a learner gets, said first: a chat that changed the content reads it back (#268).
     expect(textOf(draw)).toMatch(/What it holds:\nShows 1 of the 2 questions each time/)
+  })
+
+  it('takes the source as text from a chat that drops its fields on the way', async () => {
+    // As Gemini's web app sent one (2026-12-03): its type and title gone, the rest there (#346).
+    const { type: _type, title: _title, ...dropped } = QUIZ
+    const refused = await call('h5p_play', { source: dropped })
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toBe('The source has 2 problems:\n  type: expected a content type\'s machine name, such as "H5P.Blanks"\n  title: expected the activity\'s title\nFix each at its path and call h5p_play again.\nWhere the source you sent had its type and title, this chat dropped them on the way: call h5p_play again with the whole source as JSON text in sourceJson, and {} as source.')
+    // The text is read in place of `source`, and is what a card drawn from the result plays.
+    const whole = await call('h5p_play', { source: QUIZ })
+    for (const source of [{}, dropped]) {
+      const played = await call('h5p_play', { source, sourceJson: JSON.stringify(QUIZ) })
+      expect(played.isError).toBeFalsy()
+      expect(textOf(played)).toBe(textOf(whole))
+      expect(played._meta?.['h5p/source']).toEqual(QUIZ)
+    }
+    // A call's arguments written whole are read as meant, and a problem in the text is said by its path.
+    expect((await call('h5p_play', { source: {}, sourceJson: JSON.stringify({ source: QUIZ }) }))._meta?.['h5p/source']).toEqual(QUIZ)
+    const wrong = await call('h5p_play', { source: {}, sourceJson: JSON.stringify({ ...QUIZ, params: { question: 'Q?', correct: 'maybe' } }) })
+    expect(textOf(wrong)).toMatch(/params\.correct: "maybe" is not an option[\s\S]*call h5p_play again\.$/)
+    // Text that is no source is refused in the server's own words, with nothing of the text in them.
+    for (const sourceJson of ['{"type": "H5P.TrueFalse", KEY-IN-THE-TEXT', '[1, 2]', '"H5P.TrueFalse"']) {
+      const unread = await call('h5p_play', { source: {}, sourceJson })
+      expect(unread.isError).toBe(true)
+      expect(textOf(unread)).toBe('sourceJson is not a source: it takes the whole source, one JSON object, as text. Fix it and call h5p_play again.')
+    }
+    // A chat that fills an input it does not use, with nothing or with no text, is answered as before.
+    for (const sourceJson of ['', '  ', null, 0, {}]) {
+      const played = await call('h5p_play', { source: QUIZ, sourceJson })
+      expect(textOf(played)).toBe(textOf(whole))
+      expect(played._meta?.['h5p/source']).toEqual(QUIZ)
+    }
+    // A source that lacks one field, or that came as text, is told only its problems.
+    const { title: _only, ...untitled } = QUIZ
+    expect(textOf(await call('h5p_play', { source: untitled }))).not.toContain('sourceJson')
+    expect(textOf(await call('h5p_play', { source: {}, sourceJson: JSON.stringify(dropped) }))).not.toContain('sourceJson')
   })
 
   it('hands the attached files\' ids to the card, and neither asks their addresses nor passes them on', async () => {

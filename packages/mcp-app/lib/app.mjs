@@ -53,6 +53,36 @@ const FILES = {
   }
 }
 
+/**
+ * The source again, as text, which a chat cannot lose a field of (#346): shown as the field's
+ * schema and not enforced, as `files` is, so a chat that sends it empty or null is answered all the same.
+ */
+const SOURCE_JSON = {
+  type: 'string',
+  description: 'Only where h5p_play said to use it: the whole source as JSON text, read in place of source, for a chat that drops fields of source on the way.'
+}
+
+/** Said with a refusal for a source that came with neither field, as Gemini's web app sent one (2026-12-03). */
+const AS_TEXT = 'Where the source you sent had its type and title, this chat dropped them on the way: call h5p_play again with the whole source as JSON text in sourceJson, and {} as source.'
+
+/**
+ * The source a call means: `sourceJson`'s where it holds one, else `source` as it came. Null for
+ * text that is no source; a call's arguments written whole, `{"source": {…}}`, are read as the source in them.
+ * @param {Record<string, unknown>} source
+ * @param {unknown} text
+ * @returns {Record<string, unknown> | null}
+ */
+function sourceOf(source, text) {
+  if (typeof text !== 'string' || !text.trim()) return source
+  try {
+    const read = JSON.parse(text)
+    const meant = read?.type === undefined && typeof read?.source === 'object' ? read.source : read
+    return meant && typeof meant === 'object' && !Array.isArray(meant) ? meant : null
+  } catch {
+    return null
+  }
+}
+
 /** MCP Apps' name for a chat's cards, and the kind of card this server's is. */
 const UI = 'io.modelcontextprotocol/ui'
 const CARD_TYPE = 'text/html;profile=mcp-app'
@@ -186,7 +216,8 @@ export async function createApp(options = {}) {
         description: PLAY,
         inputSchema: z.object({
           source: z.record(z.string(), z.unknown()).meta({ properties: SOURCE_PROPERTIES, description: 'The source, as h5p_types describes it for its type' }),
-          files: z.unknown().optional().meta(FILES)
+          files: z.unknown().optional().meta(FILES),
+          sourceJson: z.unknown().optional().meta(SOURCE_JSON)
         }),
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
         _meta: {
@@ -196,14 +227,19 @@ export async function createApp(options = {}) {
           'openai/toolInvocation/invoking': 'Preparing the activity…',
           'openai/toolInvocation/invoked': 'Ready to play'
         }
-      }, async ({ source, files: attachedFiles }) => {
+      }, async ({ source: sent, files: attachedFiles, sourceJson }) => {
+        const source = sourceOf(sent, sourceJson)
+        // Its words are not passed on: a parser's message quotes what it read.
+        if (!source) return refusal('sourceJson is not a source: it takes the whole source, one JSON object, as text. Fix it and call h5p_play again.')
         let result
         try {
           // The author package's check of the source alone: no file is looked for and none
           // downloaded, here or anywhere, so a problem names nothing of this computer.
           result = await buildPackage(source, undefined, { check: true, unread: true, libraries: options.libraries })
         } catch (error) {
-          if (error instanceof SourceError) return refusal(`${error.message}\nFix each at its path and call h5p_play again.`)
+          // A source that came as `source` with neither field may have lost them on the way (#346).
+          const lost = source === sent && !('type' in source) && !('title' in source)
+          if (error instanceof SourceError) return refusal(`${error.message}\nFix each at its path and call h5p_play again.${lost ? `\n${AS_TEXT}` : ''}`)
           // Not a problem of the source's, and its words may be of this computer: none are passed on.
           return refusal('The check could not be run, through no fault of the source. Call h5p_play again in a moment.')
         }
