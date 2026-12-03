@@ -1075,7 +1075,7 @@ describe('in an LMS', () => {
     const before = (await calls(page)).length
     await launch(page, '/s2004/index.html')
     expect(await values(page)).toMatchObject({ 'cmi.entry': 'resume', 'cmi.completion_status': 'completed', 'cmi.success_status': 'passed', 'cmi.score.raw': '66.67' })
-    expect((await calls(page)).slice(before).filter((call) => call[0] === 'SetValue' && /status$/.test(call[1]))).toEqual([])
+    expect((await calls(page)).slice(before).filter((call) => call[0] === 'SetValue' && String(call[1]).endsWith('status'))).toEqual([])
     await context.close()
   })
 

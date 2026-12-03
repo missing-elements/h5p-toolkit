@@ -261,6 +261,7 @@ export class ChunkStore {
     const { first, last } = chunksForRange(range)
     let index = first
     let current: ReadableStreamDefaultReader<Uint8Array> | null = null
+    // oxlint-disable-next-line typescript/no-this-alias -- the stream's methods have a `this` of their own
     const store = this
 
     return new ReadableStream<Uint8Array>(

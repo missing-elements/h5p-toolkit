@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Not ours to change: H5P's vendored core, the pack's generated index, lz-string as shipped.
+  "ignorePatterns": [
+    "packages/runtime/vendor/**",
+    "packages/libraries/index.js",
+    "packages/libraries/install.js",
+    "packages/embed/scorm/lz-string.js"
+  ],
+  "rules": {
+    // Pedantic to oxlint, so named. An async handler for a server, a listener or a timer is meant:
+    // nobody waits for it, so a promise given where an argument returns nothing is let be.
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "arguments": false } }],
+    "no-unused-vars": ["warn", { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "caughtErrors": "none" }],
+    // Each wrong for this code: methods destructured as closures, or called with `.call`.
+    "typescript/unbound-method": "off",
+    // `String(error)` and `${error}` in a message are deliberate.
+    "typescript/no-base-to-string": "off",
+    "typescript/restrict-template-expressions": "off",
+    // Type tests `void` what they check; JSDoc unions name a type twice for the reader.
+    "typescript/no-meaningless-void-operator": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    // Every sort here is of strings; Vitest documents the reference in vite.config.
+    "typescript/require-array-sort-compare": "off",
+    "typescript/triple-slash-reference": "off",
+    // Entry names and headers are checked for control characters on purpose.
+    "no-control-regex": "off",
+    // Listeners are copied before they are called, as one may leave; a sort fills a sized array.
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-new-array": "off"
+  }
+}

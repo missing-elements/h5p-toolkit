@@ -157,6 +157,20 @@ line comment a tool reads, such as `@ts-expect-error` or `v8 ignore`, is not cou
 reads tracked code, styles, pages and workflows, and skips vendored code, build output and
 hand-written `.d.ts` files, whose comments are what an editor shows.
 
+## Lint
+
+**`pnpm lint` passes: oxlint, with its type-aware rules** (#325). The type-aware rules run on
+tsgolint, which is built on TypeScript 7's own compiler; typescript-eslint's take TypeScript below
+6.1. The rules are oxlint's correctness set, the promise ones above all (`no-floating-promises`,
+`await-thenable`): a promise meant to run on its own is marked `void`. `no-misused-promises`, which
+oxlint keeps out of that set, is on by name, without its check of arguments: an async handler for a
+server, a listener or a timer is meant, so an async callback given to `forEach` is not caught. A
+rule wrong for this code is off in `.oxlintrc.json`, with the reason, and a single wrong finding
+is disabled on its line, with the reason after `--`. Warnings fail. There are no style rules and no
+formatter. It skips H5P's vendored core, lz-string as shipped and the pack's generated index. CI's
+`checks` job runs it after the type check, whose declarations the type-aware rules read; on a fresh
+checkout, run `pnpm typecheck` first.
+
 ## Docs
 
 **A doc is short, and true to the code** (#289). The READMEs, `docs/` and the demo's pages are for

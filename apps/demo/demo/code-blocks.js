@@ -75,7 +75,7 @@ document.addEventListener('click', (event) => {
   const tab = target?.closest('.code-block [role="tab"]')
   if (tab) return selectEverywhere(tab.dataset.tab)
   const button = target?.closest('.code-copy')
-  if (button) copy(button)
+  if (button) void copy(button)
 })
 
 // Arrow keys, Home and End move between tabs, as the ARIA tabs pattern has it; Tab leaves the

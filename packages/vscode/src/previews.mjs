@@ -154,7 +154,7 @@ export class Previews {
       closed = true
       this.previews.delete(preview)
       if (this.active === preview) this.active = null
-      if (preview.id) this.server?.then((server) => preview.id && server.remove(preview.id))
+      if (preview.id) void this.server?.then((server) => preview.id && server.remove(preview.id))
       if (this.previews.size === 0) this.stopServer()
     })
     panel.onDidChangeViewState(() => {
@@ -167,7 +167,7 @@ export class Previews {
       if (message.source === 'h5p-preview') this.states.fire({ ...message, uri: document.uri })
       // The webview's own: its switches as they stand, and Open in Browser from its note on media.
       else if (message.type === 'mode') preview.mode = { untrusted: Boolean(message.untrusted), newest: Boolean(message.newest) }
-      else if (message.type === 'open-in-browser') this.openInBrowser(document.uri)
+      else if (message.type === 'open-in-browser') void this.openInBrowser(document.uri)
     })
 
     let server
@@ -233,13 +233,13 @@ export class Previews {
         refreshLibraries: mode.newest
       })
       this.browsers.add(preview.close)
-      preview.closed.then(() => {
+      void preview.closed.then(() => {
         this.browsers.delete(preview.close)
-        removeCopy()
+        void removeCopy()
       })
       await vscode.env.openExternal(vscode.Uri.parse(`${preview.url}/`))
     } catch (error) {
-      removeCopy()
+      void removeCopy()
       vscode.window.showErrorMessage(`H5P Preview could not open the package in the browser: ${error instanceof Error ? error.message : String(error)}`)
     }
   }

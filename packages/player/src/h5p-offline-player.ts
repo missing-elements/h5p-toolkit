@@ -762,6 +762,7 @@ export class H5PPlayerElement extends HTMLElement {
 
     step(await this.runDownload(load.pkgId, source, signal, 'download', tryBoot))
     downloaded = true
+    // oxlint-disable-next-line typescript/await-thenable -- set in a closure, which narrowing cannot see
     if (attempt) step(await attempt)
 
     // A frame already up keeps its state; the rest of this is the worker's bookkeeping. And it

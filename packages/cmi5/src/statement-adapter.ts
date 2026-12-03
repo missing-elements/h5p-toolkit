@@ -21,7 +21,7 @@ export function allowedStatement(statement: Statement, launch: LaunchParameters,
       ...template,
       registration: launch.registration,
       contextActivities: mergeActivities(template.contextActivities, own.contextActivities),
-      extensions: { ...(own.extensions ?? {}), ...(template.extensions ?? {}) }
+      extensions: { ...own.extensions, ...template.extensions }
     }
   }
 }

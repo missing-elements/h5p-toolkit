@@ -16,6 +16,7 @@ pnpm test:browser
 H5P_TEST_BROWSER=firefox pnpm test:engine   # the player's browser suite and the app's tests in
                        # Firefox, or webkit; after `playwright install firefox webkit` in the player
 pnpm typecheck         # every package
+pnpm lint              # oxlint, with its type-aware rules, after the type check: design/build.md
 pnpm build             # the player: types, element, both workers; builds the runtime package on the way
 pnpm normalize course.h5p          # rewrite a package so it streams: media stored, mp4 index first
 pnpm verify course.h5p             # play a package in a headless browser and report whether it works
