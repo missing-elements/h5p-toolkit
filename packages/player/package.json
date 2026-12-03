@@ -86,14 +86,14 @@
   },
   "devDependencies": {
     "@missing-elements/h5p-runtime": "workspace:*",
-    "@types/node": "^26.6.6",
-    "@vitest/browser": "^5.1.0",
-    "@vitest/browser-playwright": "^5.1.0",
+    "@types/node": "^26.6.11",
+    "@vitest/browser": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
     "esbuild": "^0.28.2",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20"
