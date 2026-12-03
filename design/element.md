@@ -24,6 +24,17 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   (last registration wins). An unknown key is a 404, like an unknown package.
   `tests/browser/several-players.test.ts` races an untrusted and a trusted player, a French and a
   German one, and adds a trusted player beside a running untrusted one.
+- **Every await of a load is written `step(await …)`.** A new `src` aborts the load before it
+  (`abortLoad`); `abortable(signal)` (`src/abortable.ts`) gives each function that writes the
+  load's state a `step(value)` that hands the awaited value on, or throws the abort. So nothing
+  after an await runs for a replaced load, which would otherwise set the state, the frame or
+  `libraryBundle` of the one that replaced it. The check is in the turn the await resumes in: a
+  step that were a promise of its own would resume a turn later, and an abort between the two
+  would be missed. A function that holds a `step` awaits nothing outside it; one that only answers
+  its caller (`resolveSource`, `packOffer`) holds none, and the caller's step checks. A
+  `signal.aborted` left in the load decides something: a `catch` that stops retrying once
+  aborted, or `startLoad`'s, which says nothing for a replaced load.
+  `tests/unit/abortable.test.ts`.
 - **The element says what it is playing: `source`, `metadata`, `libraryBundle`.** For the package
   check an embedding site shows under its preview: the probe's classification and size
   (`currentSource`, exposed as a copy), the manifest's metadata plus `mainLibrary` (on the

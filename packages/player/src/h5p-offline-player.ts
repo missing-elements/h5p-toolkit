@@ -1,3 +1,4 @@
+import { abortable } from './abortable.js'
 import jobsWorkerSource from 'virtual:h5p-jobs-worker'
 import SHADOW_CSS from './shadow.css?inline'
 import { FRAME_FONTS } from './frame-fonts.js'
@@ -620,6 +621,7 @@ export class H5PPlayerElement extends HTMLElement {
     const controller = new AbortController()
     this.load = controller
     const { signal } = controller
+    const step = abortable(signal)
 
     this.navigateFrame(null)
     this.iframe.title = FRAME_TITLE
@@ -631,11 +633,8 @@ export class H5PPlayerElement extends HTMLElement {
     try {
       this.setState('probing')
 
-      const routes = await this.ensureWorker()
-      if (signal.aborted) return
-
-      const { descriptor, pkgId } = await this.resolveSource(signal)
-      if (signal.aborted) return
+      const routes = step(await this.ensureWorker())
+      const { descriptor, pkgId } = step(await this.resolveSource(signal))
 
       this.currentSource = descriptor
       this.internalPkgId = pkgId
@@ -644,19 +643,16 @@ export class H5PPlayerElement extends HTMLElement {
       // Under a key of this load's own: another player on the origin may show the same package with
       // other settings, and the row is shared. An older worker keeps the row's alone.
       const view = loadKey()
-      const registered = await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view })
-      if (signal.aborted) return
+      const registered = step(await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view }))
       const load: LoadRef = registered.ok && registered.type === 'ack' && registered.views ? { pkgId, view } : { pkgId }
 
       if (descriptor.type === 'file' && this.currentFile) {
-        const handed = await this.send({ type: 'file', pkgId, file: this.currentFile })
-        if (signal.aborted) return
+        const handed = step(await this.send({ type: 'file', pkgId, file: this.currentFile }))
         // A worker that cannot read the File (WebKit, framed by another site: #309) reads a copy
         // the Jobs worker stores whole, as a download from a host without `Range` is stored.
         if (handed.ok && handed.type === 'ack' && handed.unreadable) {
           this.setState('downloading')
-          await this.runDownload(pkgId, descriptor, signal, 'download')
-          if (signal.aborted) return
+          step(await this.runDownload(pkgId, descriptor, signal, 'download'))
         }
       }
 
@@ -668,23 +664,20 @@ export class H5PPlayerElement extends HTMLElement {
 
       if (descriptor.type === 'chunked') {
         this.setState('downloading')
-        indexed = await this.downloadAndIndex(load, descriptor, signal, frameUrl)
+        indexed = step(await this.downloadAndIndex(load, descriptor, signal, frameUrl))
       } else {
         this.setState('indexing')
         // A picked file is local, so the libraries' own dependencies are followed at once; over
         // HTTP each `library.json` would be two requests, so they are followed once warmed.
         const remote = descriptor.type === 'range-http'
-        indexed = await this.index(load, signal, !remote)
-        if (signal.aborted) return
+        indexed = step(await this.index(load, signal, !remote))
         // Libraries are pulled in a few requests before the frame boots, as on demand each file
         // costs one or two round trips. It cannot fail the load: the frame boots on what landed.
         if (remote && indexed.warm.length > 0) {
-          await this.runWarm(pkgId, descriptor, indexed.warm, signal)
-          if (signal.aborted) return
+          step(await this.runWarm(pkgId, descriptor, indexed.warm, signal))
         }
-        if (remote) indexed = await this.index(load, signal, true)
+        if (remote) indexed = step(await this.index(load, signal, true))
       }
-      if (signal.aborted) return
 
       this.iframe.title = frameTitle(indexed.title)
       this.reportDowngrades(indexed.downgraded)
@@ -722,6 +715,7 @@ export class H5PPlayerElement extends HTMLElement {
     signal: AbortSignal,
     frameUrl: string
   ): Promise<IndexResult> {
+    const step = abortable(signal)
     let booted = false
     let downloaded = false
     let attempt: Promise<void> | null = null
@@ -735,14 +729,14 @@ export class H5PPlayerElement extends HTMLElement {
       if (booted || attempt || signal.aborted) return
       let again = false
       attempt = (async () => {
-        const offer = pack ? await this.packOffer(pack, { refresh: this.refreshesLibraries, fill }) : undefined
-        const reply = await this.send({ type: 'index', ...load, ...(offer ? { pack: offer } : {}) })
-        if (signal.aborted || booted || !reply.ok || reply.type !== 'indexed') return
+        const offer = pack ? step(await this.packOffer(pack, { refresh: this.refreshesLibraries, fill })) : undefined
+        const reply = step(await this.send({ type: 'index', ...load, ...(offer ? { pack: offer } : {}) }))
+        if (booted || !reply.ok || reply.type !== 'indexed') return
         if (reply.plan && pack) {
           const location = pack
           // Not again on the next report, should the parts fail: the final index will try.
           pack = null
-          await this.supplyParts(load, reply.plan, location, signal, { quiet: true })
+          step(await this.supplyParts(load, reply.plan, location, signal, { quiet: true }))
           pack = location
           // At once, not on the next report: a small archive may send no other.
           again = true
@@ -766,10 +760,9 @@ export class H5PPlayerElement extends HTMLElement {
         })
     }
 
-    await this.runDownload(load.pkgId, source, signal, 'download', tryBoot)
+    step(await this.runDownload(load.pkgId, source, signal, 'download', tryBoot))
     downloaded = true
-    if (signal.aborted) return nothingIndexed()
-    if (attempt) await attempt
+    if (attempt) step(await attempt)
 
     // A frame already up keeps its state; the rest of this is the worker's bookkeeping. And it
     // keeps its libraries: a folder the runtime has read is not replaced under it.
@@ -787,6 +780,7 @@ export class H5PPlayerElement extends HTMLElement {
     let pack = packAt >= 0 ? this.packLocation() : null
     let fill = packAt === 0
     let next = fill ? 1 : 0
+    const step = abortable(signal)
     let packFailure: unknown = null
     let rounds = 0
     // Read once, as `refresh` is: the attribute takes effect on the next load, not halfway through.
@@ -798,7 +792,7 @@ export class H5PPlayerElement extends HTMLElement {
         let offer: PackOffer | undefined
         if (pack) {
           try {
-            offer = await this.packOffer(pack, { refresh, fill, downgrade })
+            offer = step(await this.packOffer(pack, { refresh, fill, downgrade }))
           } catch (error) {
             // The index of the host's copy cannot be read, and none was read before: on without
             // the pack, which a package that carries its libraries does not need.
@@ -807,12 +801,12 @@ export class H5PPlayerElement extends HTMLElement {
             pack = null
           }
         }
-        const reply = await this.send({ type: 'index', ...load, ...(deep ? { deep } : {}), ...(offer ? { pack: offer } : {}) })
+        const reply = step(await this.send({ type: 'index', ...load, ...(deep ? { deep } : {}), ...(offer ? { pack: offer } : {}) }))
         if (!(reply.ok && reply.type === 'indexed' && reply.plan && pack)) return indexResultOf(reply)
 
         if (++rounds > PLAN_ROUNDS) throw new PlayerError('bad-archive', 'The library pack kept asking for parts it had already supplied')
         try {
-          await this.supplyParts(load, reply.plan, pack, signal)
+          step(await this.supplyParts(load, reply.plan, pack, signal))
         } catch (error) {
           if (signal.aborted) throw error
           // A refresh that cannot be had is given up: the package plays as exported, never fails.
@@ -823,7 +817,6 @@ export class H5PPlayerElement extends HTMLElement {
           packFailure = error
           pack = null
         }
-        if (signal.aborted) return nothingIndexed()
       } catch (error) {
         const missing = error instanceof PlayerError ? error.missingLibraries : undefined
         if (!missing) throw error
@@ -837,8 +830,7 @@ export class H5PPlayerElement extends HTMLElement {
           if (!downgrade && mayDowngrade) {
             downgrade = true
             // Kept with the load's settings, so a worker started again serves the same folders.
-            await this.send({ type: 'attach-libraries', ...load, downgrade: true })
-            if (signal.aborted) return nothingIndexed()
+            step(await this.send({ type: 'attach-libraries', ...load, downgrade: true }))
             continue
           }
           if (!packFailure) throw error
@@ -851,11 +843,10 @@ export class H5PPlayerElement extends HTMLElement {
         }
 
         try {
-          await this.supplyLibraries(load, missing, source, signal)
+          step(await this.supplyLibraries(load, missing, source, signal))
         } catch (failure) {
           if (signal.aborted || next >= sources.length) throw failure
         }
-        if (signal.aborted) return nothingIndexed()
         // Round again: either it is complete now, or the index names what is still absent and
         // the next source, if there is one, is asked for that.
       }
@@ -911,28 +902,28 @@ export class H5PPlayerElement extends HTMLElement {
    * attaches them with the folders they replace; a kept part needs no request.
    */
   private async supplyParts(load: LoadRef, plan: PackPlan, pack: PackLocation, signal: AbortSignal, { quiet = false } = {}): Promise<void> {
-    const parts = await Promise.all(
+    const step = abortable(signal)
+    const parts = step(await Promise.all(
       plan.parts.map(async (part) => ({
-        pkgId: await partPkgId(part.sha256),
+        pkgId: step(await partPkgId(part.sha256)),
         sha256: part.sha256,
         source: { type: 'chunked', url: part.url, size: part.size, validator: null } satisfies SourceDescriptor
       }))
-    )
-    await Promise.all(
+    ))
+    step(await Promise.all(
       parts.map(({ pkgId, source }) =>
         // The pack is the host's choice: it serves its libraries whatever the package's trust.
         this.send({ type: 'register', record: { ...this.recordFor(pkgId, source), role: 'libraries', untrusted: undefined } })
       )
-    )
+    ))
     for (const { pkgId } of parts) this.holdPackage(pkgId, signal)
 
     if (!quiet) this.setState('downloading')
-    const fetched = await this.runPartDownloads(parts, signal)
-    if (signal.aborted) return
+    const fetched = step(await this.runPartDownloads(parts, signal))
 
     if (!quiet) this.setState('indexing')
-    await Promise.all(parts.map(({ pkgId }) => this.send({ type: 'index', pkgId })))
-    await this.send({ type: 'attach-libraries', ...load, parts: parts.map(({ pkgId }) => pkgId), superseded: plan.superseded })
+    step(await Promise.all(parts.map(({ pkgId }) => this.send({ type: 'index', pkgId }))))
+    step(await this.send({ type: 'attach-libraries', ...load, parts: parts.map(({ pkgId }) => pkgId), superseded: plan.superseded }))
 
     const before = this.internalLibraryBundle?.refreshed ? this.internalLibraryBundle : null
     this.internalLibraryBundle = {
@@ -993,27 +984,28 @@ export class H5PPlayerElement extends HTMLElement {
     signal: AbortSignal
   ): Promise<void> {
     const url = new URL(source.url, location.href).href
+    const step = abortable(signal)
 
     try {
       let descriptor: RemoteSourceDescriptor
       try {
-        descriptor = await probeSource(url, signal)
+        descriptor = step(await probeSource(url, signal))
       } catch (error) {
         if (signal.aborted) throw error
         // Source unreachable, but a bundle downloaded from it earlier serves as well: an installed
         // app plays a stripped export offline. Silence is a no: workers before 0.1.7 never answer.
-        const reply = await this.send({ type: 'find-downloaded-libraries', url }, SILENT_ANSWER_TIMEOUT_MS).catch(() => null)
+        const reply = step(await this.send({ type: 'find-downloaded-libraries', url }, SILENT_ANSWER_TIMEOUT_MS).catch(() => null))
         const earlier = reply?.ok && reply.type === 'downloaded-libraries' ? reply.pkgId : null
         if (!earlier) throw error
 
         this.setState('indexing')
-        await this.send({ type: 'index', pkgId: earlier })
-        await this.send({ type: 'attach-libraries', ...load, libraryPkgId: earlier })
+        step(await this.send({ type: 'index', pkgId: earlier }))
+        step(await this.send({ type: 'attach-libraries', ...load, libraryPkgId: earlier }))
         this.holdPackage(earlier, signal)
         this.internalLibraryBundle = { url, origin: new URL(url).origin, fromCache: true }
         return
       }
-      const libraryPkgId = await remotePkgId(url, descriptor.validator)
+      const libraryPkgId = step(await remotePkgId(url, descriptor.validator))
 
       // Downloaded once, not read over `Range` even where supported: a bundle is read exhaustively,
       // so a few hundred ranged round trips cost far more than a few megabytes at once.
@@ -1024,19 +1016,18 @@ export class H5PPlayerElement extends HTMLElement {
         validator: descriptor.validator
       }
 
-      await this.send({
+      step(await this.send({
         type: 'register',
         // The bundle is the host's choice: it serves its libraries whatever the package's trust.
         record: { ...this.recordFor(libraryPkgId, bundle), role: 'libraries', untrusted: undefined }
-      })
+      }))
 
       this.setState('downloading')
-      await this.runDownload(libraryPkgId, bundle, signal, 'libraries')
-      if (signal.aborted) return
+      step(await this.runDownload(libraryPkgId, bundle, signal, 'libraries'))
 
       this.setState('indexing')
-      await this.send({ type: 'index', pkgId: libraryPkgId })
-      await this.send({ type: 'attach-libraries', ...load, libraryPkgId })
+      step(await this.send({ type: 'index', pkgId: libraryPkgId }))
+      step(await this.send({ type: 'attach-libraries', ...load, libraryPkgId }))
       // Held like the package: eviction would otherwise be free to take the bundle it reads from.
       this.holdPackage(libraryPkgId, signal)
       this.internalLibraryBundle = { url, origin: new URL(url).origin, fromCache: false }
