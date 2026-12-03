@@ -1,6 +1,8 @@
-# H5P Toolkit by Missing Elements
+# H5P Toolkit
 
 Play, build, check and package [H5P](https://h5p.org) content without an H5P server.
+
+![The demo page playing a quiz in the h5p-player element: untrusted, its libraries from the site's pack, its content checked](docs/media/player.png)
 
 H5P is an open-source framework for interactive learning content (quizzes, interactive videos,
 presentations), shipped as `.h5p` files. Playing one usually takes Moodle, WordPress or Drupal with
@@ -13,41 +15,9 @@ files on your own site, command-line tools on your computer, and skills for your
 [H5P to SCORM](https://h5p-offline-player.vercel.app/demo/scorm.html) ·
 [VS Code extension](https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview)
 
-## What it does
+## Play a package on your site
 
-| To | Use | Agent skill |
-|---|---|---|
-| Play `.h5p` files on your own site, from a URL or from disk | The `<h5p-player>` web component: [`h5p-offline-player`](packages/player/README.md) with [`h5p-runtime`](packages/runtime/README.md) | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md) |
-| Play exports that lack their libraries | [`h5p-libraries`](packages/libraries/README.md), the library pack | |
-| Keep the player on a separate domain and embed it by iframe | [`h5p-embed`](packages/embed/README.md) | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md) |
-| Put a package into an LMS | [`h5p-embed --scorm`](packages/embed/README.md#a-scorm-package-for-an-lms) for a SCORM zip, [`h5p-cmi5`](packages/cmi5/README.md) for a cmi5 unit | [`h5p-to-scorm`](skills/h5p-to-scorm/SKILL.md) |
-| Build an activity from a prompt or a short JSON source | [`h5p-author`](packages/author/README.md); [`h5p-mcp`](packages/mcp/README.md) in Claude Desktop and other MCP apps; [`h5p-mcp-app`](packages/mcp-app/README.md) to play it in a chat app's reply; [the build page](https://missing-elements.github.io/h5p/build/) in a chat app | [`h5p-author`](skills/h5p-author/SKILL.md) |
-| Check that a package plays, or preview it in your browser | [`h5p-verify`](packages/verify/README.md) | [`h5p-verify`](skills/h5p-verify/SKILL.md) |
-| Make a package's video start at once, not after a full download | [`h5p-normalize`](packages/normalize/README.md) | [`h5p-normalize`](skills/h5p-normalize/SKILL.md) |
-| Play `.h5p` files with no network, or in your editor | [The offline app](https://h5p-offline-player.vercel.app/app/); [H5P Preview](https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview) for VS Code, and on [Open VSX](https://open-vsx.org/extension/MissingElements/h5p-preview) for Cursor and VSCodium | |
-
-The tools named `h5p-…` are on npm as `@missing-elements/h5p-…`, and each name links to its README.
-
-## Terms
-
-- **Package:** a `.h5p` file, not an npm package: a zip of the content and, usually, its
-  *libraries*, the code of its content types. Exports from h5p.com and h5p.org often leave the
-  libraries out.
-- **Library pack:** the libraries of every content type the H5P hub serves. By default the player
-  takes a package's libraries from it; with `trusted` and `libraries="pack"`, those a package
-  lacks, and newer versions of those it carries.
-- **Runtime:** the H5P core, which runs the content in the player's frame. It is an npm package of
-  its own because it is GPL-3.0 and the player is MIT.
-- **Untrusted, the default:** played as it is, a package's code would run as your site. So a package
-  plays as data: none of its own code runs, the libraries come from the pack, or a bundle you name,
-  and the content is checked as the H5P plugins for Moodle, WordPress and Drupal check an upload.
-  **`trusted`** plays a package as it is, with its own code, as your site: only for packages you made.
-
-## Quick start
-
-### Play a package on your site
-
-With Vite or webpack 5:
+A package, a `.h5p` file, plays from a URL or from disk. With Vite or webpack 5:
 
 ```bash
 npm install @missing-elements/h5p-offline-player @missing-elements/h5p-runtime
@@ -68,18 +38,30 @@ player.addEventListener('xapi', (e) => console.log(e.detail.statement)) // resul
 
 - The page must be on `https://` or `localhost`, and a package on another origin needs CORS
   headers on its host.
-- **Packages play safely by default,** whoever made them: none of their own code runs, and an
-  export without its libraries gets them from the library pack. Add `trusted` only for a package
-  you made, to play it with its own code. On a site with signed-in users, keep `trusted` off, or
-  embed the player from a separate domain with `h5p-embed`.
+- **Packages play safely by default,** whoever made them: none of their own code runs. Add
+  `trusted` only for a package you made, to play it with its own code. On a site with signed-in
+  users, keep `trusted` off, or embed the player from a separate domain with
+  [`h5p-embed`](packages/embed/README.md).
 
 [Setting up the player](docs/setup.md) covers pages without a bundler, other bundlers, and the
 choice between installing and embedding. [The element's API](docs/api.md) lists every attribute,
 property and event.
 
-### Build an activity with AI
+## Build an activity with AI
 
-In Claude Code or another agent that runs commands:
+Ask a chat for an activity: the reply plays it, and its `.h5p` is saved from there.
+
+<p>
+  <img src="docs/media/chat-claude.png" width="32%" alt="Claude, asked for a quiz on the water cycle: the reply plays it in a card with a Download .h5p button">
+  <img src="docs/media/chat-chatgpt.png" width="32%" alt="ChatGPT: a drag and drop activity on capitals playing in the reply">
+  <img src="docs/media/chat-grok.jpg" width="32%" alt="Grok: a Course Presentation playing in the reply">
+</p>
+
+Claude, ChatGPT and Grok, each with [`h5p-mcp-app`](packages/mcp-app/README.md) added as a
+connector: a server you host at a public https address. The activity is built and played in the
+person's browser.
+
+In Claude Code or another agent that runs commands, install the skill:
 
 ```bash
 npx skills add missing-elements/h5p-toolkit --skill h5p-author
@@ -88,11 +70,11 @@ npx skills add missing-elements/h5p-toolkit --skill h5p-author
 Then ask for an activity, such as "a five-question quiz on the water cycle, as H5P". The skill
 asks which content type, builds the `.h5p`, checks it and opens it for you to play.
 
-Where no command can run, [the build page](https://missing-elements.github.io/h5p/build/) turns
-what a chat app wrote into the file, in your browser, and [`h5p-mcp`](packages/mcp/README.md)
-builds it onto your disk from Claude Desktop or another MCP app.
+With neither, [`h5p-mcp`](packages/mcp/README.md) builds the file onto your disk from Claude
+Desktop or another MCP app, and [the build page](https://missing-elements.github.io/h5p/build/)
+turns what a chat app wrote into the file, in your browser.
 
-### Use the command-line tools
+## Check a package, and put it into an LMS
 
 ```bash
 npx @missing-elements/h5p-verify@latest course.h5p              # does it play? exit code 0 yes, 1 no
@@ -104,6 +86,57 @@ npx @missing-elements/h5p-author@latest build quiz.json quiz.h5p  # build a pack
 
 They need Node 22 or later, and `h5p-verify` a Chromium-based browser such as Chrome or Edge. Keep
 `@latest`: without it, npm on an older Node quietly installs an old release.
+
+<p>
+  <img src="docs/media/scorm.png" width="70%" alt="The H5P to SCORM page with a quiz chosen, showing what its zip will hold">
+</p>
+
+[H5P to SCORM](https://h5p-offline-player.vercel.app/demo/scorm.html) builds the same zip in your
+browser, and nothing is uploaded. The LMS records the score, each question's result and the
+learner's place, as far as the content and SCORM allow
+([what is recorded](packages/embed/README.md#a-scorm-package-for-an-lms)). For a cmi5 unit, there
+is [`h5p-cmi5`](packages/cmi5/README.md).
+
+## Play offline, and in your editor
+
+<p>
+  <img src="apps/demo/app/screenshots/wide-video.jpg" width="49%" alt="The offline app playing an interactive video from a .h5p file">
+  <img src="packages/vscode/images/preview.png" width="49%" alt="H5P Preview: a quiz playing in a VS Code editor tab, with the Explorer beside it">
+</p>
+
+[The offline app](https://h5p-offline-player.vercel.app/app/) installs from the browser and plays
+`.h5p` files with no network.
+[H5P Preview](https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview)
+plays them in VS Code, and from [Open VSX](https://open-vsx.org/extension/MissingElements/h5p-preview)
+in Cursor and VSCodium.
+
+## The tools
+
+| Tool | What it does | Agent skill |
+|---|---|---|
+| [`h5p-offline-player`](packages/player/README.md) | The `<h5p-player>` web component | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md) |
+| [`h5p-runtime`](packages/runtime/README.md) | The H5P core, which runs the content in the player's frame. GPL-3.0, so a package of its own | |
+| [`h5p-libraries`](packages/libraries/README.md) | The library pack: the libraries of every content type the H5P hub serves, for exports that lack theirs | |
+| [`h5p-embed`](packages/embed/README.md) | The player as a site for a separate domain, embedded by iframe; `--scorm` writes a SCORM zip | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md), [`h5p-to-scorm`](skills/h5p-to-scorm/SKILL.md) |
+| [`h5p-cmi5`](packages/cmi5/README.md) | A page holding the player as a cmi5 unit | |
+| [`h5p-author`](packages/author/README.md) | A package from a short JSON source, and a package back to one | [`h5p-author`](skills/h5p-author/SKILL.md) |
+| [`h5p-mcp`](packages/mcp/README.md) | Builds, reads and checks packages from Claude Desktop and other MCP apps on your computer | |
+| [`h5p-mcp-app`](packages/mcp-app/README.md) | Plays an activity in a chat app's reply | |
+| [`h5p-verify`](packages/verify/README.md) | Checks that a package plays, or previews it in your browser | [`h5p-verify`](skills/h5p-verify/SKILL.md) |
+| [`h5p-normalize`](packages/normalize/README.md) | Rewrites a package so that its video can start at once, not after a full download | [`h5p-normalize`](skills/h5p-normalize/SKILL.md) |
+| [H5P Preview](packages/vscode/README.md) | Plays a `.h5p` in a VS Code editor tab | |
+
+The tools named `h5p-…` are on npm as `@missing-elements/h5p-…`. The skills are for Claude Code
+and other agents that read files and run commands, installed with [skills](https://skills.sh/);
+add `--skill <name>` for one. None needs a provider API key or an H5P server.
+
+```bash
+npx skills add missing-elements/h5p-toolkit
+```
+
+A chat app takes `h5p-author` as a zip to upload instead:
+[download it](https://missing-elements.github.io/h5p/create-with-ai/#install) from the page that
+says where it goes in each app.
 
 ## Why this one
 
@@ -121,23 +154,14 @@ They need Node 22 or later, and `h5p-verify` a Chromium-based browser such as Ch
 - **Nothing you play passes through a server of ours.** The packages have no account, cookies or
   telemetry. The library pack comes from jsDelivr unless you serve a copy, and the hosted demo
   counts page views, with no cookies ([privacy](docs/privacy.md)).
+- **Kept current.** Every week, CI rebuilds the library pack from the H5P hub and H5P's interface
+  strings from Moodle's translations, opens a pull request when either changed, and plays every
+  content type in the pack, trusted and untrusted. The player, `h5p-embed` and `h5p-verify` are at
+  version 2 and the other npm packages at 1, except `h5p-mcp`, `h5p-mcp-app` and H5P Preview, which
+  are 0.x; [Compatibility](docs/compatibility.md) says what a version number promises.
 
 It is not an editor, so content comes from the tools above or from an H5P site. It stores no
 results either: the player raises xAPI events, and your page decides where they go.
-
-## Agent skills
-
-The five skills in the table are for Claude Code and other agents that read files and run
-commands, installed with [skills](https://skills.sh/); add `--skill <name>` for one. None needs a
-provider API key or an H5P server.
-
-```bash
-npx skills add missing-elements/h5p-toolkit
-```
-
-A chat app takes `h5p-author` as a zip to upload instead:
-[download it](https://missing-elements.github.io/h5p/create-with-ai/#install) from the page that
-says where it goes in each app.
 
 ## Documentation
 
@@ -160,14 +184,6 @@ says where it goes in each app.
   [Privacy and data protection](docs/privacy.md) ·
   [Accessibility](ACCESSIBILITY.md) ·
   [Security](SECURITY.md)
-
-## Status
-
-The player, `h5p-embed` and `h5p-verify` are at version 2 and the other npm packages at 1, except
-`h5p-mcp`, `h5p-mcp-app` and the H5P Preview extension, which are 0.x;
-[Compatibility](docs/compatibility.md) says what a version number promises. Every week, CI rebuilds
-the library pack from the H5P hub and H5P's interface strings from Moodle's translations, opens a
-pull request when either changed, and plays every content type in the pack, trusted and untrusted.
 
 ## Contributing
 

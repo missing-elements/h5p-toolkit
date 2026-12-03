@@ -39,7 +39,7 @@ changed, and plays every content type in the pack, trusted and untrusted.
   English and more than fifty other languages.
 - **Tested in Chromium** on every change, in Firefox and WebKit every week and before each
   release, and in Safari on macOS and iOS by hand ([browsers](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/compatibility.md#browsers)).
-- **Part of a toolkit:** [H5P Toolkit by Missing Elements](https://github.com/missing-elements/h5p-toolkit#readme)
+- **Part of a toolkit:** [H5P Toolkit](https://github.com/missing-elements/h5p-toolkit#readme)
   also builds packages with AI, checks that they play, makes their video stream and turns them
   into SCORM zips.
 
