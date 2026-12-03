@@ -642,20 +642,23 @@ askForUserData()
     }
     // Before `init`, as the core's own relay is: content sends statements as it starts (Accordion's
     // `consumed`, the core's `attempted`), and a listener added after hears none of them.
+    var attached = false;
     var dispatcher = H5P.externalDispatcher;
     if (dispatcher) {
       dispatcher.on('xAPI', function (event) {
         var statement = event && event.data ? event.data.statement : undefined;
         var verb = statement && statement.verb ? statement.verb.id : undefined;
         post({ type: 'xapi', statement: statement, verb: verb });
-        // H5P's own rule for a result: `completed` or `answered`, from the content itself.
-        if (isResult(statement)) {
+        // H5P's own rule for a result: `completed` or `answered`, from the content itself, once it
+        // is attached, when the core starts listening for one: a deck resumed on its summary repeats it.
+        if (attached && isResult(statement)) {
           post({ type: 'finished', statement: statement });
         }
       });
     }
     if (typeof H5P.init === 'function') H5P.init();
     H5P.preventInit = false;
+    attached = true;
 
     // Sizing is H5P's own, from content resize events; a font arriving raises none, so text
     // measured in the fallback face kept its height (47 px lost): resize all once faces load.

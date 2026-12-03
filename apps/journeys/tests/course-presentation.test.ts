@@ -231,4 +231,20 @@ describe('Course Presentation', () => {
     // The first question counts as it was answered before the learner left.
     expect(await learner.result()).toEqual({ raw: 4, max: 4, success: undefined })
   })
+
+  it('says its result again to a learner who comes back to the summary slide, as a statement and not a result', async () => {
+    const learner = await play('deck', { resume: 'device', 'save-interval': '1' })
+    await answer(learner, [true, true, 2])
+    await next(learner)
+    expect(await learner.result()).toEqual({ raw: 4, max: 4, success: undefined })
+    await expect.poll(async () => ((await learner.saved()) as { progress?: number }).progress, patient).toBe(4)
+
+    await learner.comeBack()
+
+    await settled(learner, 4)
+    // Drawn again as the deck attaches, which is before H5P listens for a result, and so before `finished`.
+    expect(await learner.verbs()).toEqual(['attempted', 'progressed', 'completed'])
+    expect(await summary(learner).count()).toBe(1)
+    expect((await learner.heard()).finished).toEqual([])
+  })
 })

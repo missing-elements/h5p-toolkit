@@ -79,7 +79,7 @@ describe('Accordion', () => {
     await learner.page.waitForTimeout(2500)
 
     const { statements, finished, saved } = await learner.heard()
-    // `consumed`, complete and unscored, from `attach`; opening a panel says nothing.
+    // `consumed` (its id ends in `consume`), complete and unscored, from `attach`; a panel says nothing.
     expect(await learner.verbs()).toEqual(['consume'])
     expect(statements[0].result).toEqual({ completion: true })
     expect(finished).toEqual([])

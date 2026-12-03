@@ -226,5 +226,6 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   image that 404s, or an optional script a content type reaches for, is the content's business.
 - **The frame hears the content from its start.** The boot script's xAPI listener is attached
   before `H5P.init()`, as the core's own relay is: content speaks as it attaches (Accordion's
-  `consumed`, the core's `attempted` from `setActivityStarted`), and a listener added after heard
-  none of it. Those statements reach the element before `ready`; the journeys pin them.
+  `consumed`, the core's `attempted` from `setActivityStarted`), and a listener added after hears
+  none of it. Those statements reach the element before `ready`, and a result among them is no
+  `finished` (*`finished` is the content's result*); the journeys pin both.

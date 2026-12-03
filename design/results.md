@@ -58,10 +58,13 @@ What reaches the host from the content: statements and the build they name, `fin
   finishes, and a Question Set inside a Column finishes twice, for the inner set and then for the
   Column; cmi5 records the first `finished` of a registration, so it would complete on the wrong
   one. A question checked again says `answered` again, so `finished` can come more than once in a
-  load; the last is the result, as with `setFinished`. `finished.test.ts` plays `finished.h5p`, the
-  fixture content type with an Answer button, a child of itself as a part, and another child run
-  without a parent, and fails on the first rule for the part and for the answer, and on H5P's rule
-  for the part without a parent.
+  load; the last is the result, as with `setFinished`. A result said while the content attaches is
+  a statement and no `finished`, as the core adds its listener after `attach`: a Course
+  Presentation resumed on its summary slide says `completed` again as it is drawn, and reopening a
+  finished deck would otherwise record it again (the journeys pin it). `finished.test.ts` plays
+  `finished.h5p`, the fixture content type with an Answer button, a child of itself as a part, and
+  another child run without a parent, and fails on the first rule for the part and for the answer,
+  and on H5P's rule for the part without a parent.
 
   Some content types create their parts without a parent, so a part's result passes H5P's rule and
   the core's `setFinished` records it as the content's: Interactive Book 1.15 creates each chapter
