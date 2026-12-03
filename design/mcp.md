@@ -163,13 +163,14 @@ command is that handler on a port. Its endpoint is `/mcp`.
 - **A chat that drops fields of `source` sends the source as text** (#346). Gemini's web app
   showed a call whose source had its `type` and `title`, and the server got one with neither, the
   other fields there (2026-12-03); why is not known. `sourceJson` takes the whole source as JSON
-  text and is read in place of `source`, which stays required, so `{}` goes with it. Only a
-  refusal for a source that came with neither field says to use it: the instructions and the
-  tool's description do not, so a chat that sends `source` whole never writes a source twice.
-  It is shown and not enforced, as `files` is: one sent empty, null or not as text is passed
-  over, and text that is no source is refused in the server's own words, a parser's quoting what
-  it read. The card plays the source of a call's input only where that has a `type`, and
-  otherwise the result's, which is the text's.
+  text, and `source`, which stays required, goes with it as `{}`. The text is read only where
+  `source` came with no `type`: the card plays the source of a call's input where that has a
+  `type` and otherwise the result's, so the server checks, and the card plays, the same one.
+  Only a refusal for a source that came with neither field says to use it: the instructions and
+  the tool's description do not, so a chat that sends `source` whole never writes a source
+  twice. It is shown and not enforced, as `files` is: one sent empty, null or not as text is
+  passed over, and text that is no source is refused in the server's own words, a parser's
+  quoting what it read.
 - **The card is the play page's way to the chat, and holds nothing of the activity.**
   `lib/card.html` frames `/h5p/play/` of its site, by default its own origin, with the source in
   its fragment; the page

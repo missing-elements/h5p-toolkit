@@ -59,23 +59,24 @@ const FILES = {
  */
 const SOURCE_JSON = {
   type: 'string',
-  description: 'Only where h5p_play said to use it: the whole source as JSON text, read in place of source, for a chat that drops fields of source on the way.'
+  description: 'Only where h5p_play said to use it: the whole source as JSON text, with {} as source, for a chat that drops fields of source on the way.'
 }
 
 /** Said with a refusal for a source that came with neither field, as Gemini's web app sent one (2026-12-03). */
 const AS_TEXT = 'Where the source you sent had its type and title, this chat dropped them on the way: call h5p_play again with the whole source as JSON text in sourceJson, and {} as source.'
 
 /**
- * The source a call means: `sourceJson`'s where it holds one, else `source` as it came. Null for
- * text that is no source; a call's arguments written whole, `{"source": {…}}`, are read as the source in them.
+ * The source a call means: `sourceJson`'s where `source` came with no type, as the card plays the
+ * input's only with one, so both take the same. Null for text that is no source.
  * @param {Record<string, unknown>} source
  * @param {unknown} text
  * @returns {Record<string, unknown> | null}
  */
 function sourceOf(source, text) {
-  if (typeof text !== 'string' || !text.trim()) return source
+  if (source.type || typeof text !== 'string' || !text.trim()) return source
   try {
     const read = JSON.parse(text)
+    // A call's arguments written whole, `{"source": {…}}`, are read as the source in them.
     const meant = read?.type === undefined && typeof read?.source === 'object' ? read.source : read
     return meant && typeof meant === 'object' && !Array.isArray(meant) ? meant : null
   } catch {

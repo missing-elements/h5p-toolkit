@@ -247,7 +247,7 @@ describe('the app server', () => {
     const refused = await call('h5p_play', { source: dropped })
     expect(refused.isError).toBe(true)
     expect(textOf(refused)).toBe('The source has 2 problems:\n  type: expected a content type\'s machine name, such as "H5P.Blanks"\n  title: expected the activity\'s title\nFix each at its path and call h5p_play again.\nWhere the source you sent had its type and title, this chat dropped them on the way: call h5p_play again with the whole source as JSON text in sourceJson, and {} as source.')
-    // The text is read in place of `source`, and is what a card drawn from the result plays.
+    // The text is read where `source` came with no type, and is what a card drawn from the result plays.
     const whole = await call('h5p_play', { source: QUIZ })
     for (const source of [{}, dropped]) {
       const played = await call('h5p_play', { source, sourceJson: JSON.stringify(QUIZ) })
@@ -271,6 +271,11 @@ describe('the app server', () => {
       expect(textOf(played)).toBe(textOf(whole))
       expect(played._meta?.['h5p/source']).toEqual(QUIZ)
     }
+    // A source with its type is the one the card plays from the call's input: checked and answered, whatever the text says.
+    const other = await call('h5p_play', { source: QUIZ, sourceJson: JSON.stringify({ ...QUIZ, title: 'Another', params: { question: 'Ice floats.', correct: 'true' } }) })
+    expect(textOf(other)).toBe(textOf(whole))
+    expect(other._meta?.['h5p/source']).toEqual(QUIZ)
+    expect((await call('h5p_play', { source: QUIZ, sourceJson: 'no JSON' })).isError).toBeFalsy()
     // A source that lacks one field, or that came as text, is told only its problems.
     const { title: _only, ...untitled } = QUIZ
     expect(textOf(await call('h5p_play', { source: untitled }))).not.toContain('sourceJson')
