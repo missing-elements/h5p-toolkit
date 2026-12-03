@@ -13,6 +13,8 @@ export type SourceDescriptor =
       url: string
       size: number
       validator?: string | null
+      /** The probe was answered from the address's own origin, so every later read must be (#340). */
+      sameOrigin?: boolean
     }
   | {
       /** Host has CORS but ignores `Range`: the archive is downloaded into the chunk store first. */
@@ -21,6 +23,8 @@ export type SourceDescriptor =
       /** `null` until the download finishes for a host that exposes no length. */
       size: number | null
       validator?: string | null
+      /** As for `range-http`: the download is held to the address's origin. */
+      sameOrigin?: boolean
     }
   | {
       /** A `File` from a picker. The handle cannot be persisted; the page re-sends it on request. */

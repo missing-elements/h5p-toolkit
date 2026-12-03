@@ -24,6 +24,7 @@ are gone: the attribute asks for the default, and `untrusted = false` no longer 
 | | Default: untrusted | `trusted` | An H5P plugin: Moodle, WordPress, Drupal |
 |---|---|---|---|
 | The package's own scripts | Never served | Run, as your site | Installed from an upload only for a user who may update libraries |
+| An address that redirects to another origin | Followed | Refused, as that origin would choose the code; a library bundle's too | No address: packages are uploaded |
 | Where the libraries come from | `libraries` only: the pack's libraries it needs, or a bundle you name | The package, at the pack's newer version where `libraries` names the pack, then `libraries` for what it lacks | The libraries installed on the site |
 | Files in `content/` | H5P's list of content file types | All of them | H5P's list of content file types |
 | The content's fields | Checked against each library's `semantics.json` | As written | Checked the same way, on upload |

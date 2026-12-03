@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { insecureOnSecurePage, probeSource, unfetchableScheme } from '../../src/shared/source'
+import { forgetBlocks, insecureOnSecurePage, openSource, probeSource, unfetchableScheme } from '../../src/shared/source'
 
 /**
  * What the probe learns from the headers a browser lets it read: the fake host shows only
@@ -84,6 +84,51 @@ describe('probeSource', () => {
 
     expect(descriptor).toMatchObject({ type: 'chunked', size: SIZE, validator: null })
     expect(host.ranges).toEqual(['bytes=0-0'])
+  })
+})
+
+/** `fetch`'s answers as a redirect to `to` brought them: the browser follows it and says so. */
+const redirectedTo = (fetch: (url: string, init?: RequestInit) => Promise<Response>, to: string) => async (url: string, init?: RequestInit) =>
+  Object.defineProperties(await fetch(url, init), { redirected: { value: true }, url: { value: to } })
+
+describe('an address that redirects (#340)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    forgetBlocks()
+  })
+
+  it('is refused for code when the redirect leaves its origin, and followed for data', async () => {
+    vi.stubGlobal('fetch', redirectedTo(fakeHost({ range: true }).fetch, 'https://elsewhere.example/course.h5p'))
+
+    const refused = probeSource(URL_, undefined, { code: true })
+    await expect(refused).rejects.toMatchObject({ code: 'network' })
+    await expect(refused).rejects.toThrow(`${URL_} redirects to https://elsewhere.example. `)
+    // An untrusted package's code does not run: it plays from where the redirect took it.
+    expect(await probeSource(URL_)).toMatchObject({ type: 'range-http', sameOrigin: false })
+  })
+
+  it('is followed for code within its own origin, and holds every later read to it', async () => {
+    vi.stubGlobal('fetch', redirectedTo(fakeHost({ range: true }).fetch, 'https://pages.example/v2/course.h5p'))
+    const descriptor = await probeSource(URL_, undefined, { code: true })
+    expect(descriptor).toMatchObject({ type: 'range-http', size: SIZE, sameOrigin: true })
+
+    // The same address answered from another origin later, as a redirect changed mid-load.
+    vi.stubGlobal('fetch', redirectedTo(fakeHost({ range: true }).fetch, 'https://elsewhere.example/course.h5p'))
+    const read = (await openSource('pkg', descriptor)).read({ start: 0, end: 7 })
+    await expect(read).rejects.toMatchObject({ code: 'network' })
+    await expect(read).rejects.toThrow(`${URL_} now redirects to https://elsewhere.example, which it did not when the player first read it.`)
+  })
+
+  it('stays unheld when the probe found it elsewhere, so a later redirect changes nothing', async () => {
+    vi.stubGlobal('fetch', redirectedTo(fakeHost({ range: true }).fetch, 'https://cdn.example/course.h5p'))
+    const descriptor = await probeSource(URL_)
+    // Each range answered in full, as the block cache asks for a whole block.
+    const ranged = async (_url: string, init?: RequestInit) => {
+      const [, start, end] = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get('range') ?? '')!
+      return new Response(new Uint8Array(Number(end) - Number(start) + 1), { status: 206 })
+    }
+    vi.stubGlobal('fetch', redirectedTo(ranged, 'https://cdn2.example/course.h5p'))
+    expect((await (await openSource('pkg', descriptor)).read({ start: 0, end: 7 })).length).toBe(8)
   })
 })
 

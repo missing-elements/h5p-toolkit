@@ -16,7 +16,7 @@ import {
   type ToJobsMessage,
   type WarmSpan
 } from '../shared/protocol.js'
-import { openSource, type SourceHandle } from '../shared/source.js'
+import { holdToOrigin, openSource, type SourceHandle } from '../shared/source.js'
 import { streamSpan } from '../shared/span-stream.js'
 import { inflated } from '../shared/stream-utils.js'
 import { quotaMessage } from '../shared/storage.js'
@@ -229,12 +229,14 @@ async function downloadArchive(
       cache: 'no-store',
       headers: startOffset > 0 ? { Range: `bytes=${startOffset}-` } : undefined
     })
+    await holdToOrigin(response, source)
 
     if (startOffset > 0 && response.status !== 206) {
       // The host ignored the resume request and is sending the whole file again.
       startOffset = 0
       if (response.status !== 200) {
         response = await fetch(source.url, { signal, cache: 'no-store' })
+        await holdToOrigin(response, source)
       }
     }
 
