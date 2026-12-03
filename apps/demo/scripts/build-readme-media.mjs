@@ -28,7 +28,7 @@ try {
     await page.evaluate(() => document.fonts.ready)
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     await page.screenshot({ path: resolve(outDir, name) })
-    console.log(`[readme-media] ${name} ${width * scale}x${Math.ceil(height) * scale}`)
+    console.log(`[readme-media] ${name} ${width * scale}x${Math.round(Math.ceil(height) * scale)}`)
   }
 
   // The player page from its samples down, with the quiz at its first question.
