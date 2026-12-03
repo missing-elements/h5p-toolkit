@@ -11,6 +11,7 @@
     "demo:og": "node scripts/build-og-image.mjs",
     "demo:icons": "node scripts/build-app-icons.mjs",
     "demo:screenshots": "node scripts/build-app-screenshots.mjs",
+    "demo:media": "node scripts/build-readme-media.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "libraries": "node scripts/build-libraries.mjs",
     "sweep": "node scripts/sweep-content-types.mjs",
