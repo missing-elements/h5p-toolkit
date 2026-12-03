@@ -64,8 +64,9 @@ describe('Column', () => {
     // Each question's own answer names the page as what it is a part of.
     const page = statements.find((statement) => statement.verb.id.endsWith('/completed'))?.object?.id
     const answered = statements.filter((statement) => statement.verb.id.endsWith('/answered'))
-    // An xAPI activity id is an address: none, or an empty one, would let the parents match vacuously.
-    expect(page).toMatch(/^https?:\/\/\S+$/)
+    // An xAPI activity id is an address: none, or one with no host, would let the parents match vacuously.
+    const address = page && URL.canParse(page) ? new URL(page) : null
+    expect(address?.protocol).toMatch(/^https?:$/)
     expect(answered.map((statement) => statement.context?.contextActivities?.parent?.[0].id)).toEqual([page, page])
   })
 
