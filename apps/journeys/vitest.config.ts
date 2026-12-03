@@ -7,6 +7,8 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     testTimeout: 120_000,
-    hookTimeout: 120_000
+    hookTimeout: 120_000,
+    // A poll's own default, 1 s, ran out on a runner while one read of the frame was still going (#333).
+    expect: { poll: { timeout: 30_000 } }
   }
 })
