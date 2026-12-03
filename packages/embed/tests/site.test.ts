@@ -193,7 +193,7 @@ const playerFrame = async (page: Page, origin: string) => {
 /** A page, or the player's frame in one: where the element can be read. */
 type Document = Pick<Page, 'evaluate' | 'waitForFunction'>
 /** Whether the element in `where` plays its package as data. */
-const untrusted = (where: Document) => where.evaluate(() => (document.querySelector('h5p-player') as unknown as { untrusted: boolean }).untrusted)
+const untrusted = (where: Document) => where.evaluate(() => !(document.querySelector('h5p-player') as unknown as { trusted: boolean }).trusted)
 /** Resolves once the element in `where` has been given the embedding site's quiz to play. */
 const started = (where: Document) =>
   where.waitForFunction((src) => document.querySelector('h5p-player')!.getAttribute('src') === src, `${embedding.origin}/quiz.h5p`)

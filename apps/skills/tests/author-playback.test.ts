@@ -36,7 +36,7 @@ afterAll(async () => {
   if (dir) await rm(dir, { recursive: true, force: true })
 })
 
-type Player = HTMLElement & { state: string; untrusted: boolean }
+type Player = HTMLElement & { state: string; trusted: boolean }
 type ResultsWindow = Window & typeof globalThis & { authorFinished: unknown[] }
 
 async function finished(page: Page, count: number) {
@@ -48,7 +48,7 @@ async function finished(page: Page, count: number) {
 async function open(page: Page, url: string, untrusted: boolean) {
   await page.goto(`${url}/`)
   await page.waitForFunction(() => ['ready', 'error'].includes((document.querySelector('h5p-player') as Player).state), null, { timeout: 60_000 })
-  expect(await page.locator('h5p-player').evaluate(player => [(player as Player).state, (player as Player).untrusted])).toEqual(['ready', untrusted])
+  expect(await page.locator('h5p-player').evaluate(player => [(player as Player).state, !(player as Player).trusted])).toEqual(['ready', untrusted])
   await page.locator('h5p-player').evaluate(player => {
     const results: unknown[] = []
     Object.defineProperty(window, 'authorFinished', { value: results })
@@ -82,7 +82,7 @@ async function attempt(page: Page, correctQuestions: number, previousResults: nu
 // In the verifier's preview, the page the skill's review hands a person: trusted, and untrusted
 // against the installed pack, as a site that did not make the quiz plays it.
 it.each([false, true])('plays every scenario in the preview across the 80% threshold and retries to 100% (untrusted: %s)', async untrusted => {
-  const preview = await previewPackage({ file, port: 0, untrusted, libraries: untrusted ? parts : undefined })
+  const preview = await previewPackage({ file, port: 0, trusted: !untrusted, libraries: untrusted ? parts : undefined })
   const page = await browser.newPage({ viewport: { width: 1100, height: 850 } })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -123,7 +123,7 @@ it.each([false, true])('plays every scenario in the preview across the 80% thres
 // A question on its own draws its score ranges' feedback after Check, so the learner sees the
 // message, and it says what the `finished` statement records. The text survives the content check.
 it.each([false, true])('shows a standalone question\'s pass and fail messages after Check (untrusted: %s)', async untrusted => {
-  const preview = await previewPackage({ file: singleFile, port: 0, untrusted, libraries: untrusted ? parts : undefined })
+  const preview = await previewPackage({ file: singleFile, port: 0, trusted: !untrusted, libraries: untrusted ? parts : undefined })
   const page = await browser.newPage({ viewport: { width: 1100, height: 850 } })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

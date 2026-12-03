@@ -48,7 +48,7 @@
       if (!settings.refreshLibraries) player.setAttribute('refresh-libraries', 'off')
       // `false` only: a preview page from before the option said nothing, and the element's default is on.
       if (settings.downgradeLibraries === false) player.setAttribute('downgrade-libraries', 'off')
-      if (settings.untrusted) player.untrusted = true
+      if (settings.trusted) player.trusted = true
       // Set once its server has gone. A load still under way changes state after that, and its
       // "Opening…" or the error of a request that failed would write over the page saying so.
       let ended = false
@@ -71,9 +71,9 @@
         const { state } = event.detail
         if (state === 'ready') {
           frozen = true
-          show('ready', settings.untrusted
-            ? 'Played untrusted, as a site that did not make it plays it. Close this tab to end the preview.'
-            : 'Close this tab to end the preview.')
+          show('ready', settings.trusted
+            ? 'Played with its own code, as a site plays a package it made. Close this tab to end the preview.'
+            : 'Played untrusted, as a site that did not make it plays it. Close this tab to end the preview.')
         } else if (state !== 'error') show('indexing', 'Opening…')
       })
       player.addEventListener('error', (event) => {

@@ -45,7 +45,8 @@ const CONTENT_CHECK_HEADER = 'X-H5P-Content-Check'
  * @property {string} file the `.h5p` to play
  * @property {string} [libraries] where libraries come from, in order, space separated: `pack`, a
  *   bundle's URL or path, or a path to a copy of the pack's `parts/`, which plays as `pack`
- * @property {boolean} [untrusted] play the package `untrusted`, as a site that did not make it plays it
+ * @property {boolean} [trusted] play the package as it is, with its own code, as a site plays one it
+ *   made; without it, as a site plays a package it did not make, which is the element's default
  * @property {boolean} [refreshLibraries] with the pack, play its newer versions of the libraries the
  *   package carries, as the element does unless told otherwise; default true
  * @property {boolean} [downgradeLibraries] play a library the content names at a newer minor than
@@ -139,7 +140,7 @@ export async function verifyPackage(options) {
   const { path: file, size } = await packageFile(options.file)
   const readyTimeout = options.readyTimeout ?? 60_000
   const settle = options.settle ?? 3_000
-  const untrusted = options.untrusted === true
+  const untrusted = options.trusted !== true
   const sources = librarySources(options.libraries)
 
   const server = await serve(await playerDist(), sources, async (path, _request, response) => {
@@ -196,7 +197,7 @@ export async function verifyPackage(options) {
     if (sources.packBase) query.set('pack-base', sources.packBase)
     if (options.refreshLibraries === false) query.set('refresh-libraries', 'off')
     if (options.downgradeLibraries === false) query.set('downgrade-libraries', 'off')
-    if (untrusted) query.set('untrusted', '')
+    if (!untrusted) query.set('trusted', '')
     await page.goto(`${server.url}/${query.size ? `?${query}` : ''}`)
     await page.setInputFiles('#file', file)
 
@@ -219,7 +220,7 @@ export async function verifyPackage(options) {
         .../** @type {PageWindow} */ (window).__verify,
         state: player.state,
         revision: player.revision,
-        untrusted: player.untrusted === true,
+        untrusted: player.trusted !== true,
         libraryBundle: player.libraryBundle,
         downgradedLibraries: player.downgradedLibraries
       }
@@ -667,8 +668,10 @@ export function summarize(report) {
   if (missing?.carried && report.untrusted) {
     lines.push(
       `  fix: the package carries ${missing.folders.join(', ')} itself, but played untrusted its libraries come only from ` +
-        `${report.libraries}, which lacks them: export it against the versions there, or the site has to play it trusted`
+        `${report.libraries}, which lacks them: export it against the versions there, or the site has to play it trusted (--trusted)`
     )
+  } else if (missing && report.untrusted) {
+    lines.push(`  fix: neither ${report.libraries} nor the package has ${missing.folders.join(', ')}: name a source that does with --libraries, or add them to the package and check it --trusted`)
   } else if (missing) {
     lines.push(`  fix: add the library folders (${missing.folders.join(', ')}), or --libraries pack if the destination site supplies libraries`)
   }

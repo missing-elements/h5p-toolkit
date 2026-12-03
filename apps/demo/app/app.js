@@ -3,7 +3,7 @@
  * be controlled; if it never is, the element registers its own worker at `/h5p/`, online only.
  */
 
-import { foreignHost, messageIn, packageUrl, trustPrompt } from '../demo/page-common.js'
+import { messageIn, packageUrl, trustPrompt } from '../demo/page-common.js'
 import { pack } from '@missing-elements/h5p-libraries'
 import librariesNotice from '@missing-elements/h5p-libraries/libraries.txt?url'
 import { copyOf, fileKey, forget, forgetAll, linkKey, recentFiles, remember } from './recent.js'
@@ -328,17 +328,17 @@ function opening(name, again, url) {
  * A file from the picker, a drop, the file manager or the recent list. `handle` finds it again,
  * `title` is the package's, `replaces` the list entry it came from, which a changed file replaces.
  */
-async function open(file, { libraries = PACK, handle = null, title = null, replaces = null } = {}) {
+async function open(file, { libraries = PACK, handle = null, title = null, replaces = null, trusted = false } = {}) {
   const token = ++opens
   lastUrl = null
   // A file the learner chose answers a pending link's question: they went with the file.
   trust.dismiss()
   current = { kind: 'file', file, handle, replaces }
-  opening(title ?? file.name, (source) => open(file, { libraries: source, handle, title, replaces }), location.pathname)
+  opening(title ?? file.name, (source) => open(file, { libraries: source, handle, title, replaces, trusted }), location.pathname)
   await workerChecked
   if (token !== opens) return
   player.setAttribute('libraries', libraries)
-  player.untrusted = false
+  player.trusted = trusted
   player.file = file
 }
 
@@ -353,10 +353,10 @@ function linkName(url) {
 }
 
 /**
- * A package at a URL: `/app/?src=…`, the link a teacher sends. One on another site plays untrusted
- * unless the learner said otherwise (`foreignHost`).
+ * A package at a URL: `/app/?src=…`, the link a teacher sends. It plays untrusted, this site's too,
+ * unless the learner said otherwise when it needed its own code (`askToTrust`).
  */
-async function openUrl(src, { libraries = PACK, title = null, trusted = !foreignHost(src) } = {}) {
+async function openUrl(src, { libraries = PACK, title = null, trusted = false } = {}) {
   const url = packageUrl(src)
   if (!url) {
     show(`That is not an http or https address: ${src}`, 'error')
@@ -370,17 +370,18 @@ async function openUrl(src, { libraries = PACK, title = null, trusted = !foreign
   await workerChecked
   if (token !== opens) return
   player.setAttribute('libraries', libraries)
-  player.untrusted = !trusted
+  player.trusted = trusted
   // Removed first, so opening the same link again still counts as a change.
   player.removeAttribute('src')
   player.setAttribute('src', url.href)
 }
 
 
-/** Asks before playing an untrusted link with its own code, which it turned out to need. */
-function askToTrust(url) {
+/** Asks before playing an untrusted package with its own code, which it turned out to need. */
+function askToTrust(opened) {
   show('')
-  trust.ask(foreignHost(url), () => openUrl(url, { trusted: true }))
+  if (opened.kind === 'link') trust.ask(`from ${new URL(opened.url).host}`, () => openUrl(opened.url, { trusted: true }))
+  else trust.ask(opened.file.name, () => open(opened.file, { handle: opened.handle, replaces: opened.replaces, trusted: true }))
 }
 
 function srcOf(href) {
@@ -598,8 +599,7 @@ async function fileFrom(handle) {
 /** Opens an entry of the list again: from disk, from the copy kept, or from its link. */
 async function openRecent(entry) {
   if (entry.kind === 'link') {
-    // As when it first opened: untrusted if it is on another site, with the question only if it
-    // needs its own code.
+    // As when it first opened: untrusted, with the question only if it needs its own code.
     void openUrl(entry.url, { title: entry.title })
     return
   }
@@ -683,10 +683,10 @@ player.addEventListener('error', (event) => {
   const { code, message: detail, missingLibraries } = event.detail
   const late = code === 'runtime' && player.state === 'ready'
 
-  // Played untrusted, a link from another site turned out to need its own copy of a library: the
-  // learner decides, naming the host.
-  if (missingLibraries?.carried && current?.kind === 'link') {
-    askToTrust(current.url)
+  // Played untrusted, a package turned out to need its own copy of a library: the learner decides,
+  // told where it is from.
+  if (missingLibraries?.carried && !player.trusted && current) {
+    askToTrust(current)
     return
   }
 

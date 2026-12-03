@@ -37,8 +37,8 @@ describe('several players of one package', () => {
   it('play it each in the mode asked for, untrusted beside trusted', async () => {
     const [untrusted, trusted] = await playTogether(
       FIXTURES.untrusted,
-      { untrusted: '', libraries: FIXTURES.libraries },
-      { libraries: FIXTURES.libraries }
+      { libraries: FIXTURES.libraries },
+      { trusted: '', libraries: FIXTURES.libraries }
     )
     expect(untrusted.pkgId).toBe(trusted.pkgId)
 
@@ -55,12 +55,13 @@ describe('several players of one package', () => {
   })
 
   it('keep a load untrusted when a trusted one of the same package registers after it', async () => {
-    const [untrusted] = await playTogether(FIXTURES.untrusted, { untrusted: '', libraries: FIXTURES.libraries })
+    const [untrusted] = await playTogether(FIXTURES.untrusted, { libraries: FIXTURES.libraries })
 
     // A second player, added once the first is up, the way a host's preview opens beside it.
     const trusted = document.createElement('h5p-player') as H5PPlayerElement
     document.body.append(trusted)
     const settled = waitForSettled(trusted)
+    trusted.trusted = true
     trusted.setAttribute('libraries', FIXTURES.libraries)
     trusted.setAttribute('src', FIXTURES.untrusted)
     expect(await settled).toEqual({ ok: true })
@@ -72,7 +73,7 @@ describe('several players of one package', () => {
 
   it('show each in its own language, with its own display options', async () => {
     // The action bar shows the copyright button because the fixture's manifest names a licence.
-    const [french, german] = await playTogether(FIXTURES.basic, { lang: 'fr', frame: '', copyright: '' }, { lang: 'de' })
+    const [french, german] = await playTogether(FIXTURES.basic, { trusted: '', lang: 'fr', frame: '', copyright: '' }, { trusted: '', lang: 'de' })
 
     expect(frameDocument(french).documentElement.lang).toBe('fr')
     expect((frameWindow(french) as Core).H5P.t('fullscreen')).toBe('Plein écran')
@@ -86,7 +87,7 @@ describe('several players of one package', () => {
   })
 
   it('still answer a frame an older element opened, whose URLs name no load', async () => {
-    const [player] = await playTogether(FIXTURES.basic, {})
+    const [player] = await playTogether(FIXTURES.basic, { trusted: '' })
     expect(virtualUrl(player, 'h5p.json')).toContain(`/virtual/${player.pkgId}-`)
 
     const legacy = await frameFetch(player, `${player.scope}virtual/${player.pkgId}/h5p.json`)

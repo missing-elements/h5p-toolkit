@@ -1,12 +1,16 @@
 # Libraries: packages without them, and older than the pack
 
-Exports from h5p.com and h5p.org often hold only `content/`. The player refuses such a package
-and names what is missing. `libraries` tells it where to look; without it (and without
-`untrusted`), a package that carries its libraries plays as it is.
+Exports from h5p.com and h5p.org often hold only `content/`. By default the player takes every
+package's libraries from `libraries`, the pack if unset, so such a package plays with nothing to
+set:
 
 ```html
-<h5p-player src="stripped.h5p" libraries="pack"></h5p-player>
+<h5p-player src="stripped.h5p"></h5p-player>
 ```
+
+With `trusted`, a package that carries its libraries plays as it is, and one that lacks them is
+refused, naming what is missing, unless `libraries` tells the player where to look:
+`libraries="pack"`.
 
 ## The pack
 
@@ -22,10 +26,11 @@ from jsDelivr. The pack is rebuilt from the hub weekly.
 
 ## Newer versions of the libraries a package carries
 
-With `libraries="pack"`, a library a package carries plays at the pack's version when the pack
-has the same major at a higher minor, or the same minor at a higher patch. An H5P site gets there
-by moving content to a newer minor with H5P's content upgrade, which an administrator starts. An
-old export then plays with the fixes and the look of current H5P.
+For a `trusted` package with `libraries="pack"`, a library it carries plays at the pack's version
+when the pack has the same major at a higher minor, or the same minor at a higher patch. An H5P
+site gets there by moving content to a newer minor with H5P's content upgrade, which an
+administrator starts. An old export then plays with the fixes and the look of current H5P.
+Untrusted, the default, a package's own libraries are ignored and the pack's always play.
 
 - Equal or older in the pack, or only another major there: the package's own copy, and nothing is
   downloaded.
@@ -61,7 +66,7 @@ that has it wins over an earlier one with an older version, and never across a m
 Most minor versions only add fields, which the older code ignores, so the content plays without
 what the newer version added. Some move or rename fields (of the 469 minor bumps in the history of
 the pack's libraries, 119 came with an upgrade step, which is how H5P marks such a change), and
-after such a change a part can be missing or drawn wrong. Played `untrusted`, the content is still checked
+after such a change a part can be missing or drawn wrong. Played untrusted, the content is still checked
 against the older version's fields.
 
 `downgradedLibraries`, on the element and in the `ready` event's detail, lists each library
@@ -109,7 +114,7 @@ catalogue. `hub` was read as `pack` up to player 0.10; it is now a URL relative 
 
 Archives of the pack kept before are used with no request, and a `pack-base` index is kept as
 last read. A refresh that cannot be had (an archive that will not download, or does not match its
-hash) is given up, and the package plays with its own libraries, as exported. A `.h5p` bundle
+hash) is given up, and a `trusted` package plays with its own libraries, as exported. A `.h5p` bundle
 downloaded whole from the same URL before is used when that URL cannot be reached, so a stripped
 export plays offline once it has played online.
 
@@ -127,13 +132,13 @@ LaTeX (`\(…\)`, `\[…\]` or `$$…$$`) once an administrator has installed it
 a site's installed libraries: the player adds the addon whenever the pack refreshes (the default)
 or supplies anything, and from an attached `.h5p` bundle that has it, to the content its
 `library.json` names. MathDisplay renders with MathJax from its own folder, so formulas work
-offline. Played `untrusted`, a package that lists it among its dependencies needs the source to
+offline. Played untrusted, a package that lists it among its dependencies needs the source to
 have it.
 
-## Untrusted
+## Untrusted, the default
 
-With `untrusted`, a package's own library folders are ignored and its libraries come only from
-`libraries`, `pack` when that is not set: the archives it needs, nothing it carries. A package
+Unless the page sets `trusted`, a package's own library folders are ignored and its libraries come
+only from `libraries`, `pack` when that is not set: the archives it needs, nothing it carries. A package
 that needs a library the sources lack is refused, and the content is checked against the
 `semantics.json` of the libraries the sources serve. [Packages you did not make](untrusted.md) has
 the rest, including `missingLibraries.carried`.

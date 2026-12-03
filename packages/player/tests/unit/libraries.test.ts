@@ -122,4 +122,10 @@ describe('what an untrusted package serves of its own', () => {
     )
     expect(explainMissingLibraries({ folders: ['H5P.OfflineTest-1.3'], all: false })).not.toContain('untrusted')
   })
+
+  it('names no attribute an untrusted load already has, when no source has a library', () => {
+    const told = explainMissingLibraries({ folders: ['H5P.OfflineTest-1.3'], all: true }, true)
+    expect(told).toContain('The library sources do not have H5P.OfflineTest-1.3, and the package does not carry it either')
+    expect(told).not.toContain('contains no libraries')
+  })
 })

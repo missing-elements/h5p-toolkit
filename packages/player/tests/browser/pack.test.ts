@@ -6,7 +6,7 @@ import { ARCHIVE_ENTRY } from '../../src/shared/constants'
 import * as db from '../../src/shared/idb'
 import { packageLockName } from '../../src/shared/locks'
 import { partPkgId } from '../../src/shared/pkg-id'
-import { FIXTURES, clearPackageCaches, createPlayer, frameWindow, messageOf, play, settle, waitForSettled } from './utils'
+import { FIXTURES, UNTRUSTED, clearPackageCaches, createPlayer, frameWindow, messageOf, play, settle, waitForSettled } from './utils'
 
 /**
  * The library pack, one archive per library: `libraries="pack"` fetches only the parts a package
@@ -221,7 +221,7 @@ describe('the library pack, split into parts', () => {
   })
 
   it('plays an untrusted package from the parts it needs, none of its own code running', async () => {
-    const player = await play(fresh(FIXTURES.untrusted, 'untrusted'), { untrusted: '', 'pack-base': PACK })
+    const player = await play(fresh(FIXTURES.untrusted, 'untrusted'), { ...UNTRUSTED, 'pack-base': PACK })
 
     expect(messageOf(player)).toBe('Content from an untrusted package. [1.1] [1.2]')
     expect((frameWindow(player) as unknown as { ownLibraryRan?: boolean }).ownLibraryRan).toBeUndefined()

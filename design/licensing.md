@@ -60,9 +60,9 @@ documents present **Install** (with a bundler, or without a build step) first an
 `/embed` page on a separate player domain the host runs, second. The *Which setup* table still
 chooses by what is on the site's origin, and its safety rows still win: signed-in users, or
 packages the site did not make, mean Embed, for the reason *What a public demo means* gives (a
-package is JavaScript, and installed, it runs as the host site), or Install with those packages
-`untrusted` (every package, on a site with sessions), which runs none of their code and checks
-their content as the CMS plugins do. The letters are gone from the user docs, which say "formerly
+package is JavaScript, and installed with `trusted`, it runs as the host site), or Install with `trusted`
+on none of them, the default, which runs none of their code and checks their content as the CMS
+plugins do. The letters are gone from the user docs, which say "formerly
 Setup A/B/C" under each heading; this file still says Setup A (bundler), B (no build step) and C
 (Embed).
 

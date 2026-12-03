@@ -24,8 +24,8 @@
       if (packBase) player.setAttribute('pack-base', packBase)
       if (query.get('refresh-libraries') === 'off') player.setAttribute('refresh-libraries', 'off')
       if (query.get('downgrade-libraries') === 'off') player.setAttribute('downgrade-libraries', 'off')
-      // Played as a site plays a package it did not make: none of its own code, the content checked.
-      if (query.has('untrusted')) player.untrusted = true
+      // Played as a site plays a package it made, with its own code; else as data, the content checked.
+      if (query.has('trusted')) player.trusted = true
 
       player.addEventListener('statechange', (event) => {
         report.states.push({ state: event.detail.state, at: performance.now() })

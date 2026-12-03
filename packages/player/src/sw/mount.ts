@@ -261,7 +261,7 @@ class VirtualServer {
           if (message.deep && !reader.partial) {
             const served = reader.hasFallbacks ? await reader.mergedManifest() : reader.manifest
             const checked = await reader.checkDependencies(served, (located) => this.readJson(located), offered)
-            if (checked.missing) throw new PlayerError('bad-archive', explainMissingLibraries(checked.missing), { missingLibraries: checked.missing })
+            if (checked.missing) throw new PlayerError('bad-archive', explainMissingLibraries(checked.missing, reader.untrusted), { missingLibraries: checked.missing })
             downgraded = checked.downgraded
           }
           if (!reader.partial) {
@@ -473,7 +473,7 @@ class VirtualServer {
     if (stalled) return retryLater(`The download has stalled before ${stalled}`)
     if (walk.missing.length > 0) {
       const missingLibraries = { mainLibrary: manifest.mainLibrary, folders: walk.missing.sort(), all: false }
-      throw new PlayerError('bad-archive', explainMissingLibraries(missingLibraries), { missingLibraries })
+      throw new PlayerError('bad-archive', explainMissingLibraries(missingLibraries, reader.untrusted), { missingLibraries })
     }
     const libraries = libraryLoad(manifest, walk)
     if (!libraries) throw new PlayerError('bad-archive', `h5p.json names ${String(manifest.mainLibrary)} as its main library, and does not list it among its dependencies`)

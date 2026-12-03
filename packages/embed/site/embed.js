@@ -181,7 +181,7 @@ export function startEmbed({ packBase = null, pack = null, librariesPack = null,
     // The element's own `error`, which the DOM's types take for a script's `ErrorEvent`.
     const { code, message, missingLibraries } = /** @type {CustomEvent<PlayerErrorDetail>} */ (/** @type {unknown} */ (event)).detail
     // Played untrusted, it cannot do without its own copy of a library: a click decides.
-    if (missingLibraries?.carried && player.untrusted && askToTrust) {
+    if (missingLibraries?.carried && !player.trusted && askToTrust) {
       askToTrust()
       return
     }
@@ -354,6 +354,7 @@ export function startEmbed({ packBase = null, pack = null, librariesPack = null,
   // A host on the list was vouched for when the site was set up, and in another site's frame the
   // storage is that site's own: those play as they are.
   if (origin === location.origin || allowed || !sharesOriginStorage()) {
+    player.trusted = true
     start(address.href, sources.value)
     return
   }
@@ -369,7 +370,7 @@ export function startEmbed({ packBase = null, pack = null, librariesPack = null,
     button.addEventListener('click', () => {
       say('')
       loader.hidden = false
-      player.untrusted = false
+      player.trusted = true
       player.removeAttribute('src')
       start(address.href, sources.value)
     })
@@ -387,6 +388,6 @@ export function startEmbed({ packBase = null, pack = null, librariesPack = null,
     askToTrust()
     return
   }
-  player.untrusted = true
+  player.trusted = false
   start(address.href, sitesSources)
 }

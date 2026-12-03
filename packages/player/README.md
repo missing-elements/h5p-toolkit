@@ -23,8 +23,9 @@ changed, and plays every content type in the pack, trusted and untrusted.
 - **Plays the packages people have.** Large ones stream, and exports without their libraries, as
   h5p.com and h5p.org make them, play against a [library pack](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/libraries.md)
   of every content type the H5P hub serves.
-- **Plays packages you did not make** with [`untrusted`](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/untrusted.md): none of their
-  code runs, and their content is checked by a port of H5P's own validator.
+- **Safe by default.** Every package plays as [data](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/untrusted.md): none of
+  its own code runs, and its content is checked by a port of H5P's own validator. `trusted` plays a
+  package with its own code, for packages you made.
 - **Reports results you can audit:** xAPI statements that name the
   [build of the package](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/revision.md) they came from, and [resume](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/resume.md).
   With [`h5p-cmi5`](https://github.com/missing-elements/h5p-toolkit/tree/main/packages/cmi5#readme), a page holding the player is a
@@ -70,13 +71,15 @@ player.addEventListener('xapi', (e) => console.log(e.detail.statement))
 
 The bundler emits the Service Worker and the runtime (the H5P core, a package of its own because
 it is GPL-3.0) as files, so there is nothing to copy. The page must be on `https://` or
-`localhost`, and a package from another origin needs CORS headers on its host. A package that
-carries its libraries plays as it is; one exported without them, as h5p.com exports, needs
-`libraries="pack"`.
+`localhost`, and a package from another origin needs CORS headers on its host. Packages play as
+data against the library pack, so one exported without its libraries, as h5p.com exports, plays
+too.
 
-Packages you did not make, or a site with signed-in users: play every package `untrusted`, or
-embed the player from a domain of its own, as
+Set `trusted` only on packages you made, to play them with their own code. On a site with
+signed-in users, keep it off, or embed the player from a domain of its own, as
 [Which setup](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/setup.md#which-setup) explains.
+Coming from 1.x, `trusted` replaces `untrusted`: every package now plays untrusted unless the page
+sets `trusted`, and one that needs its own copy of a library the pack lacks is refused until then.
 [Setting up the player](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/setup.md) also covers a page without a bundler, Rollup and esbuild, and the one-prompt install on Lovable;
 [the element's API](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/api.md) lists every attribute, property and event.
 

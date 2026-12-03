@@ -28,8 +28,8 @@ the player never serves.
 
 ## Use
 
-The element names this pack itself: `libraries="pack"` fetches the archives a package needs from
-jsDelivr, at the version its release pins.
+The element names this pack itself, and uses it unless the page sets `trusted`: `libraries="pack"`
+fetches the archives a package needs from jsDelivr, at the version its release pins.
 
 ```html
 <h5p-player src="stripped.h5p" libraries="pack"></h5p-player>

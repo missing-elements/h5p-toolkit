@@ -3,7 +3,7 @@
  * protocol: a host needs only the three lines in `start`. `?simulate` uses a stand-in LMS.
  */
 
-import { foreignHost, logInto, packageUrl, trustPrompt } from './page-common.js'
+import { logInto, packageUrl, trustPrompt } from './page-common.js'
 import { createCmi5Client, isCmi5Launch, startCmi5 } from '@missing-elements/h5p-cmi5'
 import { pack } from '@missing-elements/h5p-libraries'
 
@@ -43,14 +43,14 @@ const play = (src) => {
     say(`That is not an http or https address: ${src}`)
     return
   }
-  player.untrusted = foreignHost(src) !== null
+  player.trusted = false
   player.setAttribute('src', address.href)
 }
 
-/** Played untrusted, a package from another site needs its own code: the learner decides. */
+/** Played untrusted, a package needs its own code: the learner decides, told where it is from. */
 const askToTrust = (src) =>
-  trust.ask(foreignHost(src), () => {
-    player.untrusted = false
+  trust.ask(`from ${new URL(src, location.href).host || 'this page'}`, () => {
+    player.trusted = true
     player.removeAttribute('src')
     player.setAttribute('src', src)
   })
@@ -59,7 +59,7 @@ const note = logInto(log)
 
 player.addEventListener('error', (event) => {
   if (event.detail.code === 'runtime' && player.state === 'ready') return
-  if (event.detail.missingLibraries?.carried && player.untrusted) {
+  if (event.detail.missingLibraries?.carried && !player.trusted) {
     askToTrust(player.getAttribute('src'))
     return
   }

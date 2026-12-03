@@ -158,14 +158,15 @@ file.
   so `h5p-player-userdata` has the saved state of every package opened there, answers included;
   the chunk store has every package's extracted files; and the `packages` table lists every URL
   and file name played. Any package on the origin can read all three and send them out through
-  the frame's `img-src *`, and `connect-src 'self'` does not stop it. So the player page, the
-  app, the cmi5 page and `/embed` play a package from another origin `untrusted` (the invariant
-  *An untrusted package plays as data*), with the library pack — the site's own copy, the parts
-  it needs — and ask, naming the host, only when it is refused for needing its own copy of a
-  library (`missingLibraries.carried`); the click plays it trusted. Their own origin's packages
-  and what the visitor typed or picked play as before. The player page shows both modes: a
-  Trusted/Untrusted switch in its form holds for whatever plays next — a typed URL, a picked
-  file, a sample — and changing it plays the current package again in the other mode. A `?src=`
+  the frame's `img-src *`, and `connect-src 'self'` does not stop it. So the app and the cmi5 page
+  play every package `untrusted`, a picked file and a link from this site too, the player page
+  starts its switch on Untrusted, and `/embed` plays a package from another origin `untrusted`
+  (the invariant *An untrusted package plays as data*), with the library pack — the site's own
+  copy, the parts it needs. The app and the cmi5 page ask, naming where the package is from, only
+  when it is refused for needing its own copy of a library (`missingLibraries.carried`); the
+  click plays it trusted. The player page shows both modes: a Trusted/Untrusted switch in its
+  form holds for whatever plays next — a typed URL, a picked file, a sample — and changing it plays
+  the current package again in the other mode. A `?src=`
   link from another site and the content-only sample set it to Untrusted, and the click that lets
   a refused link run its own code sets it to Trusted, so it always shows the mode playing; the
   status line names the mode once the content is up. Refused untrusted for needing its own code,
@@ -176,11 +177,10 @@ file.
   without its libraries gets the parts it needs with no question, and a "Newest libraries"
   switch beside the modes turns the refresh off, to show an older export as exported; the log
   lists each refreshed library, and the status line counts them. The app's list of recent files
-  reopens a link the way it first opened, untrusted if it is on another site, asking again if it
-  needs its own code. The cmi5 page covers both places a launch names the package, `?src=` and
-  `launchParameters`, since a link can carry cmi5 parameters pointing at an LMS of the
-  link-writer's own; it passes `src: false` and sets `src` itself on `initialized`. `/embed` in
-  another origin's frame plays a package as it is: its storage is partitioned by the embedding
+  reopens a link the way it first opened, untrusted, asking again if it needs its own code. The
+  cmi5 page covers both places a launch names the package, `?src=` and `launchParameters`, since a
+  link can carry cmi5 parameters pointing at an LMS of the link-writer's own; it passes
+  `src: false` and sets `src` itself on `initialized`. `/embed` in another origin's frame plays a package as it is: its storage is partitioned by the embedding
   site, so a page only reaches what was played under its own embed; framed by this origin, or
   opened on its own, it plays untrusted like the rest, and a page that passes
   `askInOwnFrame: false` — a site's own preview — plays as it is. Every check fails closed: a
@@ -284,8 +284,8 @@ file.
   `formulas.h5p`, is a Question Set with LaTeX in it written with `"stripped": true` in its
   manifest — `h5p.json` naming the main library alone, `content/`, no library folders, as h5p.com
   and h5p.org export — which the player page's sample button marked `data-untrusted` plays
-  `untrusted` against the site's pack: the one place on the site that shows the untrusted path,
-  the addon rule and the pack's MathDisplay. A sixth, `markup.h5p`, is a Column whose text holds
+  `untrusted` against the site's pack whatever the switch held: it shows the addon rule and the
+  pack's MathDisplay. A sixth, `markup.h5p`, is a Column whose text holds
   markup no H5P site would have saved: a notice pinned over the content with `position: fixed`,
   a sign-in form, a link dressed as a button. It carries its libraries and plays in whichever
   mode the player page's switch is in, so switching shows what the content check removes and

@@ -13,11 +13,12 @@ the content drew something. It is meant as the last step of a pipeline that gene
 packages; the skill in `skills/h5p-verify/` tells an agent when to run it and how to read the
 result. The package's README has every option.
 
-- `--untrusted` plays the package as a site that did not make it will,
-  [untrusted](untrusted.md), against the library pack, and lists as warnings what the content check
-  removes from each field: markup, attributes and styles by name, fields, values.
-- `--libraries pack`, or a copy of the pack's `parts/`, plays a library the package carries at the
-  pack's newer version, as a site with the pack will, and says which.
+- It plays the package as a site that did not make it will, [untrusted](untrusted.md), against the
+  library pack, and lists as warnings what the content check removes from each field: markup,
+  attributes and styles by name, fields, values. `--trusted` plays the package's own code instead,
+  as a site that made it will; `--untrusted` is still accepted and does nothing.
+- `--libraries pack`, or a copy of the pack's `parts/`, with `--trusted` plays a library the package
+  carries at the pack's newer version, as a site with the pack will, and says which.
 - Content made for a newer minor version than any source has plays at the newest older one, as the
   player does by default, with a warning for each library. `--no-downgrade-libraries` fails it
   instead.

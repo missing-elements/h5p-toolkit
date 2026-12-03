@@ -69,8 +69,8 @@ same skill builds with these tools wherever they are connected.
 - **A video on YouTube, Vimeo, Panopto or Echo360 is not downloaded.** It stays an address, which
   the player loads wherever it points, as H5P does anywhere. A YouTube or Vimeo address is sent
   to that site's oEmbed, to ask whether it has the video; Vimeo answers with its length where it has one.
-- **Nothing else.** Math is drawn by the package's own copy of MathJax, and the check and the
-  preview play the package from your computer.
+- **Nothing else.** Math is drawn by the MathJax in the installed library pack, and the check and
+  the preview play the package from your computer, untrusted, against that pack.
 
 Your app sends your conversation to its model, as it does without this server.
 

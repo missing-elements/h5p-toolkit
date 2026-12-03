@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
-import { FIXTURES, createPlayer, frameDocument, frameFetch, frameWindow, inject, messageOf, play, settle, virtualUrl, waitForSettled } from './utils'
+import { FIXTURES, UNTRUSTED, createPlayer, frameDocument, frameFetch, frameWindow, inject, messageOf, play, settle, virtualUrl, waitForSettled } from './utils'
 
 /**
  * `untrusted`: a package played as data. Its own libraries never run (the bundle's do), `content/`
@@ -16,7 +16,7 @@ type Marked = Window & {
 }
 
 const playUntrusted = async (src: string, extra: Record<string, string> = {}) => {
-  const player = createPlayer({ untrusted: '', libraries: FIXTURES.libraries, ...extra })
+  const player = createPlayer({ ...UNTRUSTED, libraries: FIXTURES.libraries, ...extra })
   const settled = waitForSettled(player)
   player.setAttribute('src', src)
   return { player, result: await settled }
@@ -111,7 +111,7 @@ describe('an untrusted package', () => {
   })
 
   it('does not play content it cannot check: a bundle without the main library\'s semantics', async () => {
-    const { player, result } = await settle(FIXTURES.untrustedMarkup, { untrusted: '', libraries: FIXTURES.librariesWithoutSemantics })
+    const { player, result } = await settle(FIXTURES.untrustedMarkup, { ...UNTRUSTED, libraries: FIXTURES.librariesWithoutSemantics })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.detail.message).toMatch(/could not be checked.*semantics\.json for H5P\.OfflineTest 1\.0/)
@@ -164,7 +164,7 @@ describe('an untrusted package', () => {
 
   it('does not say "carried" when the package does not have the library either', async () => {
     // A stripped export: nothing of its own was refused, so playing it trusted would not help.
-    const { result } = await settle(FIXTURES.needsLibraries, { untrusted: '', libraries: FIXTURES.contentOnly })
+    const { result } = await settle(FIXTURES.needsLibraries, { ...UNTRUSTED, libraries: FIXTURES.contentOnly })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.detail.missingLibraries?.carried).toBeUndefined()

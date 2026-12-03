@@ -59,7 +59,7 @@ Which libraries a package plays with: the check that it has them, the sources in
   for text holding LaTeX, is the one there is. The hub does not serve it; a site's administrator
   uploads it, and from then on `H5PCore::filterParameters` adds it as a dependency to every
   content whose parameters have a string matching the pattern (`textAddonMatches`). A content-only
-  export loses it with the rest of the list, and played `untrusted`, a full export from a site
+  export loses it with the rest of the list, and played untrusted, a full export from a site
   that had it lists it and would be refused against a pack without it. So the pack carries it
   (MathDisplay from h5p.org, MathJax in its own folder, 3 MB of the pack's 13.7), and
   `mergedManifest()` adds, last, every addon an attached bundle carries (`PackageReader.addons`,

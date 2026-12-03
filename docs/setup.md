@@ -2,21 +2,22 @@
 
 ## Which setup
 
-An H5P package is JavaScript, and the player runs it on the origin that serves the frame.
+An H5P package is JavaScript. The player plays every package as data by default, none of its own
+code running; `trusted`, for packages you made, runs that code on the origin that serves the frame.
 
 | Your site | Setup |
 |---|---|
 | Needs the element's API (results to your backend, `resume="host"`, cmi5, a file picker) and plays packages you made | **Install** |
-| Plays packages you did not make | **Install** with `untrusted` on them, or **Embed** |
-| Has signed-in users | **Embed**, from a separate domain you run, or **Install** with every package `untrusted` |
+| Plays packages you did not make | **Install**, leaving `trusted` off, or **Embed** |
+| Has signed-in users | **Embed**, from a separate domain you run, or **Install** with `trusted` on no package |
 | Cannot host a file (page builder, hosted CMS, LMS page) | **Embed** |
 
-Installed, you get the whole API, and a package played as it is runs as your site. Embedded, the
-player page that [`@missing-elements/h5p-embed`](https://github.com/missing-elements/h5p-toolkit/tree/main/packages/embed#readme)
+Installed, you get the whole API. A package plays as data, none of its own code running and its
+content checked, as an H5P plugin checks an author's upload, unless you set `trusted`, which runs
+its code as your site: [Packages you did not make](untrusted.md). Embedded, the player page that
+[`@missing-elements/h5p-embed`](https://github.com/missing-elements/h5p-toolkit/tree/main/packages/embed#readme)
 writes is framed from a domain that holds nothing else, so a package never sees your site's
-cookies, storage or page, and you get its results as relayed xAPI. `untrusted` plays a package as
-data, none of its own code running and its content checked, as an H5P plugin checks an author's
-upload: [Packages you did not make](untrusted.md).
+cookies, storage or page, and you get its results as relayed xAPI.
 
 ## Requirements
 
@@ -53,7 +54,7 @@ packages' `dist/` as under *Install without a build step*, and set `sw` and `ass
 Rollup with `@web/rollup-plugin-import-meta-assets` stops at the element's default
 `frame-assets/` URL.
 
-For [`libraries="pack"`](libraries.md) served from your own site rather than jsDelivr, install
+For [the library pack](libraries.md) served from your own site rather than jsDelivr, install
 `@missing-elements/h5p-libraries` too and hand over its `pack` export, which the bundler emits as
 one asset per library:
 
@@ -73,8 +74,8 @@ have not been tried.
 ## Install without a build step
 
 Copy the files onto your own site, so that nothing a learner's browser loads comes from anyone
-else's server; npm is only how you get them. `public/` stands for the folder your site is served
-from:
+else's server, the library pack included once you copy it below; npm is only how you get them.
+`public/` stands for the folder your site is served from:
 
 ```bash
 npm install @missing-elements/h5p-offline-player @missing-elements/h5p-runtime
@@ -88,8 +89,9 @@ cp -r node_modules/@missing-elements/h5p-runtime/dist public/h5p-player/frame-as
 ```
 
 The element finds the Service Worker and the runtime beside its own script, so it needs no other
-attribute. For `libraries="pack"`, copy the library pack too, with the list of its libraries'
-licences, and name its folder with `pack-base="/h5p-libraries/"`:
+attribute. A package's libraries come from the pack, which loads from jsDelivr. To serve it from
+your site, copy it too, with the list of its libraries' licences, and name its folder with
+`pack-base="/h5p-libraries/"`:
 
 ```bash
 npm install @missing-elements/h5p-libraries

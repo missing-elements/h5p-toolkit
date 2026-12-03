@@ -5,7 +5,7 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
 ## Invariants
 
 - **What a load asked for is the load's, not the package's.** The `packages` row is keyed by
-  `pkgId`, a hash of the source, so it cannot hold what one load asked for (`untrusted`, the
+  `pkgId`, a hash of the source, so it cannot hold what one load asked for (the trust mode, the
   language, the display options, the frame assets, `allow-origins`, the attached bundle): two
   players of one URL, on one page or in two tabs, would get whichever registered last. The element
   makes a random key per load (`loadKey`) and registers with it; the worker keeps the load's

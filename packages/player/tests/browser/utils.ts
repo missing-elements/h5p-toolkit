@@ -129,13 +129,20 @@ export function waitForSettled(player: H5PPlayerElement, timeoutMs = 30_000): Pr
   })
 }
 
-export function createPlayer(attributes: Record<string, string> = {}): H5PPlayerElement {
+/** For `createPlayer`: plays the fixture untrusted, which every page does but these tests'. */
+export const UNTRUSTED = { trusted: null }
+
+/**
+ * Mounts a player, `trusted` unless a test passes `UNTRUSTED`: the fixtures' content type is in no
+ * pack, so a fixture plays with its own copy. An attribute set to `null` is left off.
+ */
+export function createPlayer(attributes: Record<string, string | null> = {}): H5PPlayerElement {
   document.body.innerHTML = ''
 
   const player = document.createElement('h5p-player') as H5PPlayerElement
   player.style.height = '400px'
-  for (const [name, value] of Object.entries(attributes)) {
-    player.setAttribute(name, value)
+  for (const [name, value] of Object.entries({ trusted: '', ...attributes })) {
+    if (value !== null) player.setAttribute(name, value)
   }
   document.body.append(player)
 
@@ -146,7 +153,7 @@ export function createPlayer(attributes: Record<string, string> = {}): H5PPlayer
  * Mounts a player, gives it `src` and waits for the load to settle either way. `prepare` runs
  * between the mount and the `src`, for a listener needed before the load starts.
  */
-export async function settle(src: string, attributes: Record<string, string> = {}, prepare?: (player: H5PPlayerElement) => void, timeoutMs = 30_000) {
+export async function settle(src: string, attributes: Record<string, string | null> = {}, prepare?: (player: H5PPlayerElement) => void, timeoutMs = 30_000) {
   const player = createPlayer(attributes)
   prepare?.(player)
   const settled = waitForSettled(player, timeoutMs)
@@ -155,7 +162,7 @@ export async function settle(src: string, attributes: Record<string, string> = {
 }
 
 /** Mounts a player, waits for it to play, and fails the test with the player's own error if not. */
-export async function play(src: string, attributes: Record<string, string> = {}) {
+export async function play(src: string, attributes: Record<string, string | null> = {}) {
   const { player, result } = await settle(src, attributes)
   if (!result.ok) {
     expect.fail(`${src} failed to play: ${result.detail.code} — ${result.detail.message}`)

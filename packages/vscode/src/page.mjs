@@ -61,7 +61,7 @@ export function viewPage(settings) {
       if (settings.lang) player.setAttribute('lang', settings.lang)
       // An attribute, as the rest: this runs before the module defines the element, and a property
       // set now would stay on it, in front of the element's own, which reads the attribute.
-      if (settings.untrusted) player.setAttribute('untrusted', '')
+      if (!settings.untrusted) player.setAttribute('trusted', '')
 
       // Media VS Code 1.143 on macOS fails: \`mp4\` plays without sound; \`webm\`, \`aac\`, \`youtube\` not at all.
       // Read from the content's parameters, as it says yes to every type asked, so a hidden slide counts.
@@ -109,7 +109,7 @@ export function viewPage(settings) {
           downgraded: downgradedLibraries || [],
           media: unplayableMedia(),
           // The attribute, which is what the element plays by.
-          untrusted: player.hasAttribute('untrusted')
+          untrusted: !player.hasAttribute('trusted')
         })
       })
       player.addEventListener('error', (event) => {

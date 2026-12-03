@@ -50,26 +50,29 @@ within fourteen days, and keep you informed while a fix is investigated.
 ## Scope
 
 This project processes arbitrary H5P archives, which can contain JavaScript.
-The relevant security boundary depends on how the player is deployed:
+A package plays untrusted, without its own scripts, unless the page sets
+`trusted`. The relevant security boundary depends on how the player is
+deployed:
 
 - The player validates archive entry names and serves entries through a
   Service Worker virtual file server.
 - H5P content runs in a same-origin frame. That isolates styling and globals,
-  but it does **not** isolate a package played as it is from other data on the
+  but it does **not** isolate a package played `trusted` from other data on the
   same origin: its own scripts run there.
-- A package played `untrusted` runs none of its own scripts. Its library
-  folders and every file in `content/` outside H5P's content file types are
-  withheld, its libraries come only from the bundle the host chose, every file
-  is served with `nosniff`, the frame's script policy names exact paths, and
-  its content is checked against each library's `semantics.json`, as the H5P
-  plugins check an upload. [docs/untrusted.md](./docs/untrusted.md) says what
-  it covers and what it does not.
-- Hosts that play packages they did not make should play them `untrusted`. A
-  site with signed-in users should also, or instead, put the player on a
-  dedicated origin (the Embed setup).
+- A package played untrusted, which is the default, runs none of its own
+  scripts. Its library folders and every file in `content/` outside H5P's
+  content file types are withheld, its libraries come only from the pack or
+  the bundle the host chose, every file is served with `nosniff`, the frame's
+  script policy names exact paths, and its content is checked against each
+  library's `semantics.json`, as the H5P plugins check an upload.
+  [docs/untrusted.md](./docs/untrusted.md) says what it covers and what it
+  does not.
+- Hosts that play packages they did not make should leave `trusted` off, as it
+  is by default. A site with signed-in users should also, or instead, put the
+  player on a dedicated origin (the Embed setup).
 - The generated frame Content Security Policy limits resource origins, but it
-  cannot make a package's own JavaScript safe when the package plays as it is;
-  that is what `untrusted` withholds.
+  cannot make a package's own JavaScript safe when the package plays
+  `trusted`; the default withholds it.
 
 The author package and the MCP server build packages from a source that a
 model may have written:
@@ -97,7 +100,7 @@ Reports are particularly helpful for issues such as:
 
 - archive path traversal, package-to-package data exposure, or virtual-route
   access outside the intended package;
-- under `untrusted`: any script of the package's own that runs, a file served
+- played untrusted, the default: any script of the package's own that runs, a file served
   that should have been withheld, or content that should have been removed by
   the content check reaching the page;
 - bypasses of the frame CSP, origin checks, message authentication, or
@@ -115,10 +118,10 @@ Reports are particularly helpful for issues such as:
   verifier, author package, MCP server, cmi5 package, embed site writer, demo,
   or installable app.
 
-A malicious H5P archive executing its own bundled JavaScript when it plays as
-it is, is an expected property of H5P, not by itself a vulnerability. It
-becomes a security issue when that code escapes the documented deployment
-boundary or gains access it should not have, and under `untrusted` it is one
+A malicious H5P archive executing its own bundled JavaScript when the page
+sets `trusted`, is an expected property of H5P, not by itself a vulnerability.
+It becomes a security issue when that code escapes the documented deployment
+boundary or gains access it should not have, and played untrusted it is one
 whenever it runs at all. The known limit in Firefox, described in
 docs/untrusted.md, is not a vulnerability by itself.
 

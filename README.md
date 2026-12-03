@@ -33,14 +33,15 @@ The tools named `h5p-…` are on npm as `@missing-elements/h5p-…`, and each na
 - **Package:** a `.h5p` file, not an npm package: a zip of the content and, usually, its
   *libraries*, the code of its content types. Exports from h5p.com and h5p.org often leave the
   libraries out.
-- **Library pack:** the libraries of every content type the H5P hub serves. With
-  `libraries="pack"`, the player downloads those a package lacks, and newer versions of those it
-  carries.
+- **Library pack:** the libraries of every content type the H5P hub serves. By default the player
+  takes a package's libraries from it; with `trusted` and `libraries="pack"`, those a package
+  lacks, and newer versions of those it carries.
 - **Runtime:** the H5P core, which runs the content in the player's frame. It is an npm package of
   its own because it is GPL-3.0 and the player is MIT.
-- **`untrusted`:** played as it is, a package's code runs as your site. `untrusted` runs none of
-  it: the libraries come from the pack, or a bundle you name, and the content is checked as the
-  H5P plugins for Moodle, WordPress and Drupal check an upload.
+- **Untrusted, the default:** played as it is, a package's code would run as your site. So a package
+  plays as data: none of its own code runs, the libraries come from the pack, or a bundle you name,
+  and the content is checked as the H5P plugins for Moodle, WordPress and Drupal check an upload.
+  **`trusted`** plays a package as it is, with its own code, as your site: only for packages you made.
 
 ## Quick start
 
@@ -67,9 +68,10 @@ player.addEventListener('xapi', (e) => console.log(e.detail.statement)) // resul
 
 - The page must be on `https://` or `localhost`, and a package on another origin needs CORS
   headers on its host.
-- An export without its libraries needs `libraries="pack"` on the element.
-- Play a package you did not make with `untrusted`. On a site with signed-in users, play every
-  package `untrusted`, or embed the player from a separate domain with `h5p-embed`.
+- **Packages play safely by default,** whoever made them: none of their own code runs, and an
+  export without its libraries gets them from the library pack. Add `trusted` only for a package
+  you made, to play it with its own code. On a site with signed-in users, keep `trusted` off, or
+  embed the player from a separate domain with `h5p-embed`.
 
 [Setting up the player](docs/setup.md) covers pages without a bundler, other bundlers, and the
 choice between installing and embedding. [The element's API](docs/api.md) lists every attribute,
@@ -105,12 +107,14 @@ They need Node 22 or later, and `h5p-verify` a Chromium-based browser such as Ch
 
 ## Why this one
 
+- **Safe by default.** Every package plays as data: none of its own code runs on your site, and its
+  content is checked as an H5P plugin checks an upload. [`trusted`](docs/untrusted.md) is the
+  exception, for packages you made.
 - **No H5P server anywhere.** A `.h5p` plays from a URL on static hosting, with nothing unzipped
   and no backend. [The comparison](https://h5p-offline-player.vercel.app/demo/compare.html) goes
   through h5p-standalone, Lumi, h5p.com and the H5P plugins.
 - **It plays the files people actually have:** exports without their libraries, against the
-  [library pack](docs/libraries.md), and packages you did not make,
-  [`untrusted`](docs/untrusted.md).
+  [library pack](docs/libraries.md), and packages you did not make.
 - **What a model builds is checked.** `h5p-author` writes a package that carries its libraries,
   which Moodle accepts as an upload, and `h5p-verify` plays it in the real H5P runtime in a
   headless browser before anyone hands it over.

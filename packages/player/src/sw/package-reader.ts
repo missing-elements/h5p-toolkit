@@ -715,7 +715,7 @@ export class PackageReader {
     const missing = this.missingLibraries()
     if (!missing) return
 
-    throw new PlayerError('bad-archive', explainMissingLibraries(missing), {
+    throw new PlayerError('bad-archive', explainMissingLibraries(missing, this.untrusted), {
       missingLibraries: missing
     })
   }
@@ -1024,18 +1024,27 @@ export function describeMissingLibraries(
   }
 }
 
-export function explainMissingLibraries(missing: MissingLibraries): string {
+/** Why a package cannot play for want of libraries; `untrusted`, whose sources are `libraries` alone. */
+export function explainMissingLibraries(missing: MissingLibraries, untrusted = false): string {
   if (missing.folders.length === 0) {
     return 'h5p.json lists no preloadedDependencies, so there is nothing to run'
   }
 
   const names = missing.folders.join(', ')
+  const them = missing.folders.length === 1 ? 'it' : 'them'
 
   if (missing.carried) {
     return (
       `This package is played untrusted, so its own copy of ${names} does not run, and the ` +
-      `library sources do not have ${missing.folders.length === 1 ? 'it' : 'them'}. Play it trusted only if you trust ` +
+      `library sources do not have ${them}. Play it trusted only if you trust ` +
       `where it came from.`
+    )
+  }
+
+  if (untrusted) {
+    return (
+      `The library sources do not have ${names}, and the package does not carry ${them} either. ` +
+      `Name a source that has ${them} in the "libraries" attribute, or re-export the package with ${them} and play it trusted.`
     )
   }
 

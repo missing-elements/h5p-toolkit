@@ -3,13 +3,13 @@
 The content runs under a generated Content Security Policy. Images, media and frames are open to
 any origin. Scripts and script requests are narrower:
 
-| | Played as it is | `untrusted` |
+| | Default: untrusted | `trusted` |
 |---|---|---|
-| Scripts | Same origin; MathJax's CDNs (jsDelivr, cdnjs); Google's WebFont loader; the YouTube, Vimeo and Panopto player APIs; and, by path, the endpoints Timeline reads its Wikipedia, Vimeo, SoundCloud and Flickr items from | Exact paths only: the package's own path, which serves library code only from the `libraries` bundle; the runtime's files and your `custom-js`, each by exact URL; the player APIs and Timeline endpoints, each by path |
+| Scripts | Exact paths only: the package's own path, which serves library code only from the `libraries` bundle; the runtime's files and your `custom-js`, each by exact URL; the player APIs and Timeline endpoints, each by path | Same origin; MathJax's CDNs (jsDelivr, cdnjs); Google's WebFont loader; the YouTube, Vimeo and Panopto player APIs; and, by path, the endpoints Timeline reads its Wikipedia, Vimeo, SoundCloud and Flickr items from |
 | Requests from script | Same origin, and by path the oEmbed record Vimeo's player reads before it can start | The same |
 
 The origins of your `runtime` or `assets-base`, `custom-js` and `custom-css` are added to the
-directives they load under; played `untrusted`, their scripts are allowed by exact URL, not by
+directives they load under; played untrusted, the default, their scripts are allowed by exact URL, not by
 origin. For any other origin the list cannot know about, such as a tenant's
 Panopto or Echo360 server or an in-house CDN, `allow-origins` adds it to the script, style, font
 and connect directives:
@@ -27,7 +27,7 @@ One content type is refused with it: AR Scavenger injects A-Frame and AR.js as i
 its own making, so it shows its title and nothing more. See [Troubleshooting](troubleshooting.md).
 
 **`'unsafe-eval'` is allowed**, because packages that bundle EmbeddedJS render nothing without it.
-Played as it is, it adds no reach: the package's own scripts already run as `'self'`.
+Played `trusted`, it adds no reach: the package's own scripts already run as `'self'`.
 
 ## An untrusted package
 

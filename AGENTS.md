@@ -68,7 +68,7 @@ The player, by area:
 - [The frame and the runtime](design/frame.md): the frame document, the boot route, the runtime package.
 - [Results and saved state](design/results.md): statements and `revision`, `finished`, `resume`.
 - [The element](design/element.md): loads, the worker's registration and upgrade, the events, the box.
-- [Untrusted packages and security](design/security.md): entry names, `untrusted`, the content check, the frame's policy and messages.
+- [Untrusted packages and security](design/security.md): entry names, `trusted`, the content check, the frame's policy and messages.
 
 Across the repository: build shape, types, publishing and Node versions (22 LTS or 24 LTS) in
 [`design/build.md`](design/build.md), with the two rules for writing: **a comment is two lines at

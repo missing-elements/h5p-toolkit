@@ -135,12 +135,12 @@ exports.run = async function run() {
     return outcome
   }
 
-  await test('a package plays: the demo quiz reaches ready, with its title, trusted', async () => {
+  await test('a package plays: the demo quiz reaches ready, with its title, untrusted', async () => {
     const state = await open(vscode.Uri.joinPath(content, 'quiz.h5p'))
     assert.equal(state.type, 'ready', state.message)
     assert.equal(state.title, 'Do you know what just happened?')
     assert.equal(state.mainLibrary, 'H5P.QuestionSet')
-    assert.equal(state.untrusted, false)
+    assert.equal(state.untrusted, true)
     assert.deepEqual(state.media, [])
   })
 
@@ -165,28 +165,28 @@ exports.run = async function run() {
     assert.equal((await again).type, 'ready')
   })
 
-  await test('with h5pPreview.untrusted on, a package plays untrusted', async () => {
+  await test('with h5pPreview.trusted on, a package plays with its own code', async () => {
     const settings = vscode.workspace.getConfiguration('h5pPreview')
-    await settings.update('untrusted', true, vscode.ConfigurationTarget.Global)
+    await settings.update('trusted', true, vscode.ConfigurationTarget.Global)
     try {
       const state = await open(vscode.Uri.joinPath(content, 'markup.h5p'))
       assert.equal(state.type, 'ready', state.message)
-      assert.equal(state.untrusted, true)
+      assert.equal(state.untrusted, false)
     } finally {
-      await settings.update('untrusted', undefined, vscode.ConfigurationTarget.Global)
+      await settings.update('trusted', undefined, vscode.ConfigurationTarget.Global)
     }
   })
 
-  await test('turning the setting on plays an open preview again, untrusted', async () => {
+  await test('turning the setting on plays an open preview again, trusted', async () => {
     const uri = vscode.Uri.joinPath(content, 'quiz.h5p')
-    assert.equal((await open(uri)).untrusted, false)
+    assert.equal((await open(uri)).untrusted, true)
     const again = next(uri, (state) => state.type === 'ready')
     const settings = vscode.workspace.getConfiguration('h5pPreview')
-    await settings.update('untrusted', true, vscode.ConfigurationTarget.Global)
+    await settings.update('trusted', true, vscode.ConfigurationTarget.Global)
     try {
-      assert.equal((await again).untrusted, true)
+      assert.equal((await again).untrusted, false)
     } finally {
-      await settings.update('untrusted', undefined, vscode.ConfigurationTarget.Global)
+      await settings.update('trusted', undefined, vscode.ConfigurationTarget.Global)
     }
   })
 

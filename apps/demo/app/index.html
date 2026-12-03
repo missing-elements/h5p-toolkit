@@ -82,12 +82,12 @@
       <div role="status" aria-live="polite">
         <p class="message" id="message" hidden></p>
       </div>
-      <!-- A link's ?src= on another site plays untrusted, and asks only when it needs its own
-           code: see foreignHost in app.js. -->
+      <!-- Every package plays untrusted, a file or a link, and asks only when it needs its own
+           code: see askToTrust in app.js. -->
       <p class="message warning" id="confirm-src" hidden>
-        <span>This package from <strong class="host"></strong> plays only with its own scripts. They
-        would run on this site and could read what other packages saved in this browser. Open it
-        only if you trust that site.</span>
+        <span>The package <strong class="host"></strong> plays only with its own scripts. They would
+        run on this site and could read what other packages saved in this browser. Open it only if
+        you trust where it came from.</span>
         <button type="button" id="confirm-open">Open with its own scripts</button>
       </p>
 
@@ -160,7 +160,7 @@
 
         <h3>What it keeps on this device, and what it does not</h3>
         <ul class="list">
-          <li>Where you were. The content saves its own state (the slide or chapter reached, the answers so far, the position in a video) in this browser's storage, on this device only. Open the same file again (same name, size and date) and it picks up there. <strong>Start over</strong>, the circular arrow at the top, forgets it: press it first on a shared device, or the next person finds where the last one left off. The app sends none of it anywhere. A package's own scripts can read it, though, including what other packages saved here, so a package from another site's link plays without its own scripts, and the app asks before running them. Open only packages you trust.</li>
+          <li>Where you were. The content saves its own state (the slide or chapter reached, the answers so far, the position in a video) in this browser's storage, on this device only. Open the same file again (same name, size and date) and it picks up there. <strong>Start over</strong>, the circular arrow at the top, forgets it: press it first on a shared device, or the next person finds where the last one left off. The app sends none of it anywhere. A package's own scripts can read it, though, including what other packages saved here, so every package plays without its own scripts, and the app asks before running them. Open only packages you trust.</li>
           <li>The files you opened. The list of recent files names each one and when it was opened, and unless the app was installed from Chrome or Edge on the desktop, it holds a copy of each file, its size beside it. Remove a file from the list, or clear the list, and the copy goes with it; on a shared device, clear it before you hand the device on. Like the saved state, it stays on this device, and a package's own scripts can read it.</li>
           <li>Not results. The scores and completions the content reports as xAPI statements are neither stored on this device nor sent anywhere, so nothing here is a record that a course was completed.</li>
           <li>For results that are recorded — a class, a course, a compliance record — wrap the file as a <a href="https://github.com/missing-elements/h5p-toolkit/tree/main/packages/embed#a-scorm-package-for-an-lms" rel="noopener">SCORM package</a> for your LMS, which Moodle, ILIAS, OpenOLAT and Chamilo grade, or use the <a href="/demo/setup.html">player component</a> on a site that sends its xAPI statements to an LRS or an LMS.</li>

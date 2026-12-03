@@ -30,15 +30,15 @@ const SETTLE_MS = 500
  */
 
 /**
- * The mode a preview starts in: the settings, except that Restricted Mode plays everything
- * untrusted.
+ * The mode a preview starts in: untrusted unless `h5pPreview.trusted` is on, and always untrusted
+ * in Restricted Mode.
  */
 function defaults() {
   const settings = vscode.workspace.getConfiguration('h5pPreview')
   const restricted = !vscode.workspace.isTrusted
   return {
     restricted,
-    untrusted: restricted || settings.get('untrusted', false),
+    untrusted: restricted || !settings.get('trusted', false),
     newest: settings.get('newestLibraries', true)
   }
 }
@@ -229,7 +229,7 @@ export class Previews {
         file: copy ? copy.file : target.fsPath,
         roots: this.roots,
         libraries: this.packDir,
-        untrusted: restricted || mode.untrusted,
+        trusted: !(restricted || mode.untrusted),
         refreshLibraries: mode.newest
       })
       this.browsers.add(preview.close)
