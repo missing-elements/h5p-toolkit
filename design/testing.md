@@ -163,7 +163,7 @@ below says that each of the pack's types starts; a journey says that one of them
 - **A journey is written from the content type's own script, read first.** What a type scores,
   what a wrong answer costs, when it offers Retry and what it saves are in its script, not in the
   labels of its fields, and each case names one of them: "takes a point off for each wrong answer,
-  and never goes below nothing". Seven things only the scripts said: Question Set offers Finish
+  and never goes below nothing". Nine things only the scripts said: Question Set offers Finish
   only once every question has an answer; True/False unchecks an answer in a timeout of its own;
   an Interactive Video reports a result only on Submit, on a submit screen that H5P's editor gives
   a new video (#317) and a video with no question never shows, and counts an answer chosen but
@@ -171,11 +171,14 @@ below says that each of the pack's types starts; a journey says that one of them
   without one: where the author hid it, or in a deck with no task; Drag and Drop takes a point
   off for an element that belongs in no zone wherever it is dropped, and counts an element with
   endless copies once for each zone it belongs in; Column reports only once every task on it has
-  a result, then again each time one is checked, and never for a page with no task; and
+  a result, then again each time one is checked, and never for a page with no task;
   Interactive Book counts a chapter done once each of its tasks has an answer, checked or not, and
   reports its own result only from Submit Report on its summary, which it offers only where the
-  host takes reports (`reporting`). A book's chapter slides in, and a press during that is
-  ignored, so a case waits for the page to stand still before it turns one.
+  host takes reports (`reporting`); Image Hotspots lays a spot's words over the other spots, so
+  one is open at a time; and Dialog Cards, in repetition, brings into the next round every card
+  got wrong and half of those got right once. What slides is waited for: a book's chapter, a
+  spot's words (300 ms, its spot deaf till then) and the card before the one in front, whose own
+  Turn is still on the page.
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its
@@ -207,7 +210,7 @@ below says that each of the pack's types starts; a journey says that one of them
 
 Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10,
 Question Set 1.21, Course Presentation 1.27, Interactive Video 1.28, Drag and Drop 1.15,
-Column 1.22 and Interactive Book 1.15.
+Column 1.22, Interactive Book 1.15, Image Hotspots 1.11, Accordion 1.0 and Dialog Cards 1.9.
 
 ## The content-type sweep
 
