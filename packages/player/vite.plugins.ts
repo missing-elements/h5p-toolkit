@@ -258,6 +258,41 @@ function compressingHostHandler(dirs: readonly string[]): Connect.NextHandleFunc
   }
 }
 
+/**
+ * `/redirect/<fixture>?to=<origin>` answers with a redirect to the same fixture on `to`, a loopback
+ * origin, where it is served as a host with `Range` and open CORS serves it; without `to`, at once.
+ */
+function redirectingHostHandler(dirs: readonly string[]): Connect.NextHandleFunction {
+  const prefix = '/redirect/'
+
+  return (req, res, next) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const name = fixtureName(url.pathname, prefix)
+    if (!name) return next()
+    res.setHeader('access-control-allow-origin', '*')
+    res.setHeader('cache-control', 'no-store')
+    const to = url.searchParams.get('to')
+    if (to !== null) {
+      // Loopback only: the dev server is no open redirect.
+      if (!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(to)) {
+        res.statusCode = 400
+        return res.end()
+      }
+      res.statusCode = 302
+      res.setHeader('location', `${to}${prefix}${name}`)
+      return res.end()
+    }
+    archivePath(dirs, name).then((path) => readFile(path)).then(
+      (body) => {
+        res.setHeader('content-type', 'application/octet-stream')
+        res.setHeader('accept-ranges', 'bytes')
+        answerRange(req.headers.range, res, body)
+      },
+      () => noSuchFixture(res)
+    )
+  }
+}
+
 /** Answers `rangeHeader` from `body` as a host that honours `Range` does: 200, 206 or 416. */
 function answerRange(rangeHeader: string | undefined, res: ServerResponse, body: Buffer): void {
   const range = parseRangeHeader(rangeHeader, body.length)
@@ -419,6 +454,7 @@ export function noRangeFixturesPlugin(dirs: readonly string[] = [PLAYER_FIXTURES
     server.middlewares.use(compressingHostHandler(dirs))
     server.middlewares.use(stallingHostHandler(dirs))
     server.middlewares.use(countingHostHandler(dirs))
+    server.middlewares.use(redirectingHostHandler(dirs))
   }
 }
 

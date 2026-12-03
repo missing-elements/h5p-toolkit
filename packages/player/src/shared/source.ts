@@ -87,13 +87,32 @@ export function insecureOnSecurePage(url: string, pageUrl: string | undefined): 
   return target.href
 }
 
+/** The origin a redirect brought `response` from, when it is not `url`'s own; else `null`. */
+export function redirectedElsewhere(response: Response, url: string): string | null {
+  if (!response.redirected || !response.url) return null
+  const to = new URL(response.url).origin
+  return to === new URL(url).origin ? null : to
+}
+
+/**
+ * Refuses a read that a redirect answered from another origin, of an archive whose probe the
+ * address's own answered: whoever redirects would choose its bytes, a trusted package's code (#340).
+ */
+export async function holdToOrigin(response: Response, source: { url: string; sameOrigin?: boolean }): Promise<void> {
+  const elsewhere = source.sameOrigin ? redirectedElsewhere(response, source.url) : null
+  if (!elsewhere) return
+  await discardBody(response)
+  throw new PlayerError('network', `${source.url} now redirects to ${elsewhere}, which it did not when the player first read it.`)
+}
+
 /**
  * Decides how an archive can be reached, with one `GET` of `Range: bytes=0-0`: a host without CORS
  * rejects it, one ignoring `Range` answers `200` (body cancelled; `HEAD` is often blocked).
  */
 export async function probeSource(
   url: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  { code = false }: { code?: boolean } = {}
 ): Promise<RemoteSourceDescriptor> {
   const scheme = unfetchableScheme(url, globalThis.location?.href)
   if (scheme) {
@@ -119,6 +138,17 @@ export async function probeSource(
   }
 
   const validator = readValidator(response)
+  const elsewhere = redirectedElsewhere(response, url)
+  // `code`, a trusted package or a bundle: another origin would choose what runs (#340).
+  if (elsewhere && code) {
+    await discardBody(response)
+    throw new PlayerError(
+      'network',
+      `${url} redirects to ${elsewhere}. A package played with its own code, and a library bundle, are read only from the origin their address names: give its address on ${elsewhere}.`
+    )
+  }
+  // Found on its own origin, every later read is held to it; one a redirect took elsewhere is untrusted.
+  const sameOrigin = elsewhere === null
 
   if (!response.ok && response.status !== 206) {
     await discardBody(response)
@@ -131,28 +161,29 @@ export async function probeSource(
 
     // `Content-Range` is not CORS-safelisted; `Content-Length` is. When the host does not expose
     // it, a second ranged request gives the size from `Content-Length` instead.
-    const resolved = size ?? (await sizeFromOpenRange(url, signal))
+    const resolved = size ?? (await sizeFromOpenRange(url, signal, sameOrigin))
     if (resolved === null) {
       // Range works but the length is unknowable, so the central directory cannot be found from
       // the end. Download it instead.
-      return { type: 'chunked', url, size: null, validator }
+      return { type: 'chunked', url, size: null, validator, sameOrigin }
     }
 
-    return { type: 'range-http', url, size: resolved, validator }
+    return { type: 'range-http', url, size: resolved, validator, sameOrigin }
   }
 
   // Status 200 to a Range request: the host ignores Range and sent the whole archive.
   const declared = response.headers.get('content-length')
   await discardBody(response)
-  return { type: 'chunked', url, size: declared ? Number(declared) : null, validator }
+  return { type: 'chunked', url, size: declared ? Number(declared) : null, validator, sameOrigin }
 }
 
 /**
  * The size, for a host hiding `Content-Range`: `Content-Length` of a `206` to `Range: bytes=0-`.
  * Not a plain `GET`: gzipping hosts (GitHub Pages) report the compressed size; a `Range` avoids it.
  */
-async function sizeFromOpenRange(url: string, signal?: AbortSignal): Promise<number | null> {
+async function sizeFromOpenRange(url: string, signal: AbortSignal | undefined, sameOrigin: boolean): Promise<number | null> {
   const response = await fetch(url, { headers: { Range: 'bytes=0-' }, signal, cache: 'no-store' })
+  await holdToOrigin(response, { url, sameOrigin })
   const length = response.headers.get('content-length')
   await discardBody(response)
   if (!response.ok) return null
@@ -241,6 +272,7 @@ class RangeHttpHandle implements SourceHandle {
       cache: 'no-store',
       signal
     })
+    await holdToOrigin(response, this.descriptor)
     if (response.status !== 206 && response.status !== 200) {
       await discardBody(response)
       // A `PlayerError` is final; anything else `resilientStream` retries. A status that can change

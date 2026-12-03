@@ -990,7 +990,7 @@ export class H5PPlayerElement extends HTMLElement {
     try {
       let descriptor: RemoteSourceDescriptor
       try {
-        descriptor = step(await probeSource(url, signal))
+        descriptor = step(await probeSource(url, signal, { code: true }))
       } catch (error) {
         if (signal.aborted) throw error
         // Source unreachable, but a bundle downloaded from it earlier serves as well: an installed
@@ -1014,7 +1014,8 @@ export class H5PPlayerElement extends HTMLElement {
         type: 'chunked',
         url,
         size: descriptor.size,
-        validator: descriptor.validator
+        validator: descriptor.validator,
+        sameOrigin: descriptor.sameOrigin
       }
 
       step(await this.send({
@@ -1079,7 +1080,7 @@ export class H5PPlayerElement extends HTMLElement {
     if (!src) throw new PlayerError('network', 'No src or file was set')
 
     const url = new URL(src, location.href).href
-    const descriptor = await probeSource(url, signal)
+    const descriptor = await probeSource(url, signal, { code: this.trusted })
     return { descriptor, pkgId: await remotePkgId(url, descriptor.validator) }
   }
 

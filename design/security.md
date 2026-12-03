@@ -113,6 +113,17 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   in sub-content, through the fixture content type's `.html()`, untrusted and trusted, and refuses
   it against `libraries-without-semantics.h5p`; the runtime's `content-check.test.ts` holds the
   rules.
+- **What runs is read from the origin its address names** (#340). `trusted` and `libraries` vouch
+  for an address, and `fetch` follows redirects, so a redirect would let another origin choose the
+  code. The probe of a trusted package and of a bundle (`probeSource` with `code`) refuses a
+  response that `Response.redirected` and `Response.url` say came from another origin, naming
+  both; a redirect within the origin is followed. A probe the address's own origin answered marks
+  the descriptor `sameOrigin`, and every later read holds to it (`holdToOrigin`): the worker's range
+  reads and the Jobs worker's download. The mark is the address's, not the load's, so two loads of
+  one package in both modes agree. An untrusted package found elsewhere is unmarked and follows
+  redirects as before, since its code does not run. The pack's parts need no mark: each is checked
+  against the index's hash. `tests/browser/redirects.test.ts` follows real redirects to the test
+  server's loopback address, and `source-probe.test.ts` one that changes during a load.
 - **The frame CSP's runtime allowlist is written without schemes.** `RUNTIME_ALLOWLIST` in
   `frame-document.ts` names the origins real content types reach at runtime. A scheme-less
   host-source is matched against the page's own scheme, so an https frame accepts only https
