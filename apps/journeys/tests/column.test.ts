@@ -64,7 +64,8 @@ describe('Column', () => {
     // Each question's own answer names the page as what it is a part of.
     const page = statements.find((statement) => statement.verb.id.endsWith('/completed'))?.object?.id
     const answered = statements.filter((statement) => statement.verb.id.endsWith('/answered'))
-    expect(page).toEqual(expect.any(String))
+    // An xAPI activity id is an address: none, or an empty one, would let the parents match vacuously.
+    expect(page).toMatch(/^https?:\/\/\S+$/)
     expect(answered.map((statement) => statement.context?.contextActivities?.parent?.[0].id)).toEqual([page, page])
   })
 
