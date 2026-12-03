@@ -32,6 +32,8 @@ pnpm demo:og           # re-render the social card, apps/demo/demo/og-image.png
 pnpm demo:icons        # re-render the installable app's icons, apps/demo/app/icons/
 pnpm demo:screenshots  # re-render the app's install-dialog screenshots, apps/demo/app/screenshots/,
                        # from the built site: after pnpm build:demo
+pnpm demo:media        # re-render the README's pictures of the site's pages, docs/media/, from the
+                       # built site too
 pnpm libraries         # rebuild packages/libraries from the H5P hub; before a release, and every
                        # Monday by .github/workflows/libraries.yml, which opens a PR when a library changed
 pnpm l10n              # take the core's translations from Moodle's language packs again, into

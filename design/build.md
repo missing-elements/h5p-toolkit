@@ -178,6 +178,12 @@ people integrating the packages: what to do and what happens, with no history an
 this folder. Every claim is checked by running the command or reading the source; where a doc looks
 wrong, the code settles it, never a comment or this folder's account of it.
 
+**The README shows the product in pictures, each one re-made when what it shows changes.** They are
+in `docs/media/`. Those of the site's pages, `player.png` and `scorm.png`, are rendered from the
+built site by `pnpm demo:media`. Those of a chat app, `chat-*`, are captures made by hand, since a
+chat cannot be scripted, cut down to the conversation so that no account shows. The offline app's
+and the extension's are the ones their own commands render.
+
 ## Publishing and Node versions
 
 **The packages are published from CI, by trusted publishing** (#246). `publish.yml` is run by hand
