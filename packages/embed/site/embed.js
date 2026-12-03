@@ -20,15 +20,17 @@ const PACK_CDN_ORIGIN = 'https://cdn.jsdelivr.net'
  * @param {string | null} [options.librariesPack] the URL of a whole `libraries.h5p` on this site,
  *   for a page written before the pack was split: played as any bundle, with no refresh
  * @param {string[] | null} [options.packages] the other origins packages and bundles may come from;
- *   `null` plays any, one from another origin `untrusted` when the storage is this origin's
- * @param {string | null} [options.defaultLibraries] the `libraries` value for an address with none,
- *   so a snippet without `&libraries=` plays an export that has none; `&libraries=none` opts out
+ *   `null` plays any
+ * @param {string[] | null} [options.trusted] the origins whose packages play with their own code,
+ *   `self` for this page's own; every other package plays untrusted, with this site's libraries
+ * @param {string | null} [options.defaultLibraries] an untrusted package's sources, in place of the
+ *   pack, and a trusted one's when its address names none; `&libraries=none` opts that one out
  * @param {H5PPlayerElement['runtime']} [options.runtime] the `runtime` export of `@missing-elements/h5p-runtime`,
  *   for a page that bundles the element; without it the element looks for `frame-assets/` beside itself
- * @param {boolean} [options.askInOwnFrame] whether a foreign package plays `untrusted` when this
- *   origin frames the page, sharing its storage; a preview of a chosen package passes `false`
+ * @param {boolean} [options.askInOwnFrame] whether to ask, where this page's own origin frames it,
+ *   before a package plays with its own code; a preview of a package the visitor chose passes `false`
  */
-export function startEmbed({ packBase = null, pack = null, librariesPack = null, packages = null, defaultLibraries = null, runtime = null, askInOwnFrame = true } = {}) {
+export function startEmbed({ packBase = null, pack = null, librariesPack = null, packages = null, trusted = null, defaultLibraries = null, runtime = null, askInOwnFrame = true } = {}) {
   const params = new URLSearchParams(location.search)
   const player = /** @type {H5PPlayerElement} */ (document.querySelector('h5p-player'))
   // Before `src`: the element resolves the runtime's files, and reads where the pack is, when a
@@ -304,26 +306,13 @@ export function startEmbed({ packBase = null, pack = null, librariesPack = null,
    * @param {string | undefined} libraries
    */
   const start = (value, libraries) => {
+    // Removed for none: an untrusted start set the site's sources, which a trusted one does not take.
     if (libraries) player.setAttribute('libraries', libraries)
+    else player.removeAttribute('libraries')
     if (params.get('preload') === 'auto') player.setAttribute('preload', 'auto')
     applyOptions()
     startedAt = performance.now()
     player.setAttribute('src', value)
-  }
-
-  /**
-   * Whether this document's storage is this origin's own: top level, or framed by this origin. In
-   * another site's frame it is partitioned by that site, so scripts reach only what it played.
-   */
-  const sharesOriginStorage = () => {
-    if (!framed) return true
-    // Treated as another site's frame: the page around it chose this package, so no click.
-    if (!askInOwnFrame) return false
-    try {
-      return window.parent.location.origin === location.origin
-    } catch {
-      return false // Another origin's frame: reading its location throws, and the storage is partitioned.
-    }
   }
 
   /* ---------------------------------------------------------------- load */
@@ -351,29 +340,49 @@ export function startEmbed({ packBase = null, pack = null, librariesPack = null,
     return
   }
 
-  // A host on the list was vouched for when the site was set up, and in another site's frame the
-  // storage is that site's own: those play as they are.
-  if (origin === location.origin || allowed || !sharesOriginStorage()) {
+  // Only a host the site named when it was written plays as it is, the site's own included.
+  const trustedOrigins = new Set((trusted ?? []).map((value) => (value === 'self' ? location.origin : value)))
+  if (trustedOrigins.has(origin)) {
+    // A bundle's code runs whatever the package's trust, so a link names one only on a trusted origin.
+    const foreign = (params.get('libraries')?.trim().split(/\s+/) ?? [])
+      .filter((token) => token && token !== 'pack' && token !== 'none')
+      .map((token) => urlOrigin(token) ?? token)
+      .find((each) => !trustedOrigins.has(each))
+    if (foreign) {
+      refuse(`This player runs library bundles only from origins it trusts, and ${foreign} is not one.`)
+      return
+    }
     player.trusted = true
     start(address.href, sources.value)
     return
   }
 
-  // Another origin's package would share this origin's storage: it plays untrusted, as data with this
-  // site's sources (its default, else the pack), and asks for a click if there are none or a carried library is missing.
+  // Any other package plays as data, with this site's sources (its default, else the pack), and a
+  // click plays it with its own code if there are none or a library it carries is missing.
   const { host } = address
-  askToTrust = () => {
+  const trust = () => {
+    say('')
+    loader.hidden = false
+    player.trusted = true
+    player.removeAttribute('src')
+    start(address.href, sources.value)
+  }
+  // Only this origin's own page can have asked already. Opened on its own, or framed by another
+  // site, the address is anyone's: a link would else run a stranger's code here with no click.
+  let ownPreview = false
+  if (!askInOwnFrame && framed) {
+    try {
+      ownPreview = window.parent.location.origin === location.origin
+    } catch {
+      // Another origin's frame: reading its location throws.
+    }
+  }
+  askToTrust = ownPreview ? trust : () => {
     loader.hidden = true
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = 'Open with its own scripts'
-    button.addEventListener('click', () => {
-      say('')
-      loader.hidden = false
-      player.trusted = true
-      player.removeAttribute('src')
-      start(address.href, sources.value)
-    })
+    button.addEventListener('click', trust)
     say(
       `This package from ${host} plays only with its own scripts. They would run on this site and ` +
         'could read what other packages saved in this browser. Open it only if you trust that site.'

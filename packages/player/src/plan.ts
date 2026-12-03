@@ -8,6 +8,7 @@ export {
   findMissingLibraries,
   indexLibraryFolders,
   libraryFolderNames,
+  olderThanAsked,
   parseLibraryFolder,
   reachableFolder,
   resolveLibraryFolder,
@@ -16,4 +17,4 @@ export {
 } from './shared/library-folders.js'
 export { packLibrariesIn } from './shared/pack.js'
 export { ownLibraries, planPack, type OwnLibrary, type PlanInput, type ProvidedLibrary } from './sw/pack-plan.js'
-export type { PackDependency, PackLibrary, PackPart, PackPlan, RefreshedLibrary } from './shared/protocol.js'
+export type { DowngradedLibrary, PackDependency, PackLibrary, PackPart, PackPlan, RefreshedLibrary } from './shared/protocol.js'

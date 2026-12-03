@@ -4,6 +4,7 @@
  */
 
 import { dependenciesIn, type LibraryDependency, type PackageManifest } from './content-libraries.js'
+import type { DowngradedLibrary } from './protocol.js'
 
 export interface LibraryFolder {
   machineName: string
@@ -149,4 +150,17 @@ export async function walkDependencies<T>(
   }
 
   return { missing, found }
+}
+
+/**
+ * A dependency served from `folder` at an older minor than asked, as `checkDependencies` and the
+ * SCORM writer report it: a versioned folder of the same major, which a downgrade picks.
+ */
+export function olderThanAsked(dependency: LibraryDependency, folder: string, library: unknown): DowngradedLibrary | null {
+  const served = parseLibraryFolder(folder)
+  const wanted = { major: Number(dependency.majorVersion), minor: Number(dependency.minorVersion) }
+  if (!served || served.machineName !== dependency.machineName || served.major !== wanted.major || served.minor >= wanted.minor) return null
+  const patch = (library as { patchVersion?: unknown } | null)?.patchVersion
+  const patchVersion = typeof patch === 'number' && Number.isInteger(patch) && patch >= 0 ? patch : typeof patch === 'string' && /^\d+$/.test(patch) ? Number(patch) : 0
+  return { library: dependency.machineName, from: `${wanted.major}.${wanted.minor}`, to: `${served.major}.${served.minor}.${patchVersion}` }
 }

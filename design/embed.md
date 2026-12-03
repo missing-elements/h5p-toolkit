@@ -74,11 +74,17 @@ The demo's `/embed`, the site `@missing-elements/h5p-embed` writes for a player 
     the address it is given; `connect-src` also applies to every redirect, so a listed host that
     redirects off the list fails as a plain network error, and the README says to list every host
     on the way.
-  - Trust. With a list, a listed host plays as it is, never untrusted: the host vouched for it
-    when it wrote the site. Without one, a package from another origin plays untrusted with the
-    site's own sources (`--default-libraries` or the pack) and never the address's `libraries=`: a
-    bundle is exempt from `untrusted`, so a link naming its own bundle would run that bundle's code
-    as the host's. The address's bundle counts only once the click has trusted the package.
+  - **Every package plays untrusted unless `--trusted` names its origin** (#323): the site's own
+    and a `--packages` host's too, and in another site's frame as on its own, since there its code
+    would still reach every package played under that site's embed. `self` is the site's own, and
+    each other origin must be on `--packages` when one is given, checked as the site is written. A
+    trusted origin's package plays as it is, with the address's `libraries=`, whose bundles must be
+    on a trusted origin too, or the page refuses the address. Any other plays with the site's own
+    sources (`--default-libraries` or the pack) and never the address's `libraries=`: a bundle is
+    exempt from `untrusted`, so a link naming its own bundle would run that bundle's code as the
+    host's. The address's bundle counts only once the click has trusted the package, which then
+    plays as a trusted origin's does, without the pack the untrusted try took; and the click is
+    offered only to a package that cannot play without its own code (`carried`).
   - `pack` resolves to the folder's `libraries.h5p`, or to the element's own `pack` on jsDelivr
     for a site built with `--no-libraries`, where allowed.
   - The page is at the folder's root, not at `/embed`, because a static host's mapping of `/embed`
@@ -99,7 +105,10 @@ The demo's `/embed`, the site `@missing-elements/h5p-embed` writes for a player 
     `--default-libraries`, with `libraries=none` to turn it off per address, checked against
     `--packages` when the site is written so a default the page would refuse never ships;
     `runtime`, for a bundled element; and `askInOwnFrame: false`, for a site whose own preview
-    frames the page for a package the visitor just chose.
+    frames the page for a package the visitor just chose: there, one that cannot play without its
+    own code gets it with no click. Only in a frame of the page's own origin: opened by its
+    address, or framed by another site, the page asks, since a link would else run a stranger's
+    code on the origin with no click.
   - A site is written from whatever player is installed, so a fix to the player reaches a player
     domain only through an embed release, and then only once the host writes and deploys the site
     again. Each embed release therefore raises its player, runtime and pack ranges to the fix it

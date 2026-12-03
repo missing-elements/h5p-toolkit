@@ -27,6 +27,8 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  *   place of the content's own pass or fail; none by default
  * @property {boolean} [completionScore] count content that finishes without a score as 100; off
  *   by default
+ * @property {boolean} [trusted] play the package's own code, for a package you made or trust; off
+ *   by default. A refusal that only this would avoid has `carried` set
  * @property {string | URL} [base] the folder with the player's files, `frame-assets/` and, unless
  *   `assets` gives them, the launch files: this page's own folder by default
  * @property {PackIndex | null} [pack] the library pack, as the `pack` export a bundler resolves;
@@ -52,6 +54,9 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  * @property {'1.2' | '2004'} scormVersion the SCORM version it was written for
  * @property {number | null} passMark the pass mark it holds a score to, as `buildScorm` returns it
  * @property {boolean} completionScore whether content that finishes without a score counts as 100
+ * @property {boolean} trusted whether it plays with the package's own code
+ * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries it plays at an
+ *   older minor than the content names, as `buildScorm` returns them
  * @property {string} build the build stamp, as `buildScorm` returns it
  * @property {number} size the zip's size in bytes
  */
@@ -66,8 +71,11 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  *   to the plan, else `h5p.json`'s, else the file's name
  * @property {{ machineName: string, majorVersion?: number, minorVersion?: number } | null} mainLibrary
  *   the main library as `h5p.json` names it, with the version its dependencies give; or `null`
- * @property {string[]} libraries the folders of the libraries the zip will carry from the pack;
- *   none for a package that carries its own
+ * @property {string[]} libraries the folders of the libraries the zip will carry from the pack:
+ *   every one it plays with, untrusted; trusted, none for a package that carries its own
+ * @property {boolean} trusted whether the zip plays the package's own code, as the plan was asked
+ * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries the zip will
+ *   play at an older minor than the content names, since the pack has no newer
  * @property {number} librariesSize their archives' size in bytes, as the pack's index gives it
  * @property {(options?: { title?: string, scormVersion?: '1.2' | '2004', passMark?: number | null, completionScore?: boolean, onProgress?: (progress: ScormProgress) => void }) => Promise<PageScorm>} write
  *   fetches the files and writes the zip, with the plan's title and options unless given
@@ -106,6 +114,7 @@ export async function planScormInPage(options) {
   if (!(file instanceof Blob)) throw new TypeError('Give the package as a File or a Blob')
   // Checked before the package is read, so that a page hears of a wrong option at once.
   const planned = scormOptions(options)
+  const trusted = options.trusted === true
   if (!globalThis.crypto?.subtle) {
     throw new EmbedError('A page builds SCORM packages in a secure context only, https or localhost: it needs crypto.subtle, which a page has nowhere else.')
   }
@@ -138,12 +147,20 @@ export async function planScormInPage(options) {
   let manifest
   /** @type {import('./scorm-core.mjs').PackPart[]} */
   let parts
+  /** @type {import('./scorm-core.mjs').DowngradedLibrary[]} */
+  let downgraded
   try {
-    ;({ manifest, parts } = await readPackage(file, name, library))
+    ;({ manifest, parts, downgraded } = await readPackage(file, name, library, { trusted }))
   } catch (error) {
     // Without a pack, say so, rather than that the pack lacks what the package needs.
-    if (error instanceof EmbedError && library.length === 0 && /neither it nor the library pack carries/.test(error.message)) {
-      throw new EmbedError(`${name} does not carry all its libraries, and this page has no library pack to take them from. Export the package with its libraries, as Lumi and the H5P plugins of Moodle, WordPress and Drupal do.`)
+    if (error instanceof EmbedError && library.length === 0 && (error.carried || /neither it nor the library pack carries/.test(error.message))) {
+      const refusal = new EmbedError(
+        error.carried
+          ? `${name} plays untrusted, so its own libraries do not run, and this page has no library pack to take them from.`
+          : `${name} does not carry all its libraries, and this page has no library pack to take them from. Export the package with its libraries, as Lumi and the H5P plugins of Moodle, WordPress and Drupal do.`
+      )
+      refusal.carried = error.carried
+      throw refusal
     }
     throw error
   }
@@ -200,13 +217,13 @@ export async function planScormInPage(options) {
     // The whole package in memory once, for its hash: `crypto.subtle` takes no stream. Once per
     // plan, too: the package and its parts are the same for every write.
     const build = (stamp ??= await buildStamp(await sha256Hex(await file.arrayBuffer()), parts))
-    const { entries, xml } = scormEntries({ manifest, source: name, title, build, version, packVersion, parts, files, options: scorm })
+    const { entries, xml } = scormEntries({ manifest, source: name, title, build, version, packVersion, parts, trusted, files, options: scorm })
 
     report({ step: 'writing' })
     const zip = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
     await addScormEntries(zip, { entries, xml })
     const out = await zip.close()
-    return { blob: out, name: `${stem}.scorm.zip`, title, version, libraries: parts.map((part) => part.folder), ...scorm, build, size: out.size }
+    return { blob: out, name: `${stem}.scorm.zip`, title, version, libraries: parts.map((part) => part.folder), ...scorm, trusted, downgraded, build, size: out.size }
   }
 
   return {
@@ -216,6 +233,8 @@ export async function planScormInPage(options) {
     mainLibrary: mainLibraryOf(manifest),
     libraries: parts.map((part) => part.folder),
     librariesSize: parts.reduce((sum, part) => sum + part.size, 0),
+    trusted,
+    downgraded,
     write
   }
 }

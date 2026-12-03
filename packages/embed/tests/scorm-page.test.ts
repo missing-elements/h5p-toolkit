@@ -1,12 +1,12 @@
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { chromium, type Browser, type Download, type Page } from 'playwright'
+import { chromium, type Browser, type Download, type Page, type Route } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../lib/build.mjs'
 import { buildScorm } from '../lib/scorm.mjs'
 import { host, type Host } from './helpers/host.js'
-import { changedQuiz, entriesOf, formulas, quiz } from './helpers/zip.js'
+import { changedQuiz, customQuiz, entriesOf, formulas, ownCodeQuiz, quiz } from './helpers/zip.js'
 
 /**
  * The SCORM page of a written site, driven in Chromium as a teacher uses it, its script bundled
@@ -34,6 +34,9 @@ let site: Host
 let browser: Browser
 /** A package that needs a library neither it nor the pack has. */
 let unknown: string
+/** One made for a newer Question Set than the pack has, and one with a library the pack has at no version. */
+let ownCode: string
+let custom: string
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'h5p-embed-scorm-page-'))
@@ -46,6 +49,10 @@ beforeAll(async () => {
   await changedQuiz(unknown, (manifest) => {
     manifest.preloadedDependencies.push({ machineName: 'H5P.Nowhere', majorVersion: 1, minorVersion: 0 })
   })
+  ownCode = join(dir, 'own-code.h5p')
+  await ownCodeQuiz(ownCode)
+  custom = join(dir, 'custom.h5p')
+  await customQuiz(custom)
   site = await host(join(dir, 'site'), '127.0.0.1', (path) => (path === '/legacy.html' ? LEGACY : null))
   browser = await chromium.launch()
 })
@@ -87,7 +94,8 @@ describe('the SCORM page', () => {
     // The page's own rule for a file of a megabyte or more, from the file as it is: the demo's quiz
     // changes size whenever `pnpm demo:content` is run (#146 added the libraries an H5P site wants).
     expect(await row.locator('.scorm-row-size').textContent()).toBe(`${((await stat(quiz)).size / 1_000_000).toFixed(1)} MB`)
-    expect(await row.locator('.scorm-row-facts').textContent()).toMatch(/^H5P\.QuestionSet 1\.\d+ · carries its libraries$/)
+    // Untrusted, as nothing on the page says otherwise: its own copies do not run, the pack's do.
+    expect(await row.locator('.scorm-row-facts').textContent()).toMatch(/^H5P\.QuestionSet 1\.\d+ · \d+ libraries from the pack, [\d.]+ (kB|MB)$/)
     expect(await row.locator('.scorm-row-title input').inputValue()).toBe('Do you know what just happened?')
     // Nothing is written before Build.
     expect(await page.locator('#download').isHidden()).toBe(true)
@@ -95,7 +103,7 @@ describe('the SCORM page', () => {
 
     await page.locator('#build').click()
     await page.locator('#download').waitFor({ state: 'visible', timeout: 60_000 })
-    expect(await page.locator('#status').textContent()).toMatch(/^“Do you know what just happened\?” as a SCORM 1\.2 package\. Build [0-9a-f]{16}\.$/)
+    expect(await page.locator('#status').textContent()).toMatch(/^“Do you know what just happened\?” as a SCORM 1\.2 package, with \d+ libraries from the pack\. Build [0-9a-f]{16}\.$/)
     expect(await page.locator('#download').textContent()).toMatch(/^Download quiz\.scorm\.zip \(\d+\.\d MB\)$/)
     expect(await page.locator('#notice').isHidden()).toBe(true)
     expect(await row.getAttribute('data-state')).toBe('built')
@@ -127,6 +135,67 @@ describe('the SCORM page', () => {
     await downloaded.close()
     await page.goto(`${site.origin}/played/index.html`)
     await page.waitForFunction(() => (document.querySelector('h5p-player') as { state?: string } | null)?.state === 'ready', null, { timeout: 60_000 })
+    await context.close()
+  })
+
+  it('plays packages untrusted unless the switch is on, reads every row again when it turns, and names it where it helps', async () => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.goto(`${site.origin}/scorm.html`)
+    await page.setInputFiles('#file', [quiz, ownCode, custom])
+    await read(page, 3)
+    const quizRow = rowOf(page, 'quiz.h5p')
+    const olderRow = rowOf(page, 'own-code.h5p')
+    const customRow = rowOf(page, 'custom.h5p')
+    expect(await quizRow.locator('.scorm-row-facts').textContent()).toMatch(/ · \d+ libraries from the pack, [\d.]+ (kB|MB)$/)
+    // Made for a newer minor than the pack has: planned at the pack's, and said before it is built.
+    expect(await olderRow.getAttribute('data-state')).toBe('planned')
+    expect(await olderRow.locator('.scorm-row-facts').textContent()).toMatch(/ · plays at an older version, as the pack has no newer: H5P\.QuestionSet 1\.99 → 1\.21\.\d+$/)
+    // A library the pack has at no version: only the package's own code plays it.
+    expect(await customRow.getAttribute('data-state')).toBe('refused')
+    expect(await customRow.locator('.scorm-row-facts').textContent()).toBe(
+      "custom.h5p needs H5P.Nowhere 1.0, which the library pack does not have. Played untrusted, the package's own copy does not run. Tick “Play each package with its own code” to play its own copy, if you made the package or trust where it came from."
+    )
+    await quizRow.locator('.scorm-row-title input').fill('Kept across the switch')
+
+    await page.locator('#trusted').check()
+    await read(page, 3)
+    expect(await quizRow.locator('.scorm-row-facts').textContent()).toMatch(/ · carries its libraries$/)
+    expect(await quizRow.locator('.scorm-row-title input').inputValue()).toBe('Kept across the switch')
+    expect(await olderRow.locator('.scorm-row-facts').textContent()).toMatch(/ · carries its libraries$/)
+    expect(await customRow.getAttribute('data-state')).toBe('planned')
+    expect(await page.locator('#build').textContent()).toBe('Build 3 SCORM packages')
+
+    // Off again: refused as before, and its title field, which no zip would take, out of sight.
+    await page.locator('#trusted').uncheck()
+    await read(page, 3)
+    expect(await customRow.getAttribute('data-state')).toBe('refused')
+    expect(await customRow.locator('.scorm-row-title').isHidden()).toBe(true)
+    expect(await page.locator('#build').textContent()).toBe('Build 2 SCORM packages')
+    await context.close()
+  })
+
+  it('shows what the last read found, not a failure from a read before it', async () => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    // The first read of the pack's index waits, then fails, as on a network that dropped.
+    const asked: Route[] = []
+    await page.route('**/libraries/index.json', (route) => {
+      if (asked.push(route) > 1) void route.continue()
+    })
+    await page.goto(`${site.origin}/scorm.html`)
+    await page.setInputFiles('#file', [quiz])
+    await expect.poll(() => asked.length).toBe(1)
+
+    // On and off while it waits: the read ends under the trust it began with, so its failure counts.
+    await page.locator('#trusted').check()
+    await page.locator('#trusted').uncheck()
+    await asked[0].abort()
+    const row = rowOf(page, 'quiz.h5p')
+    await page.waitForFunction(() => document.querySelector('#files > li:is([data-state="planned"], [data-state="failed"])'), null, { timeout: 60_000 })
+    await read(page, 1)
+    expect(await row.getAttribute('data-state')).toBe('planned')
+    expect(await row.locator('.scorm-row-facts').textContent()).toMatch(/ · \d+ libraries from the pack, [\d.]+ (kB|MB)$/)
     await context.close()
   })
 

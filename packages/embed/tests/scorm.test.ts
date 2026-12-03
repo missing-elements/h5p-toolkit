@@ -13,7 +13,7 @@ import { chromium, type Browser, type BrowserContext, type Frame, type Page } fr
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { EmbedError } from '../lib/build.mjs'
 import { buildScorm } from '../lib/scorm.mjs'
-import { changedQuiz, entriesOf, formulas, quiz } from './helpers/zip.js'
+import { changedQuiz, customQuiz, entriesOf, formulas, ownCodeQuiz, quiz } from './helpers/zip.js'
 
 /**
  * The SCORM package `--scorm` writes: the zip and what is refused, in Node; in Chromium, the launch
@@ -33,10 +33,10 @@ afterAll(async () => {
 describe('the package', () => {
   it('carries the launch page, the player, the runtime and the package, every file in the manifest', async () => {
     const out = join(dir, 'quiz.zip')
-    const built = await buildScorm({ h5p: quiz, out })
+    const built = await buildScorm({ h5p: quiz, out, trusted: true })
     const build = createHash('sha256').update(await readFile(quiz)).digest('hex').slice(0, 16)
-    // It carries its libraries, so nothing of the pack comes with it.
-    expect(built).toMatchObject({ out, title: 'Do you know what just happened?', libraries: [], build })
+    // Trusted, it plays the libraries it carries, so nothing of the pack comes with it.
+    expect(built).toMatchObject({ out, title: 'Do you know what just happened?', libraries: [], trusted: true, build })
 
     const zip = await entriesOf(out)
     for (const name of ['imsmanifest.xml', 'index.html', 'scorm.js', 'lz-string.js', 'embed.css', 'h5p-player.js', 'h5p-sw.js', 'h5p-jobs.js', 'package.h5p', 'NOTICE.txt']) {
@@ -63,6 +63,49 @@ describe('the package', () => {
     expect(page).toContain('<h5p-player trusted></h5p-player>')
     expect(await zip.text('NOTICE.txt')).toContain('GPL-3.0-only')
     await zip.close()
+  })
+
+  it('plays untrusted unless written trusted, every library it plays with from the pack', async () => {
+    const out = join(dir, 'quiz-untrusted.zip')
+    const built = await buildScorm({ h5p: quiz, out })
+    expect(built.trusted).toBe(false)
+    // Its own copies stay in the package as exported, and the pack's play in their place.
+    for (const library of ['QuestionSet', 'MultiChoice', 'Blanks', 'DragText', 'TrueFalse', 'JoubelUI', 'Question']) {
+      expect(built.libraries).toContainEqual(expect.stringMatching(new RegExp(`^H5P\\.${library}-1\\.\\d+$`)))
+    }
+    expect(built.libraries.some((folder) => folder.startsWith('H5PEditor.'))).toBe(false)
+    // Other parts, another stamp: a learner's place from a trusted zip of it is not handed over.
+    expect(built.build).not.toBe(createHash('sha256').update(await readFile(quiz)).digest('hex').slice(0, 16))
+    const zip = await entriesOf(out)
+    expect(await zip.text('index.html')).toContain('<h5p-player libraries="pack" pack-base="./libraries/" refresh-libraries="off"></h5p-player>')
+    expect(Buffer.from(await zip.bytes('package.h5p')).equals(await readFile(quiz))).toBe(true)
+    await zip.close()
+  })
+
+  it('refuses, untrusted, a library only its own copy has, saying so, and writes it trusted', async () => {
+    const source = join(dir, 'custom.h5p')
+    await customQuiz(source)
+    const out = join(dir, 'custom.zip')
+    const refused = await buildScorm({ h5p: source, out }).catch((error: unknown) => error)
+    expect(refused).toBeInstanceOf(EmbedError)
+    expect(refused).toMatchObject({
+      carried: true,
+      message: "custom.h5p needs H5P.Nowhere 1.0, which the library pack does not have. Played untrusted, the package's own copy does not run."
+    })
+    expect(existsSync(out)).toBe(false)
+    expect(await buildScorm({ h5p: source, out, trusted: true })).toMatchObject({ libraries: [], trusted: true, downgraded: [] })
+  })
+
+  it("plays content made for a newer minor than the pack has at the pack's older one, as the element does, and says which", async () => {
+    const source = join(dir, 'own-code.h5p')
+    await ownCodeQuiz(source)
+    const built = await buildScorm({ h5p: source, out: join(dir, 'own-code.zip') })
+    expect(built.downgraded).toEqual([{ library: 'H5P.QuestionSet', from: '1.99', to: expect.stringMatching(/^1\.21\.\d+$/) }])
+    expect(built.libraries).toContain('H5P.QuestionSet-1.21')
+    // Only for what nothing has as named: the quiz itself plays every library at its version.
+    expect((await buildScorm({ h5p: quiz, out: join(dir, 'quiz-exact.zip') })).downgraded).toEqual([])
+    // Trusted, its own copy is the version named, and plays.
+    expect(await buildScorm({ h5p: source, out: join(dir, 'own-code-trusted.zip'), trusted: true })).toMatchObject({ libraries: [], downgraded: [] })
   })
 
   it('writes each stored entry with its sizes and CRC in its local header, as Java\'s ZipInputStream needs', async () => {
@@ -105,7 +148,7 @@ describe('the package', () => {
     expect(await zip.text('imsmanifest.xml')).toContain(`<title>Q&amp;A: &lt;b&gt;&quot;l&apos;aigle&quot;&lt;/b&gt; for $$, $&amp; and $&apos;</title>`)
     const page = await zip.text('index.html')
     expect(page).toContain(`<title>Q&amp;A: &lt;b&gt;&quot;l'aigle&quot;&lt;/b&gt; for $$, $&amp; and $'</title>`)
-    expect(page.match(/<h5p-player trusted>/g)).toHaveLength(1)
+    expect(page.match(/<h5p-player\b/g)).toHaveLength(1)
     expect(page).toContain('<html lang="fr">')
     await zip.close()
   })
@@ -131,12 +174,12 @@ describe('the package', () => {
     expect(zip.names).toContain('libraries.txt')
     const listed = [...(await zip.text('imsmanifest.xml')).matchAll(/<file href="([^"]+)"\/>/g)].map((match) => match[1])
     expect(listed.sort()).toEqual([...zip.names].sort())
-    expect(await zip.text('index.html')).toContain('<h5p-player trusted libraries="pack" pack-base="./libraries/" refresh-libraries="off"></h5p-player>')
+    expect(await zip.text('index.html')).toContain('<h5p-player libraries="pack" pack-base="./libraries/" refresh-libraries="off"></h5p-player>')
     expect(await zip.text('NOTICE.txt')).toContain('listed in libraries.txt')
     await zip.close()
   })
 
-  it('takes a library its own libraries need from the pack, and keeps every one it carries', async () => {
+  it('takes a library its own libraries need from the pack, and trusted, keeps every one it carries', async () => {
     // Left out of h5p.json as well, so only the walk through each library.json can find it.
     const source = join(dir, 'deep.h5p')
     await changedQuiz(
@@ -146,7 +189,7 @@ describe('the package', () => {
       },
       (name) => name.startsWith('H5P.TextUtilities-')
     )
-    const built = await buildScorm({ h5p: source, out: join(dir, 'deep.zip') })
+    const built = await buildScorm({ h5p: source, out: join(dir, 'deep.zip'), trusted: true })
     expect(built.libraries).toEqual([expect.stringMatching(/^H5P\.TextUtilities-1\.\d+$/)])
   })
 
@@ -154,12 +197,13 @@ describe('the package', () => {
     const source = join(dir, 'unknown.h5p')
     await changedQuiz(source, (manifest) => {
       manifest.preloadedDependencies.push({ machineName: 'H5P.Nowhere', majorVersion: 1, minorVersion: 0 })
-      // Newer than the package's own and the pack's.
+      // Newer than the package's own and the pack's: that one an older minor plays, so it is not named.
       manifest.preloadedDependencies.find((dependency: { machineName: string }) => dependency.machineName === 'H5P.QuestionSet').minorVersion = 99
     })
     const out = join(dir, 'unknown.zip')
     const refused = buildScorm({ h5p: source, out })
-    await expect(refused).rejects.toThrow(/neither it nor the library pack carries: H5P\.Nowhere 1\.0, H5P\.QuestionSet 1\.99 \(the pack has 1\.\d+\)\./)
+    await expect(refused).rejects.toThrow(/neither it nor the library pack carries: H5P\.Nowhere 1\.0\. /)
+    await expect(refused).rejects.toMatchObject({ carried: false })
     expect(existsSync(out)).toBe(false)
   })
 
@@ -248,6 +292,37 @@ describe('the command', () => {
     expect(stdout).toContain('Wrote quiz.scorm.zip')
     expect(stdout).toContain('"Do you know what just happened?" as a SCORM 1.2 package')
     expect(existsSync(join(cwd, 'quiz.scorm.zip'))).toBe(true)
+  })
+
+  it('writes the package untrusted unless --trusted, and names --trusted where only it would write the zip', async () => {
+    const cwd = join(dir, 'cli-trust')
+    await mkdir(cwd)
+    const untrusted = await run(process.execPath, [bin, '--scorm', quiz], { cwd })
+    expect(untrusted.stdout).toMatch(/libraries from the library pack, in place of its own: it plays untrusted, as data\./)
+    // A switch beside --scorm, so the zip's name after it is not taken for its value.
+    const trusted = await run(process.execPath, [bin, '--scorm', quiz, '--trusted', 'trusted.zip'], { cwd })
+    expect(trusted.stdout).toContain('Wrote trusted.zip')
+    expect(trusted.stdout).not.toContain('from the library pack')
+    const source = join(cwd, 'custom.h5p')
+    await customQuiz(source)
+    const failure = await run(process.execPath, [bin, '--scorm', source], { cwd }).catch((error) => error)
+    expect(failure.code).toBe(1)
+    expect(failure.stderr).toContain("Played untrusted, the package's own copy does not run. Pass --trusted to play its own copy, if you made the package or trust where it came from.")
+    // The site's form of the flag, whose origin would else name the zip.
+    const sites = await run(process.execPath, [bin, '--scorm', quiz, '--trusted', 'self'], { cwd }).catch((error) => error)
+    expect(sites.code).toBe(2)
+    expect(sites.stderr).toContain('--trusted names no origin with --scorm')
+    expect(existsSync(join(cwd, 'self'))).toBe(false)
+  })
+
+  it('says which library plays at an older version than the content names', async () => {
+    const cwd = join(dir, 'cli-older')
+    await mkdir(cwd)
+    const source = join(cwd, 'own-code.h5p')
+    await ownCodeQuiz(source)
+    const { stdout } = await run(process.execPath, [bin, '--scorm', source], { cwd })
+    expect(stdout).toMatch(/Plays at an older version than the content names, since the library pack has no newer: H5P\.QuestionSet 1\.99 → 1\.21\.\d+\.\nWhat the newer version added is left out\./)
+    expect((await run(process.execPath, [bin, '--scorm', quiz, 'exact.zip'], { cwd })).stdout).not.toContain('older version')
   })
 
   it('titles the zip as --title says, in the manifest and the page', async () => {
@@ -436,16 +511,22 @@ describe('in an LMS', () => {
   let origin: string
   /** The libraries the zip of the export without its own carries from the pack. */
   let supplied: string[]
+  /** The quiz's build stamp, at the root, which its saved state is kept against. */
+  let quizBuild: string
   /** Every path the host was asked for. */
   const served: string[] = []
 
   beforeAll(async () => {
     const root = join(dir, 'unpacked')
-    // Each zip in a folder of its own, as an LMS gives each package a path: the quiz at the root,
-    // the export without its libraries, and the quiz with the options (1.2 graded, 2004 two ways).
+    // Each zip in a folder of its own, as an LMS gives each package a path: the quiz, the export
+    // without its libraries, the quiz with each option, and one written trusted with its own code.
+    const ownCode = join(dir, 'own-code-lms.h5p')
+    await ownCodeQuiz(ownCode)
     const zips: Array<[string, string, Parameters<typeof buildScorm>[0] | null]> = [
       [quiz, root, null],
       [formulas, join(root, 'formulas'), null],
+      [ownCode, join(root, 'own-code'), { h5p: ownCode, out: '', trusted: true }],
+      [ownCode, join(root, 'older'), null],
       [quiz, join(root, 'graded'), { h5p: quiz, out: '', passMark: 80, completionScore: true }],
       [quiz, join(root, 's2004'), { h5p: quiz, out: '', scormVersion: '2004', completionScore: true }],
       [quiz, join(root, 's2004-graded'), { h5p: quiz, out: '', scormVersion: '2004', passMark: 80 }]
@@ -454,6 +535,7 @@ describe('in an LMS', () => {
       const out = join(dir, `${basename(folder)}.served.zip`)
       const built = await buildScorm({ ...options, h5p, out })
       if (h5p === formulas) supplied = built.libraries
+      if (folder === root) quizBuild = built.build
       const zip = await entriesOf(out)
       for (const name of zip.names) {
         await mkdir(dirname(join(folder, name)), { recursive: true })
@@ -896,6 +978,22 @@ describe('in an LMS', () => {
     await context.close()
   })
 
+  it('plays untrusted unless written trusted, and a trusted zip with the package\'s own copy of a library', async () => {
+    const { context, page } = await lmsPage()
+    const trusted = (sco: Frame) => sco.evaluate(() => (document.querySelector('h5p-player') as unknown as { trusted: boolean }).trusted)
+    const older = (sco: Frame) => sco.evaluate(() => (document.querySelector('h5p-player') as unknown as { downgradedLibraries: unknown[] }).downgradedLibraries)
+    expect(await trusted((await launch(page)).sco)).toBe(false)
+    // Its own Question Set 1.99, which no pack has.
+    const own = (await launch(page, '/own-code/index.html')).sco
+    expect(await trusted(own)).toBe(true)
+    expect(await older(own)).toEqual([])
+    // The same package untrusted: the element plays the 1.21 the writer planned, and says so.
+    const played = (await launch(page, '/older/index.html')).sco
+    expect(await trusted(played)).toBe(false)
+    expect(await older(played)).toEqual([{ library: 'H5P.QuestionSet', from: '1.99', to: expect.stringMatching(/^1\.21\.\d+$/) }])
+    await context.close()
+  })
+
   it('plays an export without its libraries from the parts in the zip, and only those', async () => {
     const { context, page } = await lmsPage()
     served.length = 0
@@ -987,12 +1085,11 @@ describe('in an LMS', () => {
 
   it('reads a state a zip from before wrote plain, so a learner keeps their place across the upgrade', async () => {
     const { context, page } = await lmsPage()
-    const build = createHash('sha256').update(await readFile(quiz)).digest('hex').slice(0, 16)
     await page.evaluate((build) => {
       const lms = window as unknown as { values: Record<string, string> }
       lms.values['cmi.core.exit'] = 'suspend'
       lms.values['cmi.suspend_data'] = JSON.stringify({ build, entries: [['state', 'kept', '{"progress":1}']] })
-    }, build)
+    }, quizBuild)
     const { sco } = await launch(page)
     expect(await sco.evaluate(() => (document.querySelector('h5p-player') as { userData?: unknown[] }).userData)).toEqual([{ dataType: 'state', subContentId: 'kept', data: '{"progress":1}' }])
     await context.close()

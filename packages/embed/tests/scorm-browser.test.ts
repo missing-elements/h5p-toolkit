@@ -8,7 +8,7 @@ import { buildScormInPage, planScormInPage, type ScormProgress } from '../lib/sc
 import { buildScorm } from '../lib/scorm.mjs'
 import { EmbedError } from '../lib/shared.mjs'
 import { host, type Host } from './helpers/host.js'
-import { changedQuiz, entriesOf, formulas, quiz } from './helpers/zip.js'
+import { changedQuiz, entriesOf, formulas, ownCodeQuiz, quiz } from './helpers/zip.js'
 
 /**
  * The SCORM package built in a page, run in Node, which has the browser parts it needs, against a
@@ -62,20 +62,26 @@ async function expectSameZip(a: string, b: string) {
 }
 
 /** The page's zip, written out for the comparison. */
-async function builtInPage(path: string, name: string, where: Host, onProgress?: (progress: ScormProgress) => void) {
-  const built = await buildScormInPage({ file: await picked(path, name), ...onSite(where), onProgress })
-  const out = join(dir, `${name}.page.zip`)
+async function builtInPage(path: string, name: string, where: Host, onProgress?: (progress: ScormProgress) => void, trusted = false) {
+  const built = await buildScormInPage({ file: await picked(path, name), ...onSite(where), onProgress, trusted })
+  const out = join(dir, `${name}${trusted ? '.trusted' : ''}.page.zip`)
   await writeFile(out, new Uint8Array(await built.blob.arrayBuffer()))
   return { built, out }
 }
 
 describe('built in a page', () => {
-  it("writes the command's zip, entry for entry, from a picked file that carries its libraries", async () => {
+  it("writes the command's zip, entry for entry, from a picked file that carries its libraries, untrusted and trusted", async () => {
     const { built, out } = await builtInPage(quiz, 'quiz.h5p', site)
     const command = await buildScorm({ h5p: quiz, out: join(dir, 'quiz.cli.zip') })
-    expect(built).toMatchObject({ name: 'quiz.scorm.zip', title: command.title, build: command.build, libraries: [], version, size: command.size })
+    expect(built).toMatchObject({ name: 'quiz.scorm.zip', title: command.title, build: command.build, libraries: command.libraries, trusted: false, version, size: command.size })
+    expect(built.libraries.length).toBeGreaterThan(1)
     expect(built.blob.type).toBe('application/zip')
     await expectSameZip(out, command.out)
+
+    const trusted = await builtInPage(quiz, 'quiz.h5p', site, undefined, true)
+    const trustedCommand = await buildScorm({ h5p: quiz, out: join(dir, 'quiz.trusted.cli.zip'), trusted: true })
+    expect(trusted.built).toMatchObject({ build: trustedCommand.build, libraries: [], trusted: true })
+    await expectSameZip(trusted.out, trustedCommand.out)
   })
 
   it("writes the command's zip for an export without its libraries, with the parts from the site's pack", async () => {
@@ -89,20 +95,32 @@ describe('built in a page', () => {
     expect(steps).toEqual([{ step: 'reading' }, { step: 'libraries', libraries: command.libraries.length }, { step: 'writing' }])
   })
 
+  it("plans the pack's older minor for content made for a newer one, as the command does, and says which", async () => {
+    const source = join(dir, 'own-code.h5p')
+    await ownCodeQuiz(source)
+    const plan = await planScormInPage({ file: await picked(source, 'own-code.h5p'), ...onSite(site) })
+    const command = await buildScorm({ h5p: source, out: join(dir, 'own-code.cli.zip') })
+    expect(plan.downgraded).toEqual([{ library: 'H5P.QuestionSet', from: '1.99', to: expect.stringMatching(/^1\.21\.\d+$/) }])
+    expect(plan.downgraded).toEqual(command.downgraded)
+    const { built, out } = await builtInPage(source, 'own-code.h5p', site)
+    expect(built).toMatchObject({ build: command.build, libraries: command.libraries, downgraded: command.downgraded })
+    await expectSameZip(out, command.out)
+  })
+
   it('says what a zip will hold before it is written, and writes it under any title as often as asked', async () => {
     const steps: ScormProgress[] = []
     const plan = await planScormInPage({ file: await picked(formulas, 'formulas.h5p'), ...onSite(site), onProgress: (progress) => steps.push(progress) })
     const command = await buildScorm({ h5p: formulas, out: join(dir, 'formulas.plan.zip') })
     const index = JSON.parse(await readFile(join(dir, 'site', 'libraries', 'index.json'), 'utf8')) as { libraries: Array<{ folder: string; size: number }> }
     const sizes = new Map(index.libraries.map((entry) => [entry.folder, entry.size]))
-    expect(plan).toMatchObject({ name: 'formulas.h5p', size: (await readFile(formulas)).length, title: command.title, libraries: command.libraries })
+    expect(plan).toMatchObject({ name: 'formulas.h5p', size: (await readFile(formulas)).length, title: command.title, libraries: command.libraries, trusted: false })
     expect(plan.mainLibrary).toEqual({ machineName: 'H5P.QuestionSet', majorVersion: 1, minorVersion: expect.any(Number) })
     expect(plan.librariesSize).toBe(command.libraries.reduce((sum, folder) => sum + (sizes.get(folder) ?? Number.NaN), 0))
     // Read, and nothing fetched or written yet.
     expect(steps).toEqual([{ step: 'reading' }])
 
-    const carries = await planScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...onSite(site) })
-    expect(carries).toMatchObject({ libraries: [], librariesSize: 0, mainLibrary: { machineName: 'H5P.QuestionSet' } })
+    const carries = await planScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...onSite(site), trusted: true })
+    expect(carries).toMatchObject({ libraries: [], librariesSize: 0, mainLibrary: { machineName: 'H5P.QuestionSet' }, trusted: true })
 
     // Written twice, under two titles: the same zip but for the title, kept against the same build.
     const first = await plan.write()
@@ -196,8 +214,8 @@ describe('built in a page', () => {
     await expect(buildScormInPage({ file: new File(['not a zip'], 'not.h5p'), ...onSite(site) })).rejects.toThrow(/not\.h5p could not be read as a zip archive/)
     await expect(buildScormInPage({ file: new Blob(['x']), ...onSite(site) })).rejects.toThrow(TypeError)
 
-    // The quiz needs no part, so the tampered one is never fetched; the export without its libraries does.
-    await expect(builtInPage(quiz, 'quiz.h5p', tampered)).resolves.toBeTruthy()
+    // Trusted, the quiz needs no part, so the tampered one is never fetched; the export without its libraries does.
+    await expect(builtInPage(quiz, 'quiz.h5p', tampered, undefined, true)).resolves.toBeTruthy()
     const refused = buildScormInPage({ file: await picked(formulas, 'formulas.h5p'), ...onSite(tampered) })
     await expect(refused).rejects.toThrow(/H5P\.Transition-1\.0 from .* does not match the pack's index, so the zip was not written/)
     await expect(refused).rejects.toBeInstanceOf(EmbedError)
@@ -208,8 +226,12 @@ describe('built in a page', () => {
     await expect(buildScormInPage({ file: await picked(formulas, 'formulas.h5p'), ...withoutPack })).rejects.toThrow(
       /formulas\.h5p does not carry all its libraries, and this page has no library pack to take them from\./
     )
-    // One that carries its libraries builds there as anywhere.
-    await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...withoutPack })).resolves.toMatchObject({ libraries: [] })
+    // One that carries its libraries builds there trusted; untrusted, its own copies do not count.
+    await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...withoutPack })).rejects.toMatchObject({
+      carried: true,
+      message: 'quiz.h5p plays untrusted, so its own libraries do not run, and this page has no library pack to take them from.'
+    })
+    await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...withoutPack, trusted: true })).resolves.toMatchObject({ libraries: [] })
     await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...onSite(site), base: `${site.origin}/nowhere/` })).rejects.toThrow(/is not at .*\/nowhere\/.*: it answered 404\./)
   })
 

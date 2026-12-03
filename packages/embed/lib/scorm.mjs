@@ -10,8 +10,8 @@ import { addScormEntries, buildStamp, readPackage, scormEntries, scormOptions, s
 import { EmbedError, PLAYER_FILES } from './shared.mjs'
 
 /**
- * Writes a SCORM zip that plays one `.h5p` in an LMS, from the LMS's own origin: so the package
- * plays trusted, as any SCORM package runs its own code there. Node's side of `scorm-core.mjs`.
+ * Writes a SCORM zip that plays one `.h5p` in an LMS, from the LMS's own origin, where a package's
+ * code would run as the LMS: so it plays untrusted unless written trusted. Node's side of `scorm-core.mjs`.
  */
 
 const SCORM = fileURLToPath(new URL('../scorm', import.meta.url))
@@ -68,19 +68,22 @@ async function filesUnder(dir) {
  *   the file's name
  * @property {string} version the player's version, as its `dist/VERSION` says
  * @property {string[]} libraries the folders of the libraries the zip carries from the library
- *   pack, for a package that does not carry them itself; none for one that does
+ *   pack: every one it plays with, untrusted; trusted, those the package does not carry
  * @property {'1.2' | '2004'} scormVersion the SCORM version it was written for
  * @property {number | null} passMark the pass mark it holds a score to, out of 100 and kept to the
  *   hundredth; `null` for the content's own result
  * @property {boolean} completionScore whether content that finishes without a score counts as 100
+ * @property {boolean} trusted whether it plays with the package's own code
+ * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries it plays at an
+ *   older minor than the content names, since the pack has no newer: `library`, `from`, `to`
  * @property {string} build the first 16 hex digits of the package's SHA-256, or of one over it and
  *   the pack parts': a learner's saved place is kept against it
  * @property {number} size the zip's size in bytes
  */
 
 /**
- * Writes a SCORM zip that plays `h5p` in an LMS, with the pack parts it needs and does not carry.
- * Refuses a library neither has, an unknown option, and a file already at `out` unless `force`.
+ * Writes a SCORM zip that plays `h5p` in an LMS, with the pack parts it plays with. Refuses a
+ * library the zip would not have, an unknown option, and a file already at `out` unless `force`.
  *
  * @param {object} options
  * @param {string} options.h5p the package to wrap
@@ -93,9 +96,11 @@ async function filesUnder(dir) {
  *   place of the content's own pass or fail; none by default
  * @param {boolean} [options.completionScore] count content that finishes without a score as 100;
  *   off by default
+ * @param {boolean} [options.trusted] play the package's own code, for a package you made or trust;
+ *   off by default. A refusal that only this would avoid has `carried` set
  * @returns {Promise<BuiltScorm>}
  */
-export async function buildScorm({ h5p, out, force = false, title: chosen, scormVersion, passMark, completionScore }) {
+export async function buildScorm({ h5p, out, force = false, title: chosen, scormVersion, passMark, completionScore, trusted = false }) {
   if (!h5p) throw new EmbedError('No package given.')
   if (!out) throw new EmbedError('No output file given.')
   const options = scormOptions({ scormVersion, passMark, completionScore })
@@ -120,7 +125,7 @@ export async function buildScorm({ h5p, out, force = false, title: chosen, scorm
   const pack = packLibraries(JSON.parse(await readFile(join(packDir, 'index.json'), 'utf8')), packDir)
 
   // What the package declares and carries, and what the pack adds, read before anything is written.
-  const { manifest, parts } = await readPackage(await openAsBlob(source), basename(h5p), pack)
+  const { manifest, parts, downgraded } = await readPackage(await openAsBlob(source), basename(h5p), pack, { trusted })
   const title = scormTitle(manifest, basename(h5p, extname(h5p)), chosen)
   // The learner's saved place is kept against the libraries too, as the player keeps it against
   // the revision: a zip written with others starts learners over, as a refreshed package does.
@@ -140,6 +145,7 @@ export async function buildScorm({ h5p, out, force = false, title: chosen, scorm
     version,
     packVersion,
     parts,
+    trusted,
     options,
     files: {
       launch: await readFile(join(SCORM, 'index.html'), 'utf8'),
@@ -166,5 +172,5 @@ export async function buildScorm({ h5p, out, force = false, title: chosen, scorm
     throw error
   }
 
-  return { out: target, title, version, libraries: parts.map((part) => part.folder), ...options, build, size: (await stat(target)).size }
+  return { out: target, title, version, libraries: parts.map((part) => part.folder), ...options, trusted, downgraded, build, size: (await stat(target)).size }
 }

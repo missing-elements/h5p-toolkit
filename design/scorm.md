@@ -3,8 +3,8 @@
 `npx @missing-elements/h5p-embed --scorm course.h5p` writes `course.scorm.zip`, SCORM 1.2 unless
 `--scorm-version 2004` asks for 2004 4th Edition. It holds the package as `package.h5p`, the
 player's three files, the runtime as `frame-assets/`, `embed.css` and the launch page with its
-bridge, for a package that does not carry its libraries the library pack's parts it needs in
-`libraries/`, and `imsmanifest.xml` lists every file. It is for teachers who hand students links
+bridge, the library pack's parts the package plays with in `libraries/`, and `imsmanifest.xml`
+lists every file. It is for teachers who hand students links
 and want results; the LMS keeps the results and nothing of ours runs a server. The embed README's
 *Supported LMSs* table sums up the per-LMS bullets below, one row each; an LMS added here gets a
 row there.
@@ -14,25 +14,36 @@ row there.
   default `h5p-sw.js` beside it registers with that folder as its scope, which no other page of the
   LMS is in. Each new revision of the activity is a new scope; the old worker stays registered,
   which is harmless.
-- **Trusted, and the pack's parts for what the package does not carry.** SCORM content runs on the
-  LMS's origin by design, so the package's own code runs, as any SCORM package's does. An export
-  without its libraries, from h5p.com or h5p.org, gets the parts of the pack it needs, in the zip.
-  The writer runs the player's own planner as the launch page has the element run it, filling gaps
-  only: `planPack` from the player's `./plan` with `refresh` off and nothing provided, over
-  `ownLibraries`, `dependenciesIn` and `librariesNamedIn` from the same module. Embed pins the
-  player exactly, as h5p-author does, and `scripts/check-published.mjs` refuses to publish until the
-  pinned version is on npm with `./plan`. The writer puts the parts into `libraries/`, with an
-  `index.json` that lists only them, and the page names the folder with `libraries="pack"`,
+- **Untrusted, with the pack's parts for every library; `--trusted` plays its own code** (#323).
+  The zip plays on the LMS's origin, where a package's own code would run as the LMS and reach
+  what every package saved there, so the launch page sets `trusted` only for a zip written with
+  `--trusted` (`trusted` to the builders, the SCORM page's switch). Untrusted, the element withholds
+  the package's own folders, so the writer plans with none of them and every library comes from
+  the pack; trusted, an export without its libraries, from h5p.com or h5p.org, gets the parts it
+  lacks and plays its own as exported. The writer runs the player's own planner as the launch page
+  has the element run it, filling gaps only: `planPack` from the player's `./plan` with `refresh`
+  off and nothing provided, over `ownLibraries` (trusted only), `dependenciesIn` and
+  `librariesNamedIn` from the same module. As the element settles it (#85), the writer plans the
+  versions named, and only for what nothing has at the minor named the pack's older minor of the
+  same major, which the element's `downgrade-libraries`, on by default, plays from the zip.
+  `downgraded` lists those by the player's own `olderThanAsked`, and the command and the page's
+  row say them before anything is built, since what the newer version added is left out. Embed
+  pins the player exactly, as h5p-author does, and `scripts/check-published.mjs` refuses to publish
+  until the pinned version is on npm with `./plan`. The writer puts the parts into `libraries/`,
+  with an `index.json` that lists only them, and the page names the folder with `libraries="pack"`,
   `pack-base` and `refresh-libraries="off"`. The element then plans the same parts and finds each in
   the zip, and plays a package's own libraries as exported. Because the index lists only what the
   zip carries, a plan that came out different could only fall short: a gap the element refuses by
   name, or an addon left out, never a request for a part the zip lacks. What neither the package
   nor the pack supplies is refused when the zip is written, by the walk the player makes
   (`walkDependencies` over `reachableFolder`, the same functions `PackageReader.checkDependencies`
-  runs), run over the package without the folders a part replaces and over the parts. The walk
-  starts from the sub-content the parameters name as well, and finds at index only where a source
-  has the library's major. So a gap shows up when the teacher writes the zip, not when a learner
-  opens it.
+  runs), run over the package without the folders a part replaces, or none of its own untrusted,
+  and over the parts. Stricter than the element in one place: the walk starts from every library
+  the parameters name as sub-content, where the element starts only from those a source has the
+  major of and plays the rest without them. An untrusted refusal that a trusted zip
+  would not make has `carried` set, and lists what the pack has no version of: the command then
+  names `--trusted`, and the page its switch. Another lists what the trusted plan lacks. So a gap
+  shows up when the teacher writes the zip, not when a learner opens it.
 - **What the bridge reports.** On a first launch, `LMSInitialize` and `lesson_status`
   `incomplete`. On each `finished`:
   - the score out of 100, as `score.raw` with `min` 0 and `max` 100, from `scaled`, else from
@@ -240,12 +251,15 @@ row there.
   after another, a failure shown in its row while the others go on; `#download` is then the zip,
   or, for several, one zip holding them all, each stored as it is with its sizes and CRC in its
   local header (`addStored`), while each row links its own; a title changed after a build takes that
-  zip back. A page with only the four elements of before builds the first file at once and shows a
-  refusal in `#notice`, since `startScormPage` and its page are covered by docs/compatibility.md and
-  a host's own page has to keep working. Not taken from the University of Tennessee's converter: a
-  contents list, a SCORM Cloud link, an export of the settings, switches for playing offline and
-  for resume, since every zip here carries all it plays and always resumes, and an accessibility
-  check, which would need knowledge of each content type.
+  zip back. `#trusted`, a switch beside the list, plays each package's own code: turned, it reads
+  every row again, since it changes what a zip carries and whether it can be written, keeping the
+  titles typed, and a read the turn overtook is dropped. A page with only the four elements of
+  before builds the first file at once, untrusted unless `startScormPage` is given `trusted`, and
+  shows a refusal in `#notice`, since `startScormPage` and its page are covered by
+  docs/compatibility.md and a host's own page has to keep working. Not taken from the University
+  of Tennessee's converter: a contents list, a SCORM Cloud link, an export of the settings,
+  switches for playing offline and for resume, since every zip here carries all it plays and
+  always resumes, and an accessibility check, which would need knowledge of each content type.
 - **SCORM 2004, a pass mark and completion as 100, each an option.** Options, page-wide on the page
   and a flag each on the command (`--scorm-version 2004`, `--pass-mark`, `--completion-score`),
   the defaults unchanged, and each offered for the LMSs it was checked in. A zip written with none
@@ -336,4 +350,5 @@ Not covered:
 - SCORM Cloud's launch in a frame of its player page, where it launched in its pop-up;
 - Firefox and Safari;
 - Moodle with `slasharguments` off, its popup window and its mobile app;
-- untrusted packages, whose every library would then come from the pack.
+- an untrusted zip, the default, in any LMS but the stand-ins here: its every library comes from
+  the pack.

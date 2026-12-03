@@ -1,6 +1,6 @@
 import { BlobReader, TextReader, TextWriter, ZipReader } from '@zip.js/zip.js'
 import { crc32 } from '@missing-elements/h5p-normalize/crc32'
-import { dependenciesIn, indexLibraryFolders, librariesNamedIn, ownLibraries, planPack, reachableFolder, walkDependencies } from '@missing-elements/h5p-offline-player/plan'
+import { dependenciesIn, indexLibraryFolders, librariesNamedIn, olderThanAsked, ownLibraries, planPack, reachableFolder, walkDependencies } from '@missing-elements/h5p-offline-player/plan'
 import { EmbedError, PLAYER_FILES } from './shared.mjs'
 
 /**
@@ -33,6 +33,11 @@ export function runtimeFiles(manifest) {
  * A part of the library pack as the writer takes it: its record in the index, which the zip's
  * index repeats as `record`, and where its archive is.
  * @typedef {import('@missing-elements/h5p-offline-player/plan').PackLibrary & { url: string, record: import('@missing-elements/h5p-offline-player/plan').PackLibrary }} PackPart
+ */
+
+/**
+ * A library the zip plays at an older minor than the content names, as the element reports one.
+ * @typedef {import('@missing-elements/h5p-offline-player/plan').DowngradedLibrary} DowngradedLibrary
  */
 
 /** @param {string} text */
@@ -160,8 +165,8 @@ function optionsMeta({ scormVersion, passMark, completionScore }) {
 /** What the notice and the page call the version. @param {ScormOptions['scormVersion']} version */
 export const scormName = (version) => (version === '2004' ? 'SCORM 2004 4th Edition' : 'SCORM 1.2')
 
-/** @param {{ version: string, source: string, pack: string | null, lz: boolean, scorm: string }} zip `pack`, the library pack's version when the zip carries parts of it; `lz`, whether it carries the compressor; `scorm`, the version's name */
-function notice({ version, source, pack, lz, scorm }) {
+/** @param {{ version: string, source: string, pack: string | null, lz: boolean, scorm: string, trusted: boolean }} zip `pack`, the library pack's version when the zip carries parts of it; `lz`, whether it carries the compressor; `scorm`, the version's name; `trusted`, whether the package's own code plays */
+function notice({ version, source, pack, lz, scorm, trusted }) {
   return `This is a ${scorm} package written by @missing-elements/h5p-embed. It plays ${source} in an
 LMS and reports its score, its result, each question's answer and the time spent, and keeps the
 learner's place.
@@ -186,7 +191,7 @@ ${
 ${
   pack
     ? `  ${LIBRARIES}/        @missing-elements/h5p-libraries ${pack}, the H5P hub's libraries: those the package
-                    needs and does not carry, one archive per library and index.json, each under
+                    ${trusted ? 'needs and does not carry' : 'plays with, in place of its own'}, one archive per library and index.json, each under
                     its own licence, listed in libraries.txt.
 `
     : ''
@@ -259,16 +264,18 @@ export function mainLibraryOf(manifest) {
 }
 
 /**
- * What the package declares and carries, and what the pack adds, read before anything is written,
- * by the player's own plan. Refuses a package that needs a library neither it nor the pack has.
+ * What the zip plays with, by the player's own plan: untrusted, every library from the pack, as the
+ * element withholds the package's own; trusted, the pack fills gaps. Refuses what it would lack.
  *
  * @param {Blob} blob the package
  * @param {string} name what to call it in a message
  * @param {PackPart[]} pack the library pack, as the writer takes it
- * @param {{ useWebWorkers?: boolean }} [options] zip.js's, for the reader
- * @returns {Promise<{ manifest: any, parts: PackPart[] }>} `manifest`, `h5p.json` parsed; `parts`, sorted by folder
+ * @param {{ trusted?: boolean, useWebWorkers?: boolean }} [options] `trusted` plans for the package's
+ *   own code; `useWebWorkers` is zip.js's, for the reader
+ * @returns {Promise<{ manifest: any, parts: PackPart[], downgraded: DowngradedLibrary[] }>} `manifest`,
+ *   `h5p.json` parsed; `parts`, sorted by folder; `downgraded`, what plays at an older minor than named
  */
-export async function readPackage(blob, name, pack, { useWebWorkers = false } = {}) {
+export async function readPackage(blob, name, pack, { trusted = false, useWebWorkers = false } = {}) {
   let reader
   try {
     reader = new ZipReader(new BlobReader(blob), { useWebWorkers })
@@ -299,38 +306,77 @@ export async function readPackage(blob, name, pack, { useWebWorkers = false } = 
       const match = /^([^/]+)\/library\.json$/.exec(entryName)
       return match ? [match[1]] : []
     })
-    // The player's own plan, as the launch page has the element run it: gaps filled from the pack,
-    // nothing provided before, no refresh (`refresh-libraries="off"`).
-    const plan = planPack({ own: await ownLibraries(folders, (folder) => readJson(`${folder}/library.json`)), provided: [], roots, params, pack, refresh: false, fill: true })
+    /** @type {Promise<import('@missing-elements/h5p-offline-player/plan').OwnLibrary[]> | null} */
+    let own = null
     const byFolder = new Map(pack.map((library) => [library.folder, library]))
-    const parts = (plan?.parts ?? []).map((part) => /** @type {PackPart} */ (byFolder.get(part.folder))).sort((a, b) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0))
 
-    // Held to its libraries as the player holds it once the parts are attached: the folders they
-    // replace withheld, and each part's `library.json` naming what its record in the index does.
-    const records = new Map(parts.map((part) => [`${part.folder}/library.json`, part.record]))
-    const withheld = new Set(plan?.superseded ?? [])
-    const names = new Set([...byName.keys()].filter((entryName) => !withheld.has(entryName.split('/')[0])))
-    for (const entryName of records.keys()) names.add(entryName)
-    const available = indexLibraryFolders(names)
-    const { missing } = await walkDependencies(
-      roots,
-      (dependency) => reachableFolder(dependency, names, available),
-      async (folder) => records.get(`${folder}/library.json`) ?? readJson(`${folder}/library.json`)
-    )
+    /**
+     * The player's own plan, as the launch page has the element run it, and what it then lacks:
+     * gaps filled from the pack, nothing provided before, no refresh (`refresh-libraries="off"`).
+     * @param {boolean} asTrusted whether the package's own folders count; the element withholds them otherwise
+     * @param {boolean} downgrade whether an older minor plays what nothing has at the minor named
+     */
+    const planned = async (asTrusted, downgrade) => {
+      const plan = planPack({
+        own: asTrusted ? await (own ??= ownLibraries(folders, (folder) => readJson(`${folder}/library.json`))) : [],
+        provided: [],
+        roots,
+        params,
+        pack,
+        refresh: false,
+        fill: true,
+        downgrade
+      })
+      const parts = (plan?.parts ?? []).map((part) => /** @type {PackPart} */ (byFolder.get(part.folder))).sort((a, b) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0))
+
+      // Held to its libraries as the player holds it once the parts are attached: the folders they
+      // replace withheld, and each part's `library.json` naming what its record in the index does.
+      const records = new Map(parts.map((part) => [`${part.folder}/library.json`, part.record]))
+      const withheld = new Set(plan?.superseded ?? [])
+      const names = new Set(asTrusted ? [...byName.keys()].filter((entryName) => !withheld.has(entryName.split('/')[0])) : [])
+      for (const entryName of records.keys()) names.add(entryName)
+      const available = indexLibraryFolders(names)
+      const { missing, found } = await walkDependencies(
+        roots,
+        (dependency) => reachableFolder(dependency, names, available, downgrade),
+        async (folder) => records.get(`${folder}/library.json`) ?? readJson(`${folder}/library.json`)
+      )
+      /** @type {Map<string, DowngradedLibrary>} */
+      const older = new Map()
+      for (const { dependency, located, library } of found) {
+        const served = olderThanAsked(dependency, located, library)
+        if (served) older.set(`${served.library} ${served.from}`, served)
+      }
+      const downgraded = [...older.values()].sort((a, b) => a.library.localeCompare(b.library) || a.from.localeCompare(b.from))
+      return { parts, missing, downgraded }
+    }
+    /**
+     * As the element settles it (#85): the versions named, and an older minor only for what nothing
+     * has at the minor named, which its `downgrade-libraries`, on by default, then plays.
+     * @param {boolean} asTrusted
+     */
+    const settled = async (asTrusted) => {
+      const exact = await planned(asTrusted, false)
+      return exact.missing.length === 0 ? exact : planned(asTrusted, true)
+    }
+
+    const { parts, missing, downgraded } = await settled(trusted)
     if (missing.length > 0) {
-      const packed = new Map(pack.map((library) => [`${library.machineName} ${library.majorVersion}`, library]))
-      const listed = missing
-        .map(({ machineName, majorVersion, minorVersion }) => {
-          const older = packed.get(`${machineName} ${Number(majorVersion)}`)
-          return `${machineName} ${majorVersion}.${minorVersion}${older ? ` (the pack has ${older.majorVersion}.${older.minorVersion})` : ''}`
-        })
-        .sort()
+      /** @param {typeof missing} lacking */
+      const named = (lacking) => lacking.map(({ machineName, majorVersion, minorVersion }) => `${machineName} ${majorVersion}.${minorVersion}`).sort().join(', ')
+      // Where a trusted zip would play it, that is the way on, which the caller words for its reader.
+      const asTrusted = trusted ? null : await settled(true)
+      if (asTrusted?.missing.length === 0) {
+        const refusal = new EmbedError(`${name} needs ${named(missing)}, which the library pack does not have. Played untrusted, the package's own copy does not run.`)
+        refusal.carried = true
+        throw refusal
+      }
       throw new EmbedError(
-        `${name} needs libraries that neither it nor the library pack carries: ${listed.join(', ')}. ` +
+        `${name} needs libraries that neither it nor the library pack carries: ${named(asTrusted?.missing ?? missing)}. ` +
           'Export the package with its libraries, as Lumi and the H5P plugins of Moodle, WordPress and Drupal do.'
       )
     }
-    return { manifest, parts }
+    return { manifest, parts, downgraded }
   } catch (error) {
     if (error instanceof EmbedError) throw error
     throw new EmbedError(`${name} could not be read as a zip archive: ${error instanceof Error ? error.message : error}`)
@@ -372,12 +418,13 @@ export async function readPackage(blob, name, pack, { useWebWorkers = false } = 
  * @param {string} input.version the player's version, as its `dist/VERSION` says
  * @param {string | null} input.packVersion the library pack's version; read when the zip carries parts of it
  * @param {PackPart[]} input.parts the parts carried, sorted by folder
+ * @param {boolean} [input.trusted] whether the package plays with its own code; untrusted by default
  * @param {ScormFiles} input.files
  * @param {ScormOptions} [input.options] the version and the grading options, checked by
  *   `scormOptions`; none by default
  * @returns {{ entries: ScormEntry[], xml: string }}
  */
-export function scormEntries({ manifest, source, title, build, version, packVersion, parts, files, options = scormOptions() }) {
+export function scormEntries({ manifest, source, title, build, version, packVersion, parts, trusted = false, files, options = scormOptions() }) {
   const pack = parts.length > 0 ? packVersion ?? 'unknown' : null
   const told = optionsMeta(options)
   // A template from before the options, as a page that bundles the launch files may give, has no
@@ -391,9 +438,9 @@ export function scormEntries({ manifest, source, title, build, version, packVers
     .replace('%TITLE%', () => escapeHtml(title))
     .replace('%BUILD%', build)
     .replace('%SCORM%', () => told)
-    // The author's own package, trusted: the element plans from the zip's index what the writer
-    // planned, and plays the package's own libraries as they are.
-    .replace('%LIBRARIES%', ` trusted${pack ? ` libraries="pack" pack-base="./${LIBRARIES}/" refresh-libraries="off"` : ''}`)
+    // The element plans from the zip's index what the writer planned; trusted, it also plays the
+    // package's own libraries as they are.
+    .replace('%LIBRARIES%', `${trusted ? ' trusted' : ''}${pack ? ` libraries="pack" pack-base="./${LIBRARIES}/" refresh-libraries="off"` : ''}`)
     // Without the compressor, which a page that bundles the launch files may not give, the page
     // names none, rather than a script the zip lacks.
     .replace(/\n[ \t]*<script src="\.\/lz-string\.js"><\/script>/, (line) => (files.lz ? line : ''))
@@ -419,7 +466,7 @@ export function scormEntries({ manifest, source, title, build, version, packVers
     if (!files.librariesText) throw new EmbedError("The pack's libraries.txt was not given.")
     entries.push({ name: 'libraries.txt', blob: files.librariesText })
   }
-  entries.push({ name: 'NOTICE.txt', text: notice({ version, source, pack, lz: files.lz !== null, scorm: scormName(options.scormVersion) }) })
+  entries.push({ name: 'NOTICE.txt', text: notice({ version, source, pack, lz: files.lz !== null, scorm: scormName(options.scormVersion), trusted }) })
   const xml = manifestXml({ identifier: `h5p-${build}`, title, files: ['imsmanifest.xml', ...entries.map((entry) => entry.name)], options })
   return { entries, xml }
 }

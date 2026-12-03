@@ -3,7 +3,10 @@
  * page's SCORM builder takes them from here, as `build.mjs` imports `node:fs`.
  */
 
-export class EmbedError extends Error {}
+export class EmbedError extends Error {
+  /** Set on a refusal that a trusted zip would not make: the package carries what the pack lacks. */
+  carried = false
+}
 
 /**
  * The player's files, by the names the element looks for beside itself.
