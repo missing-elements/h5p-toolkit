@@ -640,9 +640,8 @@ askForUserData()
         return content && content.contentUrl ? content.contentUrl : getContentPath!.call(H5P, contentId);
       };
     }
-    if (typeof H5P.init === 'function') H5P.init();
-    H5P.preventInit = false;
-
+    // Before `init`, as the core's own relay is: content sends statements as it starts (Accordion's
+    // `consumed`, the core's `attempted`), and a listener added after hears none of them.
     var dispatcher = H5P.externalDispatcher;
     if (dispatcher) {
       dispatcher.on('xAPI', function (event) {
@@ -655,6 +654,9 @@ askForUserData()
         }
       });
     }
+    if (typeof H5P.init === 'function') H5P.init();
+    H5P.preventInit = false;
+
     // Sizing is H5P's own, from content resize events; a font arriving raises none, so text
     // measured in the fallback face kept its height (47 px lost): resize all once faces load.
     var fonts = document.fonts;

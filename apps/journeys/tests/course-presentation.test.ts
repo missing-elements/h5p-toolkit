@@ -180,15 +180,16 @@ describe('Course Presentation', () => {
     expect((await learner.heard()).finished).toHaveLength(0)
   })
 
-  it('reports no result for a deck with no task: it has no summary slide, and says only which slide was reached', async () => {
+  it('reports no result for a deck with no task: it has no summary slide, and says only that it started and which slide was reached', async () => {
     const learner = await play('reading')
     expect(await learner.frame.locator('.h5p-progressbar-part').count()).toBe(2)
     await next(learner)
 
     // On the last slide and still: a result would have come with the move.
-    await expect.poll(() => learner.verbs()).toEqual(['progressed'])
+    await expect.poll(() => learner.verbs()).toEqual(['attempted', 'progressed'])
     const { statements, finished } = await learner.heard()
-    expect(statements[0].object?.definition?.extensions?.[ENDING_POINT]).toBe(2)
+    const progressed = statements.find((statement) => statement.verb.id.endsWith('/progressed'))
+    expect(progressed?.object?.definition?.extensions?.[ENDING_POINT]).toBe(2)
     expect(await summary(learner).count()).toBe(0)
     expect(finished).toHaveLength(0)
   })
