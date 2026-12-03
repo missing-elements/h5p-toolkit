@@ -71,7 +71,7 @@ describe('Accordion', () => {
     await shows(learner, 'The way it takes.', 'hidden')
   })
 
-  it('has no result to report and keeps nothing: a learner who comes back finds every panel shut', async () => {
+  it('says it was consumed as it starts, and nothing more: no result, and a learner who comes back finds every panel shut', async () => {
     const learner = await play('river', { resume: 'device', 'save-interval': '1' })
     await title(learner, 'Course').click()
     await shows(learner, 'The way it takes.')
@@ -79,8 +79,9 @@ describe('Accordion', () => {
     await learner.page.waitForTimeout(2500)
 
     const { statements, finished, saved } = await learner.heard()
-    // Opening a panel says nothing, and nothing the type says has a score.
-    expect(statements.filter((statement) => statement.result?.score)).toEqual([])
+    // `consumed` (its id ends in `consume`), complete and unscored, from `attach`; a panel says nothing.
+    expect(await learner.verbs()).toEqual(['consume'])
+    expect(statements[0].result).toEqual({ completion: true })
     expect(finished).toEqual([])
     expect(saved.filter((save) => save.data !== null)).toEqual([])
 

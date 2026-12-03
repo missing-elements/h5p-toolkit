@@ -75,8 +75,8 @@ describe('Drag and Drop', () => {
     await learner.says('All 2.')
     await learner.checked()
     expect(await learner.frame.getByRole('button', { name: retry }).count()).toBe(0)
-    // Each drop is said as it happens, and the answer once.
-    expect(await learner.verbs()).toEqual(['interacted', 'interacted', 'answered'])
+    // The start as it opens (the core's `setActivityStarted`), each drop as it happens, the answer once.
+    expect(await learner.verbs()).toEqual(['attempted', 'interacted', 'interacted', 'answered'])
   })
 
   it('takes a point off for each element in a wrong zone, and never goes below nothing', async () => {

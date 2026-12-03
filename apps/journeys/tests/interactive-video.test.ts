@@ -303,7 +303,7 @@ describe('Interactive Video', () => {
     expect(await learner.result()).toEqual({ raw: 1, max: 1, success: undefined })
   })
 
-  it('reports nothing for a video with no question: no star, no submit screen, and no statement', async () => {
+  it('reports no result for a video with no question: no star, no submit screen, and no statement but its start', async () => {
     const learner = await play('watch')
     await press(learner)
     await expect.poll(async () => (await clip(learner)).ended, patient).toBe(true)
@@ -311,9 +311,8 @@ describe('Interactive Video', () => {
 
     expect(await learner.frame.getByRole('button', { name: 'Open summary dialog' }).count()).toBe(0)
     expect(await screen(learner).count()).toBe(0)
-    const { statements, finished } = await learner.heard()
-    expect(statements).toEqual([])
-    expect(finished).toEqual([])
+    expect(await learner.verbs()).toEqual(['attempted'])
+    expect((await learner.heard()).finished).toEqual([])
   })
 
   it('counts the summary task at the video’s end as a question', async () => {

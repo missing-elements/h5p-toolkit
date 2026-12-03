@@ -180,15 +180,16 @@ describe('Course Presentation', () => {
     expect((await learner.heard()).finished).toHaveLength(0)
   })
 
-  it('reports no result for a deck with no task: it has no summary slide, and says only which slide was reached', async () => {
+  it('reports no result for a deck with no task: it has no summary slide, and says only that it started and which slide was reached', async () => {
     const learner = await play('reading')
     expect(await learner.frame.locator('.h5p-progressbar-part').count()).toBe(2)
     await next(learner)
 
     // On the last slide and still: a result would have come with the move.
-    await expect.poll(() => learner.verbs()).toEqual(['progressed'])
+    await expect.poll(() => learner.verbs()).toEqual(['attempted', 'progressed'])
     const { statements, finished } = await learner.heard()
-    expect(statements[0].object?.definition?.extensions?.[ENDING_POINT]).toBe(2)
+    const progressed = statements.find((statement) => statement.verb.id.endsWith('/progressed'))
+    expect(progressed?.object?.definition?.extensions?.[ENDING_POINT]).toBe(2)
     expect(await summary(learner).count()).toBe(0)
     expect(finished).toHaveLength(0)
   })
@@ -229,5 +230,21 @@ describe('Course Presentation', () => {
     await next(learner)
     // The first question counts as it was answered before the learner left.
     expect(await learner.result()).toEqual({ raw: 4, max: 4, success: undefined })
+  })
+
+  it('says its result again to a learner who comes back to the summary slide, as a statement and not a result', async () => {
+    const learner = await play('deck', { resume: 'device', 'save-interval': '1' })
+    await answer(learner, [true, true, 2])
+    await next(learner)
+    expect(await learner.result()).toEqual({ raw: 4, max: 4, success: undefined })
+    await expect.poll(async () => ((await learner.saved()) as { progress?: number }).progress, patient).toBe(4)
+
+    await learner.comeBack()
+
+    await settled(learner, 4)
+    // Drawn again as the deck attaches, which is before H5P listens for a result, and so before `finished`.
+    expect(await learner.verbs()).toEqual(['attempted', 'progressed', 'completed'])
+    expect(await summary(learner).count()).toBe(1)
+    expect((await learner.heard()).finished).toEqual([])
   })
 })
