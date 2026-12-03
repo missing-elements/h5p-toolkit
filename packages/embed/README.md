@@ -34,12 +34,13 @@ a subdomain shares your site's cookies.
 | Option | Effect |
 |---|---|
 | `--packages <origins>` | Play packages and fetch library bundles only from these origins; the site's own is always allowed. Default: any https host |
+| `--trusted <origins>` | Play packages from these origins with their own code; `self` is the site's own. Each must be on `--packages` when there is one. Default: none, so every package plays untrusted ([The address](#the-address)) |
 | `--ancestors <origins>` | Only these sites may frame the page (`frame-ancestors`, sent as a header). Default: any site |
-| `--default-libraries <sources>` | The `libraries` value for addresses that name none: `pack` or URLs, checked against `--packages`. Default: none, so exports without libraries are refused unless the address asks |
+| `--default-libraries <sources>` | Where libraries come from, `pack` or URLs, checked against `--packages`: for an untrusted package in place of the pack, and for a trusted origin's when its address names none. Default: the pack for an untrusted package; none for a trusted one, whose export without libraries is refused unless the address asks |
 | `--no-libraries` | Leave out the library pack (about 14 MB, `libraries/`). `libraries=pack` then fetches it from jsDelivr, which a `--packages` list must include as `https://cdn.jsdelivr.net`. The SCORM page then refuses a package that lacks its libraries |
 | `--force` | Write into a non-empty folder, replacing only this tool's files; with `--scorm`, replace the zip |
 | `--scorm <package.h5p> [zip]` | Write a SCORM zip of one `.h5p` instead of the site, with none of the site's options above (`--force` still applies). The zip defaults to `./<package>.scorm.zip`; its folder must exist |
-| `--title`, `--scorm-version`, `--pass-mark`, `--completion-score` | With `--scorm` only: [Options of the zip](#options-of-the-zip) |
+| `--title`, `--scorm-version`, `--pass-mark`, `--completion-score`, `--trusted` | With `--scorm`: [Options of the zip](#options-of-the-zip) |
 | `-h`, `--help` / `-v`, `--version` | |
 
 Exit codes: 0 written, 1 refused (reason on stderr), 2 wrong options.
@@ -82,8 +83,8 @@ To update, run the command again with `--force` and redeploy.
 | Parameter | Effect |
 |---|---|
 | `src=<url>` | The package, required: an `http` or `https` URL, or a path on the player domain. Encode `&`, `#`, `+`, `%` and spaces |
-| `libraries=pack`, `<url>` or `none` | Where libraries come from; several are tried in order. `pack` is this domain's copy, or jsDelivr's without one: a package gets the libraries it lacks from it, and those it carries at the pack's newer versions. `none` turns off `--default-libraries` |
-| `refresh-libraries=off` | Play the libraries a package carries as exported; `pack` then only fills gaps |
+| `libraries=pack`, `<url>` or `none` | For a package from a `--trusted` origin: where libraries come from; several are tried in order. A `<url>` must be on a `--trusted` origin too, as a bundle's code runs. `pack` is this domain's copy, or jsDelivr's without one: a package gets the libraries it lacks from it, and those it carries at the pack's newer versions. `none` turns off `--default-libraries` |
+| `refresh-libraries=off` | For a package from a `--trusted` origin: play the libraries it carries as exported; `pack` then only fills gaps |
 | `downgrade-libraries=off` | Refuse content made for a newer version of a library than any source has, instead of playing it at the newest older one |
 | `frame`, `copyright`, `export`, `icon`, `reporting` | H5P's action bar and its buttons |
 | `fullscreen=off` | No fullscreen button |
@@ -93,11 +94,12 @@ To update, run the command again with `--force` and redeploy.
 | `lang=<tag>` | The language of H5P's own buttons and dialogs, such as `de` or `pt-BR`, for a package that does not name its own; one that does gets them in its language. Default: English |
 | `xapi=<origin>` | Relay statements to the embedding page ([Messages](#messages)) |
 
-A custom script and a learner's name cannot be set on the address. Opened unframed, the page plays
-a package from another origin untrusted unless `--packages` names it: none of the package's own
-code runs, its libraries come from this domain's pack or `--default-libraries` (never from the
-address's `libraries=`), and a button offers to play it with its own scripts, only when it needs
-them.
+A custom script and a learner's name cannot be set on the address. The page plays every package
+untrusted unless `--trusted` names its origin, the site's own and a `--packages` host's too, framed
+or not: none of the package's own code runs, its libraries come from this domain's pack or
+`--default-libraries` (never from the address's `libraries=`), and a button offers to play it with
+its own scripts, only when it needs them. A trusted origin's package plays as it is, with the
+address's `libraries=`.
 
 ## Messages
 
@@ -138,8 +140,9 @@ npx @missing-elements/h5p-embed@latest --scorm course.h5p     # writes ./course.
 Writes one package as a SCORM 1.2 zip, or 2004 with an [option](#options-of-the-zip): the package,
 the player, the H5P runtime and a launch page that reports to the LMS. Add it to a course as a
 SCORM activity in a [supported LMS](#supported-lmss) or another that takes SCORM 1.2. The LMS has
-to be served over https, since the player needs its Service Worker. The package plays trusted: its
-own code runs on the LMS's origin, as every SCORM package's does. The LMS records:
+to be served over https, since the player needs its Service Worker. The package plays untrusted:
+none of its own code runs on the LMS's origin, and every library comes from the pack, in the zip.
+With [`--trusted`](#options-of-the-zip) its own code runs. The LMS records:
 
 - **The score** out of 100, and `passed` or `failed` when the content says whether it was passed,
   `completed` when it does not. The content's last result counts, as on an H5P site.
@@ -161,11 +164,12 @@ own code runs on the LMS's origin, as every SCORM package's does. The LMS record
   says so once under the content. Moodle keeps 64,000 when its administrator turns "SCORM 1.2
   standard mode" off.
 
-An export from h5p.com or h5p.org, which leaves the libraries out, works: the zip carries the ones
-it needs from the library pack, and only those. A package that carries its libraries, as exports
-from Lumi and the H5P plugins of Moodle, WordPress and Drupal do, plays with its own. One that
-needs a library neither it nor the pack has, or a newer version than the pack's, is refused with
-what is missing named.
+The zip carries every library the package plays with, from the library pack, so an export from
+h5p.com or h5p.org, which leaves the libraries out, works. Content made for a newer version of a
+library than the pack has plays at the pack's version of the same major, and the command says so:
+what the newer version added is left out. A package that needs a library the pack has no such
+version of is refused with what is missing named; where it carries the library itself,
+[`--trusted`](#options-of-the-zip) plays its own copy.
 
 Content that reports no result of its own, such as an Accordion, a Virtual Tour, or a presentation
 or book with no questions in it, stays `incomplete`: complete such an activity on viewing it in the
@@ -194,15 +198,18 @@ A zip written with none of these is the SCORM 1.2 zip above, titled as its `h5p.
 - **Completion as 100** (`--completion-score`): content that finishes without a score, such as a
   questionnaire or a branching scenario without scoring, is recorded as 100, for a gradebook that
   needs a number; with a pass mark, that passes. Content that never finishes stays `incomplete`.
+- **Its own code** (`--trusted`): the package plays as exported, its own libraries running on the
+  LMS's site, and the pack fills only gaps. Only for a package you made or trust. A package that
+  carries a library the pack has no version of is refused without it, naming `--trusted`.
 
 ### In the browser
 
 The written site's `scorm.html` builds the same zip from the site's own copies of the player, the
 runtime and the library pack. Nothing is uploaded and no `npx` is needed; it wants https or
 localhost. Choose or drop `.h5p` files; review each (its main library and version, its size,
-whether it carries its libraries or how many it takes from the pack, or why it cannot be built,
-and the title the LMS will list it by, which you can change); choose the
-[options](#options-of-the-zip) for all of them; build, and download each zip or all in one. The
+how many libraries it takes from the pack, or why it cannot be built, and the title the LMS will
+list it by, which you can change), with a switch to play each package with its own code; choose
+the [options](#options-of-the-zip) for all of them; build, and download each zip or all in one. The
 demo site has it at [/demo/scorm.html](https://h5p-offline-player.vercel.app/demo/scorm.html).
 
 ### Supported LMSs
@@ -252,21 +259,24 @@ import { buildSite } from '@missing-elements/h5p-embed'
 await buildSite({ out: 'public/player', packages: ['https://cdn.example.org'] })
 ```
 
-`buildSite` takes `out`, `libraries` (default `true`), `packages`, `ancestors`, `defaultLibraries`
-and `force`, as the flags. The JS entries ship TypeScript declarations, which document the rest:
+`buildSite` takes `out`, `libraries` (default `true`), `packages`, `trusted`, `ancestors`,
+`defaultLibraries` and `force`, as the flags. The JS entries ship TypeScript declarations, which document the rest:
 
 - **`startEmbed(options)`**, from `@missing-elements/h5p-embed/embed.js`, is the page's script. It
   reads the page's `<h5p-player>`, `#loader` and `#notice` (see `site/index.html` and
   `site/embed.css`). Options: `pack` (the `@missing-elements/h5p-libraries` export, which
   `libraries=pack` then plays from) or `packBase` (the folder of a copy of its `parts/`),
-  `packages` (allowed origins, `null` for any), `defaultLibraries`, `runtime` (the
+  `packages` (allowed origins, `null` for any), `trusted` (origins whose packages play with their
+  own code, `self` for the page's own), `defaultLibraries`, `runtime` (the
   `@missing-elements/h5p-runtime` export, for a bundled element) and `askInOwnFrame` (default
-  `true`; `false` plays a package from another origin as it is when a same-origin page frames it).
+  `true`; `false`, where the page's own origin frames it, plays a package that needs its own code
+  with it, without the button: for a site's own preview of a package the visitor chose).
 - **`buildScorm`**, from `@missing-elements/h5p-embed/scorm`, is `--scorm`: `h5p`, `out`, `force`,
-  `title`, `scormVersion` (`'1.2'` or `'2004'`), `passMark` (0 to 100, or `null`) and
-  `completionScore`. It returns the zip's path (`out`), its `title`, the options as written,
-  `size`, the `libraries` carried from the pack, and `build`, the stamp saved state is kept
-  against.
+  `title`, `scormVersion` (`'1.2'` or `'2004'`), `passMark` (0 to 100, or `null`),
+  `completionScore` and `trusted`. It returns the zip's path (`out`), its `title`, the options as
+  written, `size`, the `libraries` carried from the pack, `downgraded` (those it plays at an older
+  minor than the content names) and `build`, the stamp saved state is kept against. A refusal that
+  `trusted` would avoid has `carried` set.
 - **`buildScormInPage`** and **`planScormInPage`**, from `@missing-elements/h5p-embed/scorm/browser`,
   are the same build in a page, from a `File` or `Blob`, the player's files at `base` and the
   pack as `startEmbed` takes it. The plan stops before writing, to show what the zip will hold;

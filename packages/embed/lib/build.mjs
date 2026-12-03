@@ -127,6 +127,25 @@ export function parseOrigins(values) {
 }
 
 /**
+ * The origins whose packages play with their own code, `self` for the site's own; checked against
+ * the host list, so that a trusted host the page would refuse never ships.
+ * @internal
+ * @param {string[] | string | null | undefined} values
+ * @param {{ packages?: string[] | null }} [site]
+ * @returns {string[] | null}
+ */
+export function parseTrusted(values, { packages = null } = {}) {
+  if (values == null) return null
+  const list = (Array.isArray(values) ? values : [values]).flatMap((value) => String(value).split(/[\s,]+/)).filter(Boolean)
+  if (list.length === 0) throw new EmbedError('--trusted names no origin.')
+  const trusted = [...new Set(list.map((value) => (value === 'self' ? value : parseOrigin(value))))]
+  for (const origin of trusted) {
+    if (origin !== 'self' && packages && !packages.includes(origin)) throw new EmbedError(`--trusted names ${origin}, which --packages does not list.`)
+  }
+  return trusted
+}
+
+/**
  * The page's policy: `connect-src` is any https host by default, or exactly the hosts given.
  * `frame-ancestors` goes only into a header, as a `<meta>` policy ignores it.
  */
@@ -345,6 +364,8 @@ async function occupied(dir) {
  * @property {string} csp the policy the headers carry
  * @property {boolean} libraries whether the site carries the library pack's parts
  * @property {string[] | null} packages the origins packages may come from; `null` for any
+ * @property {string[] | null} trusted the origins whose packages play with their own code, `self`
+ *   for the site's own; `null` for none, so that every package plays untrusted
  * @property {string[] | null} ancestors the origins that may frame the page; `null` for any
  * @property {string | null} defaultLibraries the `libraries` value for addresses that name none
  * @property {number} size the folder's size in bytes
@@ -358,18 +379,21 @@ async function occupied(dir) {
  * @param {string} options.out
  * @param {boolean} [options.libraries] include the library pack's parts, for `libraries=pack` (default true)
  * @param {string[] | string | null} [options.packages] the only origins packages may come from
+ * @param {string[] | string | null} [options.trusted] the origins whose packages play with their
+ *   own code, `self` for the site's own; every other package plays untrusted
  * @param {string[] | string | null} [options.ancestors] the only origins that may frame the page
  * @param {string | null} [options.defaultLibraries] the `libraries` value for addresses that name none
  * @param {boolean} [options.force]
  * @returns {Promise<BuiltSite>}
  */
-export async function buildSite({ out, libraries = true, packages = null, ancestors = null, defaultLibraries = null, force = false }) {
+export async function buildSite({ out, libraries = true, packages = null, trusted = null, ancestors = null, defaultLibraries = null, force = false }) {
   if (!out) throw new EmbedError('No output folder given.')
   const target = resolve(out)
   const allowedPackages = parseOrigins(packages)
   const allowedAncestors = parseOrigins(ancestors)
   if (allowedPackages?.length === 0) throw new EmbedError('--packages names no origin.')
   if (allowedAncestors?.length === 0) throw new EmbedError('--ancestors names no origin.')
+  const trustedOrigins = parseTrusted(trusted, { packages: allowedPackages })
   const fallbackLibraries = parseDefaultLibraries(defaultLibraries, { packages: allowedPackages, libraries })
   // Checked with --force too: a path that is a file is refused either way.
   if ((await occupied(target)) && !force) {
@@ -416,7 +440,7 @@ export async function buildSite({ out, libraries = true, packages = null, ancest
   // The versions are for the SCORM page's notice: its zip names what it carries, as the command's does.
   await writeFile(
     join(target, 'config.js'),
-    `// Written by h5p-embed: what main.js and scorm-main.js hand their pages.\nexport default ${JSON.stringify({ libraries: Boolean(pack), packages: allowedPackages, defaultLibraries: fallbackLibraries, version, packVersion })}\n`
+    `// Written by h5p-embed: what main.js and scorm-main.js hand their pages.\nexport default ${JSON.stringify({ libraries: Boolean(pack), packages: allowedPackages, trusted: trustedOrigins, defaultLibraries: fallbackLibraries, version, packVersion })}\n`
   )
 
   const csp = contentSecurityPolicy({ packages: allowedPackages, ancestors: allowedAncestors })
@@ -434,6 +458,7 @@ export async function buildSite({ out, libraries = true, packages = null, ancest
     csp,
     libraries: Boolean(pack),
     packages: allowedPackages,
+    trusted: trustedOrigins,
     ancestors: allowedAncestors,
     defaultLibraries: fallbackLibraries,
     size: await sizeOf(target)

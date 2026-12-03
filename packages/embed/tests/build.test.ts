@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { EmbedError, buildSite, contentSecurityPolicy, parseDefaultLibraries, parseOrigin, parseOrigins } from '../lib/build.mjs'
+import { EmbedError, buildSite, contentSecurityPolicy, parseDefaultLibraries, parseOrigin, parseOrigins, parseTrusted } from '../lib/build.mjs'
 
 /** What the command writes, and what it refuses, without a browser. */
 
@@ -55,6 +55,21 @@ describe('origins', () => {
   })
 })
 
+describe('the trusted origins', () => {
+  it('takes origins and self, and nothing as none', () => {
+    expect(parseTrusted(null)).toBeNull()
+    expect(parseTrusted('self, https://a.example self')).toEqual(['self', 'https://a.example'])
+    expect(() => parseTrusted('')).toThrow(/names no origin/)
+    expect(() => parseTrusted('https://a.example/')).toThrow(/Not an origin/)
+  })
+
+  it('refuses at build time a host the page would refuse to play from', () => {
+    const packages = ['https://a.example']
+    expect(parseTrusted(['self', 'https://a.example'], { packages })).toEqual(['self', 'https://a.example'])
+    expect(() => parseTrusted('https://b.example', { packages })).toThrow(/names https:\/\/b\.example, which --packages does not list/)
+  })
+})
+
 describe('the default library source', () => {
   it('takes what the parameter takes, and none as no default', () => {
     expect(parseDefaultLibraries(null)).toBeNull()
@@ -93,7 +108,7 @@ describe('the policy', () => {
 describe('the site', () => {
   it('writes everything the page needs, beside each other, with the policy in every host format', async () => {
     const out = join(dir, 'locked')
-    const site = await buildSite({ out, packages: 'https://cdn.example.org', ancestors: ['https://school.example'] })
+    const site = await buildSite({ out, packages: 'https://cdn.example.org', trusted: 'self https://cdn.example.org', ancestors: ['https://school.example'] })
 
     for (const name of ['index.html', 'main.js', 'embed.js', 'embed.css', 'resizer.js', 'config.js', 'scorm.html', 'scorm-main.js', 'scorm-page.js', 'scorm-page.css', 'scorm-launch.html', 'scorm.js', 'lz-string.js', 'h5p-player.js', 'h5p-sw.js', 'h5p-jobs.js', 'libraries/index.json', 'libraries.txt', 'NOTICE.txt', '_headers', 'vercel.json', 'Caddyfile', 'nginx.conf', '.htaccess']) {
       expect(existsSync(join(out, name)), name).toBe(true)
@@ -124,7 +139,7 @@ describe('the site', () => {
     for (const folder of ['/frame-assets/', '/libraries/']) {
       expect(vercel.headers.find((rule: { source: string }) => rule.source.startsWith(folder)).headers).toEqual([{ key: 'Cache-Control', value: 'no-cache' }])
     }
-    expect(await readFile(join(out, 'config.js'), 'utf8')).toContain('{"libraries":true,"packages":["https://cdn.example.org"],"defaultLibraries":null,"version":"' + site.version + '","packVersion":"')
+    expect(await readFile(join(out, 'config.js'), 'utf8')).toContain('{"libraries":true,"packages":["https://cdn.example.org"],"trusted":["self","https://cdn.example.org"],"defaultLibraries":null,"version":"' + site.version + '","packVersion":"')
 
     // The three server formats say the same as the two host files, each in its own syntax.
     const caddy = await readFile(join(out, 'Caddyfile'), 'utf8')
@@ -149,7 +164,7 @@ describe('the site', () => {
     const out = join(dir, 'lean')
     const site = await buildSite({ out, libraries: false })
     expect(existsSync(join(out, 'libraries'))).toBe(false)
-    expect(await readFile(join(out, 'config.js'), 'utf8')).toContain('{"libraries":false,"packages":null,"defaultLibraries":null,"version":"' + site.version + '","packVersion":null}')
+    expect(await readFile(join(out, 'config.js'), 'utf8')).toContain('{"libraries":false,"packages":null,"trusted":null,"defaultLibraries":null,"version":"' + site.version + '","packVersion":null}')
     expect(await readFile(join(out, 'NOTICE.txt'), 'utf8')).not.toContain('libraries/')
   })
 
@@ -174,11 +189,15 @@ describe('the site', () => {
 describe('the command', () => {
   const run = promisify(execFile)
 
-  it('writes the site and says where it may be framed from', async () => {
+  it('writes the site and says where it may be framed from, and whose packages run their own code', async () => {
     const out = join(dir, 'cli')
     const { stdout } = await run(process.execPath, [bin, out, '--ancestors', 'https://school.example'])
     expect(stdout).toContain('the embed page, the player')
     expect(stdout).toContain('Framed by: https://school.example.')
+    expect(stdout).toContain('With their own code: none; every package plays untrusted.')
+    const trusting = await run(process.execPath, [bin, join(dir, 'cli-trusted'), '--trusted', 'self'])
+    expect(trusting.stdout).toContain('With their own code: self.')
+    expect(await readFile(join(dir, 'cli-trusted', 'config.js'), 'utf8')).toContain('"trusted":["self"]')
     expect(existsSync(join(out, 'index.html'))).toBe(true)
   })
 

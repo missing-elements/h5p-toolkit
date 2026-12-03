@@ -55,6 +55,10 @@
           what the LMS lists the package by; change it here if you like.
         </p>
         <ul class="scorm-rows" id="files"></ul>
+        <p>
+          <label class="scorm-check"><input type="checkbox" id="trusted" aria-describedby="trusted-hint" /> Play each package with its own code</label>
+          <span class="step-hint" id="trusted-hint">Only for packages you made or trust: their scripts then run on the LMS's site, as any SCORM package's do. Left off, a package plays as data, every library from the library pack.</span>
+        </p>
       </section>
 
       <section class="step" data-step="options" hidden>
@@ -105,8 +109,8 @@
         the content was passed or failed, or completed when it does not say, each question's
         answer, the time spent, and the learner's place, so the next launch continues where they
         left off. Content that reports no result of its own, an Accordion or a Virtual Tour, stays
-        incomplete. The package plays with its own code on the LMS's origin, as every SCORM
-        package does.
+        incomplete. The package plays as data: none of its own code runs on the LMS's origin,
+        unless you chose to play it with its own.
       </p>
       <table class="table">
         <thead>
@@ -131,13 +135,15 @@
 
       <h2>What goes in the zip</h2>
       <p>
-        The package, the player and the H5P runtime, and a launch page that reports to the LMS. A
-        package exported without its libraries, as h5p.com and h5p.org export, gets the ones it
-        needs from this site's copy of the library pack, and only those: a quiz with formulas takes
-        eleven, most of it the formula renderer. One that carries its libraries, as exports from
-        Lumi and the H5P plugins of Moodle, WordPress and Drupal do, plays with its own. A package
-        that needs a library neither has is refused here, with the library named, rather than in
-        front of a learner.
+        The package, the player and the H5P runtime, a launch page that reports to the LMS, and
+        the libraries the package plays with, from this site's copy of the library pack: a quiz
+        with formulas takes eleven, most of it the formula renderer. None of the package's own code
+        runs in the LMS. Content made for a newer version of a library than the pack has plays at
+        the pack's, and its row says so. With "Play each package with its own code", a package
+        plays the libraries it carries, as exports from Lumi and the H5P plugins of Moodle,
+        WordPress and Drupal carry them, and the pack supplies only those it lacks. A package
+        that needs a library the zip would not have is refused here, with the library named,
+        rather than in front of a learner.
       </p>
 
       <h2>From the command line</h2>

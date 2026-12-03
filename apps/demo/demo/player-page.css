@@ -361,7 +361,7 @@ button.scorm-row-remove { min-height: 2rem; margin-left: auto; padding: 0.2rem 0
 .scorm-row-title input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .scorm-row-title input:disabled { opacity: 0.6; }
 .scorm-row-download { display: inline-block; margin-top: 0.6rem; font-weight: 600; }
-.scorm-row-download[hidden] { display: none; }
+.scorm-row-download[hidden], .scorm-row-title[hidden] { display: none; }
 
 /* The options, one card: the version as two radios, the pass mark, and completion as 100, each
    with a line of what it does. */

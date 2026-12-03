@@ -180,11 +180,11 @@ file.
   reopens a link the way it first opened, untrusted, asking again if it needs its own code. The
   cmi5 page covers both places a launch names the package, `?src=` and `launchParameters`, since a
   link can carry cmi5 parameters pointing at an LMS of the link-writer's own; it passes
-  `src: false` and sets `src` itself on `initialized`. `/embed` in another origin's frame plays a package as it is: its storage is partitioned by the embedding
-  site, so a page only reaches what was played under its own embed; framed by this origin, or
-  opened on its own, it plays untrusted like the rest, and a page that passes
-  `askInOwnFrame: false` — a site's own preview — plays as it is. Every check fails closed: a
-  `data:` URL, with no host, counts as another site's, and no page gives the element one (next
+  `src: false` and sets `src` itself on `initialized`. `/embed` plays every package untrusted,
+  framed or not, as the demo names no `trusted` origin, and asks before one that needs its own
+  code; a page that passes `askInOwnFrame: false` — a site's own preview — gives such a one its
+  own code without asking, in its own origin's frame only. Every check fails closed: a `data:`
+  URL, with no host, counts as another site's, and no page gives the element one (next
   bullet). The rule stays: any package whose own code runs on an origin can read every other
   package's data there.
 - **A package address from a link, a field or a launch reaches `src` parsed, and only as `http`

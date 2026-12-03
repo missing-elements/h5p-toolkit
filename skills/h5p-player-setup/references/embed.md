@@ -11,6 +11,10 @@ last version that supported it, which writes a player from before 1.0.
 
 `--packages` limits the hosts packages may come from (add `https://cdn.jsdelivr.net` for
 `libraries=pack` on a site built with `--no-libraries`), `--ancestors` the sites that may frame the page; leave both out to allow any.
+Every package plays untrusted, none of its own code running, and a button plays one that needs its
+own code with it. `--trusted` names the origins whose packages play with their own code (`self`
+for the player domain's own): only hosts the organisation controls, each also on `--packages`
+when that is given.
 Deploy the folder to a domain of the organisation's own: a separate registrable domain
 (`h5p-player.example.net`, not a subdomain of the site, which would receive its cookies) that
 holds nothing else — no accounts, no cookies. The folder carries the headers for whatever

@@ -10,9 +10,9 @@ license: MIT
 and a launch page that reports to the LMS. It sends the score out of 100, passed or failed, each
 question's answer and the time spent, and saves the learner's place for the next launch where the
 content type keeps one (see *Hand over*). Every LMS below records the score, the result, the time
-and the place, except Frappe LMS, which records only a pass and the place. An export from h5p.com
-or h5p.org, which leaves the libraries out, works too: the zip takes the ones it needs from the
-library pack.
+and the place, except Frappe LMS, which records only a pass and the place. The package plays
+untrusted, none of its own code running: the zip carries every library it plays with from the
+library pack, so an export from h5p.com or h5p.org, which leaves them out, works too.
 
 The commands need Node 22 or later. Keep `@latest` in them: without it, npm on an older Node
 quietly installs the last version that supported it.
@@ -57,11 +57,13 @@ package h5p-author has just built and checked needs no second check.
 The first writes `course.scorm.zip` in the current folder; a name after the package writes that
 file instead, into a folder that already exists. It reads the whole package before it writes, and
 ends with what it wrote: the zip and its size, the title, the SCORM version, the options, and the
-libraries it took from the pack. If it refuses:
+libraries it took from the pack. If it says a library plays at an older version than the content
+names, tell the user: what the newer version added is left out. If it refuses:
 
 | It says | What to do |
 |---|---|
-| `needs libraries that neither it nor the library pack carries: …` | The package was made with a library, or a version of one, that the pack does not have. Export it with its libraries from a tool that carries them, such as Lumi or the H5P plugin of Moodle, WordPress or Drupal, and write the zip from that |
+| `needs libraries that neither it nor the library pack carries: …` | The package was made with a library that the pack does not have. Export it with its libraries from a tool that carries them, such as Lumi or the H5P plugin of Moodle, WordPress or Drupal, and write the zip from that |
+| `… which the library pack does not have. Played untrusted, the package's own copy does not run. Pass --trusted …` | The package carries a library the pack does not have. Ask the user whether they made it or trust where it came from; if so, write it again with `--trusted`, which runs its code on the LMS's site. If not, it cannot be written |
 | `… exists. Pass --force to replace it.` | Give another name, or add `--force` once the user agrees to replace the file |
 | `No such file: …` | The path is wrong, or the command ran in another folder: check both before asking the user for the file |
 | `it is not an H5P package`, `could not be read as a zip archive`, `names no libraries` | Not a playable `.h5p`: ask the user for the file again |
@@ -86,8 +88,9 @@ likely to work but has not been tried: say so, and suggest a test course first.
 Tell the user, too:
 
 - The LMS must be served over https, since the player needs a Service Worker.
-- The package's own code runs on the LMS's site, as every SCORM package's does: make zips only
-  of packages the user trusts as much as any other SCORM package they upload.
+- The package plays untrusted: none of its own code runs on the LMS's site. A zip written with
+  `--trusted` runs it there, as every SCORM package's code runs: only for packages the user trusts
+  as much as any other SCORM package they upload.
 - How to try it: launch it as a student, answer one question wrong and the rest right, and check
   the score and the status in the gradebook; then leave halfway through and launch it again.
 - The next launch continues where the learner was only for a content type that saves its place,

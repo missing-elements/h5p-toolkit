@@ -10,7 +10,7 @@ import { EmbedError } from '../lib/shared.mjs'
 
 /**
  * What `buildScormInPage` is given beside the file: where the player's files and the pack are,
- * and the versions for the zip's notice.
+ * the versions for the zip's notice, and `trusted` for a page without the `#trusted` switch.
  * @typedef {Omit<import('../lib/scorm-browser.mjs').PageScormOptions, 'file' | 'name' | 'title' | 'onProgress' | 'scormVersion' | 'passMark' | 'completionScore'>} ScormPageOptions
  */
 
@@ -29,8 +29,12 @@ const sized = (bytes) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 
 /** @param {number} count */
 const libraries = (count) => `${count} ${count === 1 ? 'library' : 'libraries'}`
 
-/** @param {unknown} error */
-const reason = (error) => (error instanceof EmbedError ? error.message : `The zip could not be written: ${error instanceof Error ? error.message : error}`)
+/**
+ * @param {unknown} error
+ * @param {string} [trust] how this page plays a package's own code, said after a refusal only that avoids
+ */
+const reason = (error, trust = '') =>
+  error instanceof EmbedError ? `${error.message}${error.carried && trust ? ` ${trust}` : ''}` : `The zip could not be written: ${error instanceof Error ? error.message : error}`
 
 /**
  * What a zip is, said in one line.
@@ -45,9 +49,11 @@ const made = (zip) => {
  * What a package's zip will hold, as its row says it.
  * @param {import('../lib/scorm-browser.mjs').PlannedScorm} plan
  */
-const holds = ({ mainLibrary: main, libraries: parts, librariesSize }) => {
+const holds = ({ mainLibrary: main, libraries: parts, librariesSize, downgraded }) => {
   const named = !main ? 'no main library named' : main.majorVersion === undefined ? main.machineName : `${main.machineName} ${main.majorVersion}.${main.minorVersion}`
-  return `${named} · ${parts.length === 0 ? 'carries its libraries' : `${libraries(parts.length)} from the pack, ${sized(librariesSize)}`}`
+  // Said before it is built: what a newer version added is left out of such a zip.
+  const older = downgraded.length ? ` · plays at an older version, as the pack has no newer: ${downgraded.map(({ library, from, to }) => `${library} ${from} → ${to}`).join(', ')}` : ''
+  return `${named} · ${parts.length === 0 ? 'carries its libraries' : `${libraries(parts.length)} from the pack, ${sized(librariesSize)}`}${older}`
 }
 
 /**
@@ -173,6 +179,14 @@ function inSteps(options, list, button) {
   const passMarkField = /** @type {HTMLInputElement | null} */ (document.querySelector('#pass-mark'))
   const completionField = /** @type {HTMLInputElement | null} */ (document.querySelector('#completion-score'))
   const optionsStep = /** @type {HTMLElement | null} */ ((passMarkField ?? completionField ?? versions[0])?.closest('[data-step]') ?? null)
+  const trustField = /** @type {HTMLInputElement | null} */ (document.querySelector('#trusted'))
+  /** Whether packages play with their own code: the switch where the page has one, else the page's option. */
+  const trusting = () => (trustField ? trustField.checked : options.trusted === true)
+  // In the switch's own words, so that a refusal names what is on this page.
+  const trustHint = () => {
+    const label = trustField?.labels?.[0]?.textContent?.trim()
+    return label && !trustField?.checked ? `Tick “${label}” to play its own copy, if you made the package or trust where it came from.` : ''
+  }
 
   /**
    * The options as the page holds them, page-wide; `null` while the pass mark is not one, which
@@ -230,7 +244,11 @@ function inSteps(options, list, button) {
     const facts = row.error ?? (row.plan ? holds(row.plan) : 'Reading…')
     if (row.facts.textContent !== facts) row.facts.textContent = facts
     row.remove.disabled = busy
-    if (row.field) row.field.disabled = busy
+    if (row.field) {
+      row.field.disabled = busy
+      // Kept with what was typed while the row is read again, and shown only for a zip it can name.
+      if (row.field.parentElement) row.field.parentElement.hidden = !row.plan
+    }
     if (row.zip && several) {
       row.download.href = row.zip.url
       row.download.download = row.zip.name
@@ -297,7 +315,7 @@ function inSteps(options, list, button) {
     const options = chosen()
     button.textContent = several ? `Build ${count} SCORM ${count === 1 ? 'package' : 'packages'}` : 'Build the SCORM package'
     button.disabled = busy || pending.length === 0 || options === null || rows.some((entry) => !entry.plan && !entry.error)
-    for (const field of [...versions, passMarkField, completionField]) if (field) field.disabled = busy
+    for (const field of [...versions, passMarkField, completionField, trustField]) if (field) field.disabled = busy
     if (passMarkField) passMarkField.setAttribute('aria-invalid', String(options === null))
     if (!busy && options === null) {
       mark('idle')
@@ -355,25 +373,33 @@ function inSteps(options, list, button) {
   /** @param {Row} entry */
   const read = async (entry) => {
     if (!rows.includes(entry)) return
+    const trusted = trusting()
     try {
-      const plan = await planScormInPage({ ...options, file: entry.file })
+      const plan = await planScormInPage({ ...options, trusted, file: entry.file })
+      // The switch turned meanwhile: the read it queued gives this row its plan.
+      if (trusted !== trusting()) return
       entry.plan = plan
-      const label = create('label', 'scorm-row-title', 'Title in the LMS')
-      const field = document.createElement('input')
-      field.type = 'text'
-      field.value = plan.title
-      // Emptied, the field shows what the zip is then called.
-      field.placeholder = plan.title
-      field.setAttribute('aria-label', `Title in the LMS for ${entry.file.name}`)
-      field.addEventListener('input', () => {
-        forget(entry)
-        void refresh()
-      })
-      label.append(field)
-      entry.facts.after(label)
-      entry.field = field
+      // A read before this one may have failed under the same trust, the switch turned twice since.
+      entry.error = null
+      if (!entry.field) {
+        const label = create('label', 'scorm-row-title', 'Title in the LMS')
+        const field = document.createElement('input')
+        field.type = 'text'
+        field.value = plan.title
+        // Emptied, the field shows what the zip is then called.
+        field.placeholder = plan.title
+        field.setAttribute('aria-label', `Title in the LMS for ${entry.file.name}`)
+        field.addEventListener('input', () => {
+          forget(entry)
+          void refresh()
+        })
+        label.append(field)
+        entry.facts.after(label)
+        entry.field = field
+      }
     } catch (error) {
-      entry.error = reason(error)
+      if (trusted !== trusting()) return
+      entry.error = reason(error, trustHint())
     }
     if (rows.includes(entry)) void refresh()
   }
@@ -452,6 +478,16 @@ function inSteps(options, list, button) {
       void refresh()
     })
   }
+  // The switch changes what each zip carries, and whether it can be written: every row is read again.
+  trustField?.addEventListener('change', () => {
+    for (const entry of rows) {
+      forget(entry)
+      entry.plan = null
+      entry.error = null
+      reading = reading.then(() => read(entry))
+    }
+    void refresh()
+  })
   void refresh()
 }
 

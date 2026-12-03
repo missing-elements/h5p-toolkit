@@ -7,6 +7,7 @@ import { BlobReader, BlobWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, 
 import { chromium, type Browser, type Page } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../lib/build.mjs'
+import { ownCodeQuiz } from './helpers/zip.js'
 
 /**
  * A written site on a player origin (`127.0.0.1`), framed from another site (`localhost`) so its
@@ -62,6 +63,7 @@ let lean: Host
 let fallback: Host
 let previewing: Host
 let asking: Host
+let trusting: Host
 
 /** The embedding site's page: the snippet the README gives, with a listener for the relay. */
 const snippet = (player: string, query: string) => `<!doctype html>
@@ -97,30 +99,6 @@ async function strippedQuiz(path: string) {
   await writeFile(path, new Uint8Array(await (await writer.close()).arrayBuffer()))
 }
 
-/**
- * The quiz made against a Question Set newer than the pack's: played untrusted, its own copy is
- * withheld, so it plays at the pack's older one, or with `downgrade-libraries=off` on its own code.
- */
-async function ownCodeQuiz(path: string) {
-  const reader = new ZipReader(new BlobReader(new Blob([await readFile(quiz)])))
-  const writer = new ZipWriter(new BlobWriter('application/zip'))
-  for (const entry of await reader.getEntries()) {
-    if (entry.directory) continue
-    const name = entry.filename.replace(/^H5P\.QuestionSet-1\.21\//, 'H5P.QuestionSet-1.99/')
-    let bytes = await entry.getData!(new Uint8ArrayWriter())
-    if (name === 'h5p.json' || name === 'H5P.QuestionSet-1.99/library.json') {
-      const json = JSON.parse(new TextDecoder().decode(bytes))
-      if (name === 'h5p.json') {
-        for (const dependency of json.preloadedDependencies) if (dependency.machineName === 'H5P.QuestionSet') dependency.minorVersion = '99'
-      } else json.minorVersion = 99
-      bytes = new TextEncoder().encode(JSON.stringify(json))
-    }
-    await writer.add(name, new Uint8ArrayReader(bytes))
-  }
-  await reader.close()
-  await writeFile(path, new Uint8Array(await (await writer.close()).arrayBuffer()))
-}
-
 /** A page on the player's own origin that frames it, as a site's own preview would. */
 const preview = (query: string) => `<!doctype html><html><body><iframe src="./?${query}" style="width: 100%; border: 0"></iframe></body></html>`
 
@@ -138,22 +116,32 @@ beforeAll(async () => {
   const lockedDir = join(dir, 'locked')
   await buildSite({ out: openDir })
   await cp(quiz, join(openDir, 'quiz.h5p'))
-  await buildSite({ out: lockedDir, packages: [embedding.origin] })
+  // Trusts what it lists and its own, which it hosts a copy of the quiz as.
+  await buildSite({ out: lockedDir, packages: [embedding.origin], trusted: ['self', embedding.origin] })
+  await cp(quiz, join(lockedDir, 'quiz.h5p'))
   // The pack and nothing else: jsDelivr is off the list, so the default is the local copy alone.
   const fallbackDir = join(dir, 'fallback')
-  await buildSite({ out: fallbackDir, packages: [embedding.origin], defaultLibraries: 'pack' })
+  await buildSite({ out: fallbackDir, packages: [embedding.origin], defaultLibraries: 'pack', trusted: [embedding.origin] })
+  /** A site with no list, whose policy reaches the embedding site's plain-http host as it reaches any https one. */
+  const reaching = async (out: string, options: { trusted?: string[] } = {}) => {
+    await buildSite({ out, ...options })
+    const page = await readFile(join(out, 'index.html'), 'utf8')
+    if (!page.includes("connect-src 'self' https:")) throw new Error('the written policy has no connect-src to widen')
+    await writeFile(join(out, 'index.html'), page.replace("connect-src 'self' https:", `connect-src 'self' https: ${embedding.origin}`))
+  }
   // A site whose own preview frames the page, as a package-checking site does: no click for the chosen package.
   const previewDir = join(dir, 'preview')
-  await buildSite({ out: previewDir })
+  await reaching(previewDir)
   await writeFile(join(previewDir, 'main.js'), "import { startEmbed } from './embed.js'\nstartEmbed({ askInOwnFrame: false })\n")
-  const previews = (path: string) => (path === '/preview.html' ? preview(`src=${embedding.origin}/quiz.h5p`) : null)
-  // A site with no list, whose policy reaches the embedding site's plain-http host as it reaches
-  // any https one: a package from there is another site's, and plays untrusted.
+  const previews = (path: string) =>
+    path === '/preview.html' ? preview(`src=${embedding.origin}/quiz.h5p`) : path === '/preview-own.html' ? preview(`src=${embedding.origin}/own-code.h5p&downgrade-libraries=off`) : null
+  // A package from the embedding site is another site's there, and plays untrusted.
   const askingDir = join(dir, 'asking')
-  await buildSite({ out: askingDir })
-  const page = await readFile(join(askingDir, 'index.html'), 'utf8')
-  if (!page.includes("connect-src 'self' https:")) throw new Error('the written policy has no connect-src to widen')
-  await writeFile(join(askingDir, 'index.html'), page.replace("connect-src 'self' https:", `connect-src 'self' https: ${embedding.origin}`))
+  await reaching(askingDir)
+  // Trusts its own origin only, with no list: a bundle may come from anywhere but runs only from there.
+  const trustingDir = join(dir, 'trusting')
+  await reaching(trustingDir, { trusted: ['self'] })
+  await cp(quiz, join(trustingDir, 'quiz.h5p'))
   await ownCodeQuiz(join(dir, 'own-code.h5p'))
 
   open = await host(openDir, '127.0.0.1', previews)
@@ -162,22 +150,27 @@ beforeAll(async () => {
   lean = await host(leanDir, '127.0.0.1')
   locked = await host(lockedDir, '127.0.0.1')
   asking = await host(askingDir, '127.0.0.1')
+  trusting = await host(trustingDir, '127.0.0.1')
 
   pages.set('/open.html', snippet(open.origin, `src=${open.origin}/quiz.h5p&xapi=${embedding.origin}`))
   pages.set('/open-de.html', snippet(open.origin, `src=${open.origin}/quiz.h5p&lang=de`))
   pages.set('/locked.html', snippet(locked.origin, `src=${embedding.origin}/quiz.h5p`))
+  pages.set('/locked-own.html', snippet(locked.origin, `src=${locked.origin}/quiz.h5p`))
+  pages.set('/preview-elsewhere.html', snippet(previewing.origin, `src=${embedding.origin}/own-code.h5p&downgrade-libraries=off`))
   pages.set('/locked-elsewhere.html', snippet(locked.origin, `src=${open.origin}/quiz.h5p`))
   pages.set('/locked-pack.html', snippet(locked.origin, `src=${embedding.origin}/quiz.h5p&libraries=pack`))
   pages.set('/fallback.html', snippet(fallback.origin, `src=${embedding.origin}/stripped.h5p`))
   pages.set('/fallback-none.html', snippet(fallback.origin, `src=${embedding.origin}/stripped.h5p&libraries=none`))
   pages.set('/lean-pack.html', snippet(lean.origin, `src=${embedding.origin}/quiz.h5p&libraries=pack`))
+  pages.set('/trusting-foreign.html', snippet(trusting.origin, `src=${trusting.origin}/quiz.h5p&libraries=${embedding.origin}/quiz.h5p`))
+  pages.set('/trusting-own.html', snippet(trusting.origin, `src=${trusting.origin}/quiz.h5p&libraries=${trusting.origin}/quiz.h5p`))
 
   browser = await chromium.launch()
 })
 
 afterAll(async () => {
   await browser?.close()
-  await Promise.all([embedding, open, locked, lean, fallback, previewing, asking].map((h) => h?.close()))
+  await Promise.all([embedding, open, locked, lean, fallback, previewing, asking, trusting].map((h) => h?.close()))
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -263,7 +256,25 @@ describe('a written site, framed from another site', () => {
     await page.close()
   })
 
-  it('plays a package from a host on its list, and reports what it learnt to any parent', async () => {
+  it('plays every package untrusted, its own origin\'s in another site\'s frame too, unless it trusts the origin', async () => {
+    const page = await browser.newPage()
+    await page.goto(`${embedding.origin}/open.html`)
+    const own = await playerFrame(page, open.origin)
+    await own.waitForFunction(() => document.querySelector('h5p-player')!.hasAttribute('src'))
+    expect(await untrusted(own)).toBe(true)
+    expect(await librariesOf(own)).toBe('pack')
+    // `self` and a listed host, named when the site was written.
+    for (const path of ['/locked-own.html', '/locked.html']) {
+      await page.goto(`${embedding.origin}${path}`)
+      const frame = await playerFrame(page, locked.origin)
+      await frame.waitForFunction(() => document.querySelector('h5p-player')!.hasAttribute('src'))
+      expect(await untrusted(frame), path).toBe(false)
+      expect(await librariesOf(frame), path).toBeNull()
+    }
+    await page.close()
+  })
+
+  it('plays a package from a host it trusts as it is, and reports what it learnt to any parent', async () => {
     const page = await browser.newPage()
     await page.goto(`${embedding.origin}/locked.html`)
     await playsSized(page, locked.origin)
@@ -278,6 +289,24 @@ describe('a written site, framed from another site', () => {
     })
     expect((await heard(page)).map((m) => m.action)).not.toContain('xapi')
     await page.close()
+  })
+
+  it('takes a bundle a link names for a trusted package only from an origin it trusts, as its code runs', async () => {
+    const page = await browser.newPage()
+    await page.goto(`${embedding.origin}/trusting-foreign.html`)
+    const frame = await playerFrame(page, trusting.origin)
+    await frame.waitForSelector('#notice:not([hidden])')
+    expect(await frame.textContent('#notice')).toBe(`This player runs library bundles only from origins it trusts, and ${embedding.origin} is not one.`)
+    expect(await frame.evaluate(() => document.querySelector('h5p-player')!.getAttribute('src'))).toBeNull()
+    await page.close()
+
+    const own = await browser.newPage()
+    await own.goto(`${embedding.origin}/trusting-own.html`)
+    await playsSized(own, trusting.origin)
+    const played = await playerFrame(own, trusting.origin)
+    expect(await played.evaluate(() => document.querySelector('h5p-player')!.getAttribute('libraries'))).toBe(`${trusting.origin}/quiz.h5p`)
+    expect(await untrusted(played)).toBe(false)
+    await own.close()
   })
 
   it('refuses a package from a host off its list, and never asks for it', async () => {
@@ -339,17 +368,32 @@ describe('a written site, framed from another site', () => {
     await page.close()
   })
 
-  it('plays untrusted in a frame of its own origin by default, and as it is when the page says so', async () => {
+  it('plays untrusted in a frame of its own origin, and a preview that has asked plays its own code with no click', async () => {
     const page = await browser.newPage()
     await page.goto(`${open.origin}/preview.html`)
     const shared = await playerFrame(page, open.origin)
     await started(shared)
     expect(await untrusted(shared)).toBe(true)
     await page.goto(`${previewing.origin}/preview.html`)
-    const trusting = await playerFrame(page, previewing.origin)
-    await started(trusting)
-    expect(await untrusted(trusting)).toBe(false)
-    expect(await trusting.evaluate(() => document.querySelector('#notice button'))).toBeNull()
+    const previewed = await playerFrame(page, previewing.origin)
+    await started(previewed)
+    expect(await untrusted(previewed)).toBe(true)
+    // `askInOwnFrame: false`: untrusted first, then with its own code at once where it needs that.
+    await page.goto(`${previewing.origin}/preview-own.html`)
+    const own = await playerFrame(page, previewing.origin)
+    await own.waitForFunction(() => (document.querySelector('h5p-player') as unknown as { state: string }).state === 'ready', null, { timeout: 60_000 })
+    expect(await untrusted(own)).toBe(false)
+    expect(await own.evaluate(() => document.querySelector('#notice button'))).toBeNull()
+
+    // Only there. Opened by its address, or framed by another site, the same page asks: a link
+    // would else run a stranger's package with its own code on this origin, with no click.
+    await page.goto(`${previewing.origin}/?src=${embedding.origin}/own-code.h5p&downgrade-libraries=off`)
+    await page.waitForSelector('#notice button', { timeout: 60_000 })
+    expect(await untrusted(page)).toBe(true)
+    await page.goto(`${embedding.origin}/preview-elsewhere.html`)
+    const elsewhere = await playerFrame(page, previewing.origin)
+    await elsewhere.waitForSelector('#notice button', { timeout: 60_000 })
+    expect(await untrusted(elsewhere)).toBe(true)
     await page.close()
   })
 
@@ -395,9 +439,12 @@ describe('a written site, framed from another site', () => {
     await page.goto(`${asking.origin}/?src=${embedding.origin}/own-code.h5p&downgrade-libraries=off`)
     await page.waitForSelector('#notice button', { timeout: 60_000 })
     expect(await page.textContent('#notice')).toContain(`This package from ${new URL(embedding.origin).host} plays only with its own scripts.`)
+    expect(await librariesOf(page)).toBe('pack')
     await page.click('#notice button')
     await page.waitForFunction(() => (document.querySelector('h5p-player') as unknown as { state: string }).state === 'ready', null, { timeout: 60_000 })
     expect(await untrusted(page)).toBe(false)
+    // As a trusted origin's plays: as exported, without the pack the untrusted try took.
+    expect(await librariesOf(page)).toBeNull()
     await page.close()
   })
 

@@ -20,7 +20,7 @@ import type { ForwardEntry, ForwardIndexSnapshot } from '../shared/forward-index
 import { indexFingerprint, librariesFingerprint, revisionOf } from '../shared/revision.js'
 import { contentMetadata, type ContentMetadata } from '../shared/metadata.js'
 import { addonPatterns, dependenciesIn, librariesNamedIn, textMatches, type LibraryDependency, type PackageManifest } from '../shared/content-libraries.js'
-import { findMissingLibraries, indexLibraryFolders, libraryFolderNames, parseLibraryFolder, reachableFolder, resolveLibraryFolder, walkDependencies, type LibraryFolder } from '../shared/library-folders.js'
+import { findMissingLibraries, indexLibraryFolders, libraryFolderNames, olderThanAsked, parseLibraryFolder, reachableFolder, resolveLibraryFolder, walkDependencies, type LibraryFolder } from '../shared/library-folders.js'
 import { ownLibraries as carriedLibraries, type OwnLibrary } from './pack-plan.js'
 
 /**
@@ -615,7 +615,7 @@ export class PackageReader {
 
     const downgraded = new Map<string, DowngradedLibrary>()
     for (const { dependency, located, library } of found) {
-      const older = olderThanAsked(dependency, located, library)
+      const older = olderThanAsked(dependency, located.entry.name.slice(0, located.entry.name.indexOf('/')), library)
       if (older) downgraded.set(`${older.library} ${older.from}`, older)
     }
     const listed = [...downgraded.values()].sort((a, b) => a.library.localeCompare(b.library) || a.from.localeCompare(b.from))
@@ -982,20 +982,6 @@ async function readManifest(reader: PackageReader): Promise<PackageManifest> {
     if (error instanceof PlayerError && parsedSize(entry) > PARSED_MAX_SIZE) throw error
     throw new PlayerError('bad-archive', 'h5p.json is not readable JSON', { cause: error })
   }
-}
-
-/**
- * A dependency served at an older minor than asked, as `checkDependencies` reports it: only from a
- * versioned folder of the same major, the one a downgrade picks. An unversioned folder is not one.
- */
-function olderThanAsked(dependency: LibraryDependency, located: LocatedEntry, library: unknown): DowngradedLibrary | null {
-  const folder = located.entry.name.slice(0, located.entry.name.indexOf('/'))
-  const served = parseLibraryFolder(folder)
-  const wanted = { major: Number(dependency.majorVersion), minor: Number(dependency.minorVersion) }
-  if (!served || served.machineName !== dependency.machineName || served.major !== wanted.major || served.minor >= wanted.minor) return null
-  const patch = (library as { patchVersion?: unknown } | null)?.patchVersion
-  const patchVersion = typeof patch === 'number' && Number.isInteger(patch) && patch >= 0 ? patch : typeof patch === 'string' && /^\d+$/.test(patch) ? Number(patch) : 0
-  return { library: dependency.machineName, from: `${wanted.major}.${wanted.minor}`, to: `${served.major}.${served.minor}.${patchVersion}` }
 }
 
 /**
