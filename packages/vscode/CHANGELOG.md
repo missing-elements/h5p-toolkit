@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+Every package plays untrusted unless you say otherwise. None of its own code runs, its libraries come
+from the library pack inside, and its content is checked against those libraries. The setting
+`h5pPreview.untrusted` is replaced by `h5pPreview.trusted`, off by default: turn it on to play
+packages with their own code. The switch above the content still changes it for one preview, and
+Restricted Mode still plays everything untrusted. Player 2.0.0 and library pack 1.1.2 inside.
+
 ## 0.5.0
 
 The page around the player takes the look of the player's demo site and of h5p-verify's preview:

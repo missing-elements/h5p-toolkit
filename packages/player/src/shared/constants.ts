@@ -1,8 +1,8 @@
 /** Version of the element/worker pair. Kept in sync with package.json by scripts/sync-h5p-assets.mjs. */
-export const VERSION = '1.7.3'
+export const VERSION = '2.0.0'
 
 /** Major version. Cache names carry it, so a major bump discards every cached package. */
-export const MAJOR_VERSION = 1
+export const MAJOR_VERSION = 2
 
 /**
  * The version of `@missing-elements/h5p-libraries` that `libraries="pack"` plays against. Stamped
