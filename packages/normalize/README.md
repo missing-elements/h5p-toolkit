@@ -34,8 +34,9 @@ copied as it is goes unread, and a dry run reads fewer still. An encrypted entry
 `unzip -t` is an independent check of the output.
 
 The summary's `revision` line is what the player puts in `context.revision` on the xAPI
-statements for the written file (for a dry run, the input), before `; libraries` and their
-fingerprint where the page's `libraries` supplied any. Record it at release.
+statements for the written file (for a dry run, the input), unless the content set its own,
+before `; libraries` and their fingerprint where the page's `libraries` supplied any. Record it
+at release ([Which build a learner completed](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/revision.md)).
 `archiveFingerprint(path)` returns the same from code.
 
 ## From code

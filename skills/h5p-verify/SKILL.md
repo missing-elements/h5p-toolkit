@@ -101,9 +101,10 @@ a package that behaves at start-up can still read and send what other packages s
 that plays it. Run `--trusted` only on packages you would open yourself; by default none of the
 package's own scripts run.
 
-Give the user the `revision` with the file — it is the build identifier the xAPI statements
-from this package will carry: up to `;` the package's own, and after it the libraries this run
-played with, which a site with other libraries will not repeat. Take it from `report.json` (or
+Give the user the `revision` with the file — it is the build identifier the player puts on the
+xAPI statements from this package, unless the content set its own or the load ended before the
+package was indexed: up to `;` the package's own, and after it the libraries this run played
+with, which a site with other libraries will not repeat. Take it from `report.json` (or
 `--json`): the summary line shows only its first characters, ending in `…`.
 
 ## Let the user play it
