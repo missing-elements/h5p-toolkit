@@ -6,11 +6,8 @@ import { buildPackage } from '@missing-elements/h5p-author'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
-/**
- * Records the README's header, `docs/media/player.webp`: the site's `/embed` playing the course
- * presentation in `readme-presentation.json`, three slides and two questions answered. Run
- * `pnpm build:demo` first; the frames are joined by img2webp.
- */
+/** Records the README's header, `docs/media/player.webp`: `/embed` playing `readme-presentation.json`,
+ * two questions answered. After `pnpm build:demo`; img2webp joins the frames. */
 
 const rootDir = resolve(import.meta.dirname, '..')
 const out = resolve(rootDir, '..', '..', 'docs', 'media', 'player.webp')
