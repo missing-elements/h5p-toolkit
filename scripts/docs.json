@@ -1,0 +1,243 @@
+{
+  "README.md": [
+    "packages/*/package.json",
+    "packages/*/bin/",
+    "packages/player/src/h5p-offline-player.ts",
+    "skills/*/SKILL.md",
+    ".github/workflows/libraries.yml",
+    ".github/workflows/l10n.yml",
+    ".github/workflows/content-types.yml"
+  ],
+  "ACCESSIBILITY.md": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/src/sw/frame-document.ts",
+    "packages/runtime/src/frame-boot.ts",
+    "packages/runtime/src/l10n.ts"
+  ],
+  "SECURITY.md": [
+    "packages/*/package.json",
+    "packages/player/src/sw/frame-document.ts",
+    "packages/player/src/sw/mount.ts",
+    "packages/player/src/shared/entry-names.ts",
+    "packages/runtime/src/content-check.ts",
+    "packages/author/lib/",
+    "packages/mcp/lib/"
+  ],
+  "CONTRIBUTING.md": [
+    "package.json",
+    ".github/workflows/ci.yml",
+    ".github/workflows/docs.yml"
+  ],
+  "AGENTS.md": [
+    "package.json",
+    "pnpm-workspace.yaml",
+    "packages/*/package.json",
+    "apps/*/package.json"
+  ],
+  "design/commands.md": [
+    "package.json",
+    "packages/*/package.json",
+    "apps/*/package.json"
+  ],
+  "docs/api.md": [
+    "packages/player/src/",
+    "packages/runtime/src/finished.ts",
+    "packages/runtime/src/frame-boot.ts"
+  ],
+  "docs/author-api.md": [
+    "packages/author/lib/",
+    "packages/author/package.json"
+  ],
+  "docs/cmi5.md": [
+    "packages/cmi5/src/",
+    "packages/cmi5/package.json",
+    "packages/runtime/src/finished.ts"
+  ],
+  "docs/compatibility.md": [
+    "packages/*/package.json",
+    "packages/*/bin/",
+    "packages/player/src/shared/revision.ts",
+    "packages/player/src/shared/pkg-id.ts",
+    "packages/embed/lib/",
+    "packages/libraries/scripts/parts.mjs"
+  ],
+  "docs/development.md": [
+    "package.json",
+    "apps/*/package.json"
+  ],
+  "docs/frame-csp.md": [
+    "packages/player/src/sw/frame-document.ts"
+  ],
+  "docs/h5p-standalone.md": [
+    "packages/player/src/h5p-offline-player.ts"
+  ],
+  "docs/libraries.md": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/src/plan.ts",
+    "packages/player/src/shared/library-sources.ts",
+    "packages/player/src/shared/content-libraries.ts",
+    "packages/player/src/shared/pack.ts",
+    "packages/player/src/shared/pack-index.ts",
+    "packages/player/src/sw/library-load.ts",
+    "packages/player/src/sw/pack-plan.ts",
+    "packages/runtime/src/content-upgrade.ts",
+    "packages/libraries/scripts/parts.mjs",
+    "packages/libraries/parts/index.json",
+    "packages/player/src/shared/constants.ts"
+  ],
+  "docs/privacy.md": [
+    "packages/player/src/sw/frame-document.ts",
+    "packages/player/src/user-data-store.ts",
+    "packages/player/src/shared/constants.ts",
+    "packages/player/src/shared/pack.ts",
+    "packages/embed/site/",
+    "packages/embed/scorm/",
+    "packages/cmi5/src/"
+  ],
+  "docs/resume.md": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/src/user-data-store.ts",
+    "packages/player/src/shared/constants.ts",
+    "packages/runtime/src/frame-boot.ts"
+  ],
+  "docs/revision.md": [
+    "packages/player/src/shared/revision.ts",
+    "packages/normalize/lib/fingerprint.mjs"
+  ],
+  "docs/setup.md": [
+    "packages/player/package.json",
+    "packages/runtime/package.json",
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/page/page.css",
+    "packages/embed/bin/"
+  ],
+  "docs/single-worker.md": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/src/sw/mount.ts",
+    "packages/player/src/sw/routes.ts",
+    "packages/player/src/sw/sw-entry.ts",
+    "packages/player/src/shared/constants.ts"
+  ],
+  "docs/streaming-video.md": [
+    "packages/normalize/lib/",
+    "packages/player/src/shared/source.ts",
+    "packages/player/src/shared/source-reader.ts"
+  ],
+  "docs/troubleshooting.md": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/src/shared/protocol.ts",
+    "packages/player/src/sw/frame-document.ts",
+    "packages/player/src/shared/constants.ts",
+    "packages/runtime/src/frame-boot.ts"
+  ],
+  "docs/untrusted.md": [
+    "packages/player/src/sw/frame-document.ts",
+    "packages/player/src/sw/mount.ts",
+    "packages/player/src/shared/entry-names.ts",
+    "packages/player/src/shared/content-libraries.ts",
+    "packages/runtime/src/content-check.ts",
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/verify/bin/"
+  ],
+  "docs/verify.md": [
+    "packages/verify/bin/",
+    "packages/verify/lib/"
+  ],
+  "packages/author/README.md": [
+    "packages/author/bin/",
+    "packages/author/lib/",
+    "packages/author/package.json"
+  ],
+  "packages/cmi5/README.md": [
+    "packages/cmi5/src/",
+    "packages/cmi5/package.json"
+  ],
+  "packages/embed/README.md": [
+    "packages/embed/bin/",
+    "packages/embed/lib/",
+    "packages/embed/site/",
+    "packages/embed/scorm/",
+    "packages/embed/package.json"
+  ],
+  "packages/libraries/README.md": [
+    "packages/libraries/scripts/parts.mjs",
+    "packages/libraries/index.d.ts",
+    "packages/libraries/install.d.ts",
+    "packages/libraries/package.json"
+  ],
+  "packages/mcp-app/README.md": [
+    "packages/mcp-app/bin/",
+    "packages/mcp-app/lib/",
+    "packages/mcp-app/play/",
+    "packages/mcp-app/package.json",
+    "packages/author/lib/",
+    "packages/mcp/lib/answers.mjs"
+  ],
+  "packages/mcp/README.md": [
+    "packages/mcp/bin/",
+    "packages/mcp/lib/",
+    "packages/mcp/package.json",
+    "packages/author/lib/",
+    "packages/verify/lib/"
+  ],
+  "packages/normalize/README.md": [
+    "packages/normalize/bin/",
+    "packages/normalize/lib/",
+    "packages/normalize/package.json"
+  ],
+  "packages/player/README.md": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/package.json"
+  ],
+  "packages/player/NOTICE.md": [
+    "packages/player/package.json"
+  ],
+  "packages/runtime/README.md": [
+    "packages/runtime/src/",
+    "packages/runtime/scripts/build.mjs",
+    "packages/runtime/index.d.ts",
+    "packages/runtime/package.json"
+  ],
+  "packages/runtime/NOTICE.md": [
+    "packages/runtime/src/content-check.ts",
+    "packages/runtime/scripts/sync-core.mjs"
+  ],
+  "packages/verify/README.md": [
+    "packages/verify/bin/",
+    "packages/verify/lib/",
+    "packages/verify/package.json"
+  ],
+  "packages/vscode/README.md": [
+    "packages/vscode/src/",
+    "packages/vscode/package.json"
+  ],
+  "skills/docs-check/": [
+    "scripts/docs.mjs"
+  ],
+  "skills/h5p-author/": [
+    "packages/author/bin/",
+    "packages/author/lib/",
+    "packages/mcp/lib/",
+    "packages/mcp-app/lib/"
+  ],
+  "skills/h5p-normalize/": [
+    "packages/normalize/bin/",
+    "packages/normalize/lib/"
+  ],
+  "skills/h5p-player-setup/": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/package.json",
+    "packages/embed/bin/"
+  ],
+  "skills/h5p-player-setup/references/options.md": [
+    "packages/player/src/shared/constants.ts"
+  ],
+  "skills/h5p-to-scorm/": [
+    "packages/embed/bin/",
+    "packages/embed/lib/"
+  ],
+  "skills/h5p-verify/": [
+    "packages/verify/bin/",
+    "packages/verify/lib/"
+  ]
+}

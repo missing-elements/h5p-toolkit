@@ -1,0 +1,26 @@
+name: Docs
+
+# The docs held to the code (design/build.md), on every change: ci.yml starts no run for a change
+# to the docs alone.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # No install: the script needs Node and git alone.
+      - run: node scripts/docs.mjs
