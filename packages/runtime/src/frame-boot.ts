@@ -98,6 +98,7 @@ interface Integration {
   l10n: { H5P: Record<string, string> }
   core: { scripts: string[]; styles: string[] }
   user?: { name: string; mail: string }
+  fullscreenDisabled?: boolean
 }
 
 interface FrameOptions {
@@ -258,6 +259,8 @@ var integrationFor = function (load: LibraryLoad, jsonContent: string, preload: 
     core: { scripts: [config.frameJs], styles: [config.frameCss] }
   };
   if (preload && preload.user) integration.user = preload.user;
+  // `fullScreen` hides only the core's button; types with their own (Course Presentation) read this.
+  if (!content.fullScreen) integration.fullscreenDisabled = true;
   integration.contents['cid-' + contentId] = content;
   return integration;
 };

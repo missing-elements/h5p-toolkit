@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>README cards</title>
+<!-- The README's link cards, drawn by build-readme-cards.mjs in each colour scheme. -->
+<style>
+  :root {
+    --frame: #edf2fe;
+    --frame-line: #d6e2fd;
+    --bg: #ffffff;
+    --fg: #15171c;
+    --muted: #5b6370;
+    --line: #e2e6ec;
+    --line-strong: #c9d0d9;
+    --surface: #f6f8fa;
+    --surface-2: #eef1f5;
+    --bar: #dfe4eb;
+    --bar-strong: #2a3140;
+    --accent: #2f6df6;
+    --accent-ink: #ffffff;
+    --accent-soft: #e3ecfe;
+    --ok: #1d7a42;
+    --ok-soft: #e4f4ea;
+    --star: #2f6df6;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 30px -14px rgb(15 30 70 / 0.3);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --frame: #111725;
+      --frame-line: #1f2940;
+      --bg: #171a1f;
+      --fg: #e8eaee;
+      --muted: #98a1ae;
+      --line: #2a3039;
+      --line-strong: #3a414c;
+      --surface: #1e2229;
+      --surface-2: #242931;
+      --bar: #313843;
+      --bar-strong: #c9d0da;
+      --accent: #7aa2ff;
+      --accent-ink: #0b1a3a;
+      --accent-soft: #1c2b4d;
+      --ok: #62d094;
+      --ok-soft: #173327;
+      --star: #7aa2ff;
+      --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -16px rgb(0 0 0 / 0.85);
+    }
+  }
+  body { margin: 0; padding: 10px; display: grid; gap: 10px; background: transparent; color: var(--fg); font: 600 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card { position: relative; width: 480px; height: 300px; box-sizing: border-box; overflow: hidden; border: 1px solid var(--frame-line); border-radius: 20px; background: var(--frame); }
+  .window { position: absolute; left: 26px; right: 26px; top: 26px; bottom: -1px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px 12px 0 0; background: var(--bg); box-shadow: var(--shadow); }
+  .toolbar { height: 38px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .dots { display: flex; gap: 5px; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+  .address { flex: 1; height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 500; }
+  .address svg { width: 11px; height: 11px; }
+  .spacer { flex: 1; }
+  .body { padding: 18px 22px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .bar { display: block; height: 8px; border-radius: 4px; background: var(--bar); }
+  .bar.title { height: 12px; margin-bottom: 4px; background: var(--bar-strong); }
+  .answer { width: 240px; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 9px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); }
+  .answer.small { width: 100%; height: 22px; }
+  .radio { width: 12px; height: 12px; box-sizing: border-box; display: grid; place-items: center; border: 1.5px solid var(--line-strong); border-radius: 50%; }
+  .answer.right { border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: var(--ok-soft); }
+  .answer.right .radio { border: 0; background: var(--ok); color: var(--bg); }
+  .answer.right .radio svg { width: 9px; height: 9px; stroke-width: 3.5; }
+  .answer.right .bar { background: color-mix(in srgb, var(--ok) 40%, transparent); }
+  .row { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+  .button { height: 24px; display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-size: 11px; }
+  .button svg { width: 12px; height: 12px; stroke-width: 2.4; }
+  .score { display: flex; align-items: center; gap: 6px; color: var(--star); }
+  .track { width: 96px; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+  .track i { display: block; width: 100%; height: 100%; background: var(--accent); }
+  .score svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+  .chip { position: absolute; display: flex; align-items: center; gap: 9px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow); }
+  .chip b { display: block; margin-bottom: 6px; font-size: 12px; }
+  .file { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+  .file svg { width: 16px; height: 16px; }
+  .bubble { align-self: flex-end; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; padding: 10px 12px; border-radius: 14px 14px 4px 14px; background: var(--surface-2); }
+  .bubble .bar { background: var(--line-strong); }
+  .reply { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--accent); }
+  .reply svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+  .embed { align-self: stretch; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+  .embed-play { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--surface); }
+  .embed-foot { height: 38px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 14px; border-top: 1px solid var(--line); }
+  .pkg { align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .pkg .text { display: flex; flex-direction: column; gap: 6px; }
+  .pkg .button { margin-left: auto; }
+  .zip { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-soft); }
+  .zip .file { background: var(--bg); color: var(--ok); }
+  .down { width: 18px; height: 18px; margin-left: 18px; color: var(--muted); }
+  .label { margin-top: 6px; }
+  .field { align-self: stretch; height: 28px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; }
+  .lms { gap: 7px; padding: 8px 12px; border-radius: 999px; color: var(--accent); font-size: 12px; }
+  .lms svg { width: 16px; height: 16px; }
+</style>
+</head>
+<body>
+
+<!-- The live demo: a package played from its URL, a question answered. -->
+<section class="card" data-card="demo">
+  <div class="window">
+    <div class="toolbar">
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="address"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>host.example/course.h5p</span>
+    </div>
+    <div class="body">
+      <span class="bar title" style="width: 190px"></span>
+      <div class="answer right"><span class="radio"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="bar" style="width: 130px"></span></div>
+      <div class="answer"><span class="radio"></span><span class="bar" style="width: 100px"></span></div>
+      <div class="answer"><span class="radio"></span><span class="bar" style="width: 116px"></span></div>
+      <div class="row">
+        <span class="button">Check</span>
+        <span class="score"><span class="track"><i></i></span><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg></span>
+      </div>
+    </div>
+  </div>
+  <div class="chip" style="right: 12px; top: 104px">
+    <span class="file"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+    <span><b>course.h5p</b><span class="bar" style="width: 64px"></span></span>
+  </div>
+</section>
+
+<!-- Build with AI: a chat's reply plays the activity, and saves it as a .h5p. -->
+<section class="card" data-card="ai">
+  <div class="window">
+    <div class="toolbar">
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="bar" style="width: 96px"></span>
+    </div>
+    <div class="body">
+      <div class="bubble"><span class="bar" style="width: 170px"></span><span class="bar" style="width: 104px"></span></div>
+      <div class="reply"><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.3 2.7 6.4 7 7-4.3.6-6.4 2.7-7 7-.6-4.3-2.7-6.4-7-7 4.3-.6 6.4-2.7 7-7z"/></svg><span class="bar" style="width: 180px"></span></div>
+      <div class="embed">
+        <div class="embed-play">
+          <span class="bar title" style="width: 150px"></span>
+          <div class="answer small right"><span class="radio"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="bar" style="width: 120px"></span></div>
+          <div class="answer small"><span class="radio"></span><span class="bar" style="width: 96px"></span></div>
+        </div>
+        <div class="embed-foot">
+          <span class="bar" style="width: 90px"></span>
+          <span class="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>.h5p</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- H5P to SCORM: a package becomes a zip for an LMS, in the browser. -->
+<section class="card" data-card="scorm">
+  <div class="window">
+    <div class="toolbar">
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="bar" style="width: 96px"></span>
+    </div>
+    <div class="body">
+      <div class="pkg">
+        <span class="file"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+        <span class="text"><b>course.h5p</b><span class="bar" style="width: 120px"></span></span>
+      </div>
+      <svg class="down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg>
+      <div class="pkg zip">
+        <span class="file"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10 9h2M10 12h2M10 15h2"/></svg></span>
+        <span class="text"><b>course.scorm.zip</b><span class="bar" style="width: 90px"></span></span>
+        <span class="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download</span>
+      </div>
+      <span class="bar label" style="width: 84px"></span>
+      <span class="field"><span class="bar" style="width: 150px"></span></span>
+    </div>
+  </div>
+  <div class="chip lms" style="right: 12px; top: 50px">
+    <svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v5"/></svg>
+    SCORM
+  </div>
+</section>
+
+</body>
+</html>

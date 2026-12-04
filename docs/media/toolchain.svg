@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="toolchain-title toolchain-desc" id="toolchain-root">
+        <title id="toolchain-title">What each package builds on</title>
+        <desc id="toolchain-desc">Dependency graph of the h5p-toolkit packages: six of them converge on the h5p-offline-player element, and the MCP servers are built on author and verify.</desc>
+<defs>
+      <style>#toolchain-root { --color-paper:   #f6f8fa;
+      --color-ink:     #15171c;
+      --color-muted:   #5b6370;
+      --color-accent:  #2563eb;
+      --font-sans:     system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-serif:    'Instrument Serif', ui-serif, Georgia, serif;
+      --font-mono:     ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      #toolchain-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #toolchain-root .diagram-container { width: 100%; overflow-x: auto; }
+      #toolchain-root .subtitle { color: var(--color-muted); max-width: 65ch; margin-bottom: 1.5rem; line-height: 1.5; }
+      @media print {
+#toolchain-root .diagram-container { overflow-x: visible; }
+}</style>
+  <marker id="toolchain-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5b6370"/></marker>
+  <marker id="toolchain-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2563eb"/></marker>
+  <marker id="toolchain-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0e7490"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f6f8fa"/>
+<text x="40" y="103" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">RANK 0</text>
+<text x="40" y="223" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">RANK 1</text>
+<text x="40" y="343" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">RANK 2</text>
+<text x="40" y="463" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">RANK 3</text>
+<path d="M 624,128 V 192" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 624,248 V 312" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 704,220 H 789 Q 797,220 797,228 V 312" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 704,100 H 843 Q 851,100 851,108 V 312" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 544,100 H 512 Q 504,100 504,108 V 432" fill="none" stroke="#5b6370" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#toolchain-arrow)"/>
+<path d="M 624,368 V 432" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 824,368 V 432" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 904,340 H 1024" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 1104,128 V 312" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 1184,100 H 1224 Q 1232,100 1232,108 V 452 Q 1232,460 1224,460 H 904" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 384,128 V 432" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<path d="M 184,128 V 432" fill="none" stroke="#5b6370" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#toolchain-arrow)"/>
+<rect x="104" y="72" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="104" y="72" width="160" height="56" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="112" y="78" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="128" y="87" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">VSIX</text>
+<text x="184" y="106" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">vscode</text>
+<text x="184" y="122" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">H5P Preview extension</text>
+<rect x="224" y="80" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="240" y="89" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">0 IN</text>
+<rect x="304" y="72" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="304" y="72" width="160" height="56" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="312" y="78" width="28" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="326" y="87" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="384" y="106" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">cmi5</text>
+<text x="384" y="122" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">element as a cmi5 AU</text>
+<rect x="424" y="80" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="440" y="89" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">0 IN</text>
+<rect x="544" y="72" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="544" y="72" width="160" height="56" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="552" y="78" width="44" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="574" y="87" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">SERVER</text>
+<text x="624" y="106" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">mcp-app</text>
+<text x="624" y="122" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">plays in a chat reply</text>
+<rect x="664" y="80" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="680" y="89" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">0 IN</text>
+<rect x="1024" y="72" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="1024" y="72" width="160" height="56" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="1032" y="78" width="28" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="1046" y="87" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+<text x="1104" y="106" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">embed</text>
+<text x="1104" y="122" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">player domain · SCORM</text>
+<rect x="1144" y="80" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="1160" y="89" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">0 IN</text>
+<rect x="544" y="192" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="544" y="192" width="160" height="56" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="552" y="198" width="44" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="574" y="207" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">SERVER</text>
+<text x="624" y="226" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">mcp</text>
+<text x="624" y="242" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">build · check · preview</text>
+<rect x="664" y="200" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="680" y="209" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">1 IN</text>
+<rect x="544" y="312" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="544" y="312" width="160" height="56" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="552" y="318" width="28" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="566" y="327" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+<text x="624" y="346" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">verify</text>
+<text x="624" y="362" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">plays it headless</text>
+<rect x="664" y="320" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="680" y="329" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">1 IN</text>
+<rect x="744" y="312" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="744" y="312" width="160" height="56" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="752" y="318" width="28" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="766" y="327" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+<text x="824" y="346" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">author</text>
+<text x="824" y="362" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">short source to .h5p</text>
+<rect x="864" y="320" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="880" y="329" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">2 IN</text>
+<rect x="1024" y="312" width="160" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="1024" y="312" width="160" height="56" rx="6" fill="#15171c" stroke="#5b6370" stroke-width="1" fill-opacity="0.05"/>
+<rect x="1032" y="318" width="28" height="12" rx="2" fill="none" stroke="#5b6370" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="1046" y="327" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+<text x="1104" y="346" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">normalize</text>
+<text x="1104" y="362" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">zip rewritten to stream</text>
+<rect x="1144" y="320" width="32" height="12" rx="2" fill="none" stroke="#5b6370" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="1160" y="329" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">2 IN</text>
+<rect x="104" y="432" width="800" height="56" rx="6" fill="#f6f8fa"/>
+<rect x="104" y="432" width="800" height="56" rx="6" fill="#15171c" stroke="#5b6370" stroke-width="1" fill-opacity="0.05"/>
+<rect x="112" y="438" width="28" height="12" rx="2" fill="none" stroke="#5b6370" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="126" y="447" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="504" y="466" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">h5p-offline-player</text>
+<text x="504" y="482" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">&lt;h5p-player&gt; · GPL runtime reached over HTTP</text>
+<rect x="864" y="440" width="32" height="12" rx="2" fill="none" stroke="#5b6370" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="880" y="449" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">6 IN</text>
+<text x="904" y="548" fill="#15171c" font-size="14" font-style="italic" font-family="'Instrument Serif', ui-serif, Georgia, serif" text-anchor="end">six packages converge on one element</text>
+<path d="M 840,532 Q 836,512 824,490" fill="none" stroke="#15171c" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.40"/>
+<circle cx="824" cy="488" r="2" fill="#15171c"/>
+<line x1="40" y1="592" x2="1240" y2="592" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.10"/>
+<text x="40" y="608" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="40" y="620" width="14" height="10" rx="2" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<text x="60" y="628" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Has dependencies</text>
+<rect x="184" y="620" width="14" height="10" rx="2" fill="#15171c" stroke="#5b6370" stroke-width="1" fill-opacity="0.05"/>
+<text x="204" y="628" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Leaf: depends on nothing here</text>
+<line x1="400" y1="625" x2="428" y2="625" stroke="#5b6370" stroke-width="1.2" marker-end="url(#toolchain-arrow)"/>
+<text x="436" y="628" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Imports</text>
+<line x1="512" y1="625" x2="540" y2="625" stroke="#5b6370" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#toolchain-arrow)"/>
+<text x="548" y="628" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Bundles at build</text>
+<text x="680" y="628" fill="#5b6370" font-size="9" font-style="italic" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Badges count dependents.</text>
+      </svg>

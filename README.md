@@ -2,20 +2,76 @@
 
 Play, build, check and package [H5P](https://h5p.org) content without an H5P server.
 
-![The demo page playing a quiz in the h5p-player element: untrusted, its libraries from the site's pack, its content checked](docs/media/player.png)
+![A course presentation playing in the h5p-player element: a question answered, then words dragged into a sentence, from one .h5p file on a static host](docs/media/player.webp)
 
 H5P is an open-source framework for interactive learning content (quizzes, interactive videos,
 presentations), shipped as `.h5p` files. Playing one usually takes Moodle, WordPress or Drupal with
 the H5P plugin, an h5p.com account, or Lumi on a desktop. This toolkit does those jobs with static
 files on your own site, command-line tools on your computer, and skills for your AI agent.
 
-**[Live player demo](https://h5p-offline-player.vercel.app/)** ·
-[Build with AI](https://missing-elements.github.io/h5p/build/) ·
-[Offline app](https://h5p-offline-player.vercel.app/app/) ·
-[H5P to SCORM](https://h5p-offline-player.vercel.app/demo/scorm.html) ·
-[VS Code extension](https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview)
+<!-- Each card is a table floated left: in a row on a wide screen, stacked on a phone. The 1 px
+     image between two is the gap, as GitHub pads an image floated left 20 px on its right. -->
+
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://h5p-offline-player.vercel.app/">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/media/card-demo-dark.png">
+          <img alt="A question answered in a package played from its URL" src="docs/media/card-demo-light.png" width="230">
+        </picture>
+      </a>
+      <h3>Live player demo</h3>
+      <p>Paste a link to a .h5p, or<br>pick one from your disk, and<br>it plays on the page.</p>
+      <p><a href="https://h5p-offline-player.vercel.app/"><b>Open the demo →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
+
+<img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://missing-elements.github.io/h5p/build/">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/media/card-ai-dark.png">
+          <img alt="A chat's reply playing an activity, with a button that saves it as a .h5p" src="docs/media/card-ai-light.png" width="230">
+        </picture>
+      </a>
+      <h3>Build with AI</h3>
+      <p>Describe a lesson to a chat,<br>and get an activity to play<br>and save as a .h5p.</p>
+      <p><a href="https://missing-elements.github.io/h5p/build/"><b>Build an activity →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
+
+<img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://h5p-offline-player.vercel.app/demo/scorm.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/media/card-scorm-dark.png">
+          <img alt="A .h5p file turned into a SCORM zip, ready to download" src="docs/media/card-scorm-light.png" width="230">
+        </picture>
+      </a>
+      <h3>H5P to SCORM</h3>
+      <p>Turn .h5p files into SCORM<br>zips for your LMS, in your<br>browser, with no upload.</p>
+      <p><a href="https://h5p-offline-player.vercel.app/demo/scorm.html"><b>Make a SCORM zip →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
+
+<br clear="all">
 
 ## Play a package on your site
+
+![How a .h5p plays with no server: a Jobs worker downloads it into a chunk store, and a Service Worker serves the zip's entries to the H5P runtime as files](docs/media/playback.svg)
 
 A package, a `.h5p` file, plays from a URL or from disk. With Vite or webpack 5:
 
@@ -51,15 +107,56 @@ property and event.
 
 Ask a chat for an activity: the reply plays it, and its `.h5p` is saved from there.
 
-<p>
-  <img src="docs/media/chat-claude.png" width="32%" alt="Claude, asked for a quiz on the water cycle: the reply plays it in a card with a Download .h5p button">
-  <img src="docs/media/chat-chatgpt.png" width="32%" alt="ChatGPT: a drag and drop activity on capitals playing in the reply">
-  <img src="docs/media/chat-grok.jpg" width="32%" alt="Grok: a Course Presentation playing in the reply">
-</p>
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://claude.ai/">
+        <img alt="Claude, asked for a quiz on the water cycle: the reply plays it in a card with a Download .h5p button" src="docs/media/chat-claude.png" width="230">
+      </a>
+      <h3>Claude</h3>
+      <p>Asked for a quiz on the<br>water cycle: the reply plays<br>it, with Download .h5p.</p>
+      <p><a href="https://claude.ai/"><b>Open Claude →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
 
-Claude, ChatGPT and Grok, each with [`h5p-mcp-app`](packages/mcp-app/README.md) added as a
-connector: a server you host at a public https address. The activity is built and played in the
-person's browser.
+<img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://chatgpt.com/">
+        <img alt="ChatGPT: a drag and drop activity on capitals playing in the reply" src="docs/media/chat-chatgpt.png" width="230">
+      </a>
+      <h3>ChatGPT</h3>
+      <p>A drag and drop activity<br>on capitals, playing in<br>the reply.</p>
+      <p><a href="https://chatgpt.com/"><b>Open ChatGPT →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
+
+<img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://grok.com/">
+        <img alt="Grok: a Course Presentation playing in the reply" src="docs/media/chat-grok.jpg" width="230">
+      </a>
+      <h3>Grok</h3>
+      <p>A course presentation<br>playing in the reply; the<br>free web plan takes it.</p>
+      <p><a href="https://grok.com/"><b>Open Grok →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
+
+<br clear="all">
+
+Each chat has [`h5p-mcp-app`](packages/mcp-app/README.md) added as a connector: a server you host
+at a public https address. The activity is built and played in the person's browser.
 
 In Claude Code or another agent that runs commands, install the skill:
 
@@ -99,32 +196,55 @@ is [`h5p-cmi5`](packages/cmi5/README.md).
 
 ## Play offline, and in your editor
 
-<p>
-  <img src="apps/demo/app/screenshots/wide-video.jpg" width="49%" alt="The offline app playing an interactive video from a .h5p file">
-  <img src="packages/vscode/images/preview.png" width="49%" alt="H5P Preview: a quiz playing in a VS Code editor tab, with the Explorer beside it">
-</p>
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://h5p-offline-player.vercel.app/app/">
+        <img alt="The offline app playing an interactive video from a .h5p file" src="apps/demo/app/screenshots/wide-video.jpg" width="360">
+      </a>
+      <h3>Offline app</h3>
+      <p>Installs from the browser and plays<br>.h5p files with no network.</p>
+      <p><a href="https://h5p-offline-player.vercel.app/app/"><b>Open the app →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
 
-[The offline app](https://h5p-offline-player.vercel.app/app/) installs from the browser and plays
-`.h5p` files with no network.
-[H5P Preview](https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview)
-plays them in VS Code, and from [Open VSX](https://open-vsx.org/extension/MissingElements/h5p-preview)
-in Cursor and VSCodium.
+<img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<table align="left">
+  <tr>
+    <td valign="top">
+      <a href="https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview">
+        <img alt="H5P Preview: a quiz playing in a VS Code editor tab, with the Explorer beside it" src="packages/vscode/images/preview.png" width="360">
+      </a>
+      <h3>H5P Preview</h3>
+      <p>Plays .h5p files in a VS Code<br>tab, and in Cursor and VSCodium.</p>
+      <p><a href="https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview"><b>VS Code Marketplace →</b></a><br><a href="https://open-vsx.org/extension/MissingElements/h5p-preview"><b>Open VSX →</b></a></p>
+      <p></p>
+    </td>
+  </tr>
+</table>
+
+<br clear="all">
 
 ## The tools
 
-| Tool | What it does | Agent skill |
-|---|---|---|
-| [`h5p-offline-player`](packages/player/README.md) | The `<h5p-player>` web component | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md) |
-| [`h5p-runtime`](packages/runtime/README.md) | The H5P core, which runs the content in the player's frame. GPL-3.0, so a package of its own | |
-| [`h5p-libraries`](packages/libraries/README.md) | The library pack: the libraries of every content type the H5P hub serves, for exports that lack theirs | |
-| [`h5p-embed`](packages/embed/README.md) | The player as a site for a separate domain, embedded by iframe; `--scorm` writes a SCORM zip | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md), [`h5p-to-scorm`](skills/h5p-to-scorm/SKILL.md) |
-| [`h5p-cmi5`](packages/cmi5/README.md) | A page holding the player as a cmi5 unit | |
-| [`h5p-author`](packages/author/README.md) | A package from a short JSON source, and a package back to one | [`h5p-author`](skills/h5p-author/SKILL.md) |
-| [`h5p-mcp`](packages/mcp/README.md) | Builds, reads and checks packages from Claude Desktop and other MCP apps on your computer | |
-| [`h5p-mcp-app`](packages/mcp-app/README.md) | Plays an activity in a chat app's reply | |
-| [`h5p-verify`](packages/verify/README.md) | Checks that a package plays, or previews it in your browser | [`h5p-verify`](skills/h5p-verify/SKILL.md) |
-| [`h5p-normalize`](packages/normalize/README.md) | Rewrites a package so that its video can start at once, not after a full download | [`h5p-normalize`](skills/h5p-normalize/SKILL.md) |
-| [H5P Preview](packages/vscode/README.md) | Plays a `.h5p` in a VS Code editor tab | |
+![Six packages build on h5p-offline-player; mcp and mcp-app build on author and verify.](docs/media/toolchain.svg)
+
+| Tool | What it does | Agent skill | Version |
+|---|---|---|---|
+| [`h5p-offline-player`](packages/player/README.md) | The `<h5p-player>` web component | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md) | [![h5p-offline-player on npm](https://img.shields.io/npm/v/@missing-elements/h5p-offline-player)](https://www.npmjs.com/package/@missing-elements/h5p-offline-player) |
+| [`h5p-runtime`](packages/runtime/README.md) | The H5P core, which runs the content in the player's frame. GPL-3.0, so a package of its own | | [![h5p-runtime on npm](https://img.shields.io/npm/v/@missing-elements/h5p-runtime)](https://www.npmjs.com/package/@missing-elements/h5p-runtime) |
+| [`h5p-libraries`](packages/libraries/README.md) | The library pack: the libraries of every content type the H5P hub serves, for exports that lack theirs | | [![h5p-libraries on npm](https://img.shields.io/npm/v/@missing-elements/h5p-libraries)](https://www.npmjs.com/package/@missing-elements/h5p-libraries) |
+| [`h5p-embed`](packages/embed/README.md) | The player as a site for a separate domain, embedded by iframe; `--scorm` writes a SCORM zip | [`h5p-player-setup`](skills/h5p-player-setup/SKILL.md), [`h5p-to-scorm`](skills/h5p-to-scorm/SKILL.md) | [![h5p-embed on npm](https://img.shields.io/npm/v/@missing-elements/h5p-embed)](https://www.npmjs.com/package/@missing-elements/h5p-embed) |
+| [`h5p-cmi5`](packages/cmi5/README.md) | A page holding the player as a cmi5 unit | | [![h5p-cmi5 on npm](https://img.shields.io/npm/v/@missing-elements/h5p-cmi5)](https://www.npmjs.com/package/@missing-elements/h5p-cmi5) |
+| [`h5p-author`](packages/author/README.md) | A package from a short JSON source, and a package back to one | [`h5p-author`](skills/h5p-author/SKILL.md) | [![h5p-author on npm](https://img.shields.io/npm/v/@missing-elements/h5p-author)](https://www.npmjs.com/package/@missing-elements/h5p-author) |
+| [`h5p-mcp`](packages/mcp/README.md) | Builds, reads and checks packages from Claude Desktop and other MCP apps on your computer | | [![h5p-mcp on npm](https://img.shields.io/npm/v/@missing-elements/h5p-mcp)](https://www.npmjs.com/package/@missing-elements/h5p-mcp) |
+| [`h5p-mcp-app`](packages/mcp-app/README.md) | Plays an activity in a chat app's reply | | [![h5p-mcp-app on npm](https://img.shields.io/npm/v/@missing-elements/h5p-mcp-app)](https://www.npmjs.com/package/@missing-elements/h5p-mcp-app) |
+| [`h5p-verify`](packages/verify/README.md) | Checks that a package plays, or previews it in your browser | [`h5p-verify`](skills/h5p-verify/SKILL.md) | [![h5p-verify on npm](https://img.shields.io/npm/v/@missing-elements/h5p-verify)](https://www.npmjs.com/package/@missing-elements/h5p-verify) |
+| [`h5p-normalize`](packages/normalize/README.md) | Rewrites a package so that its video can start at once, not after a full download | [`h5p-normalize`](skills/h5p-normalize/SKILL.md) | [![h5p-normalize on npm](https://img.shields.io/npm/v/@missing-elements/h5p-normalize)](https://www.npmjs.com/package/@missing-elements/h5p-normalize) |
+| [H5P Preview](packages/vscode/README.md) | Plays a `.h5p` in a VS Code editor tab | | [![H5P Preview on the VS Code Marketplace](https://vsmarketplacebadges.dev/version/MissingElements.h5p-preview.svg?label=marketplace&color=007ec6)](https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview) [![H5P Preview on Open VSX](https://img.shields.io/open-vsx/v/MissingElements/h5p-preview?color=007ec6)](https://open-vsx.org/extension/MissingElements/h5p-preview) |
 
 The tools named `h5p-…` are on npm as `@missing-elements/h5p-…`. The skills are for Claude Code
 and other agents that read files and run commands, installed with [skills](https://skills.sh/);

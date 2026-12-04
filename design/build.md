@@ -284,8 +284,13 @@ the author's media list listed none of the four that name its formats; a map tha
 a fragment such as `#%`, stopped the check with a stack trace.
 
 **The README shows the product in pictures, each one re-made when what it shows changes.** They are
-in `docs/media/`. Those of the site's pages, `player.png` and `scorm.png`, are rendered from the
-built site by `pnpm demo:media`. Those of a chat app, `chat-*`, are captures made by hand, since a
+in `docs/media/`. The header, `player.webp`, is the site's `/embed` playing a course presentation
+from `apps/demo/scripts/readme-presentation.json`, recorded from its first slide with a drawn
+pointer, and `scorm.png` is the SCORM page without the site's header: both are made from the built
+site by `pnpm demo:media`. It also draws the link cards under the introduction, `card-*`, light
+and dark from `apps/demo/scripts/readme-cards.html`: drawings, not screenshots, so a page's change
+leaves them true. The diagrams,
+`playback.svg` and `toolchain.svg`, are exported by hand from their pages in `design/diagrams/`. Those of a chat app, `chat-*`, are captures made by hand, since a
 chat cannot be scripted, cut down to the conversation so that no account shows. The offline app's
 and the extension's are the ones their own commands render.
 

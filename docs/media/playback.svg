@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="playback-title playback-desc" id="playback-root">
+        <title id="playback-title">How a .h5p plays with no server</title>
+        <desc id="playback-desc">A static host serves the .h5p and the library pack; in the browser a page-side Jobs worker downloads and inflates into a chunk store, and a Service Worker serves the zip's entries as files to the H5P runtime frame.</desc>
+<defs>
+      <style>#playback-root { --color-paper:   #f6f8fa;
+      --color-ink:     #15171c;
+      --color-muted:   #5b6370;
+      --color-accent:  #2563eb;
+      --font-sans:     system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-serif:    'Instrument Serif', ui-serif, Georgia, serif;
+      --font-mono:     ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      #playback-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #playback-root .diagram-container { width: 100%; overflow-x: auto; }
+      #playback-root .subtitle { color: var(--color-muted); max-width: 65ch; margin-bottom: 1.5rem; line-height: 1.5; }
+      @media print {
+#playback-root .diagram-container { overflow-x: visible; }
+}</style>
+  <marker id="playback-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5b6370"/></marker>
+  <marker id="playback-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2563eb"/></marker>
+  <marker id="playback-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0e7490"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f6f8fa"/>
+<rect x="40" y="72" width="192" height="392" rx="8" fill="#15171c" stroke="#15171c" stroke-width="0.8" fill-opacity="0.02" stroke-opacity="0.10"/>
+<rect x="98" y="76" width="76" height="12" rx="2" fill="#f6f8fa"/>
+<text x="136" y="85" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">STATIC HOST</text>
+<rect x="296" y="72" width="960" height="392" rx="8" fill="#15171c" stroke="#15171c" stroke-width="0.8" fill-opacity="0.02" stroke-opacity="0.10"/>
+<rect x="726" y="76" width="100" height="12" rx="2" fill="#f6f8fa"/>
+<text x="776" y="85" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">ONE BROWSER TAB</text>
+<path d="M 216,328 H 312" fill="none" stroke="#0e7490" stroke-width="1.2" marker-end="url(#playback-arrow-link)"/>
+<path d="M 472,328 H 568" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#playback-arrow)"/>
+<path d="M 728,328 H 824" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#playback-arrow)"/>
+<path d="M 984,328 H 1080" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#playback-arrow-accent)"/>
+<path d="M 216,128 H 356 Q 364,128 364,136 V 296" fill="none" stroke="#0e7490" stroke-width="1.2" marker-end="url(#playback-arrow-link)"/>
+<path d="M 568,144 H 428 Q 420,144 420,152 V 296" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#playback-arrow)"/>
+<path d="M 728,148 H 896 Q 904,148 904,156 V 296" fill="none" stroke="#5b6370" stroke-width="1.2" marker-end="url(#playback-arrow)"/>
+<path d="M 1160,296 V 132 Q 1160,124 1152,124 H 728" fill="none" stroke="#5b6370" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#playback-arrow)"/>
+<path d="M 136,360 V 424 Q 136,432 144,432 H 896 Q 904,432 904,424 V 360" fill="none" stroke="#0e7490" stroke-width="1.2" marker-end="url(#playback-arrow-link)"/>
+<rect x="234" y="308" width="60" height="12" rx="2" fill="#f6f8fa"/>
+<text x="264" y="317" fill="#0e7490" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">DOWNLOADS</text>
+<rect x="480" y="308" width="80" height="12" rx="2" fill="#f6f8fa"/>
+<text x="520" y="317" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">WRITES CHUNKS</text>
+<rect x="738" y="308" width="76" height="12" rx="2" fill="#f6f8fa"/>
+<text x="776" y="317" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">READS CHUNKS</text>
+<rect x="994" y="308" width="76" height="12" rx="2" fill="#f6f8fa"/>
+<text x="1032" y="317" fill="#2563eb" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">SERVES FILES</text>
+<rect x="256" y="108" width="60" height="12" rx="2" fill="#f6f8fa"/>
+<text x="286" y="117" fill="#0e7490" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">LIBRARIES</text>
+<rect x="464" y="124" width="68" height="12" rx="2" fill="#f6f8fa"/>
+<text x="498" y="133" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">STARTS JOBS</text>
+<rect x="912" y="220" width="60" height="12" rx="2" fill="#f6f8fa"/>
+<text x="942" y="229" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">REGISTERS</text>
+<rect x="908" y="104" width="64" height="12" rx="2" fill="#f6f8fa"/>
+<text x="940" y="113" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">STATEMENTS</text>
+<rect x="486" y="412" width="68" height="12" rx="2" fill="#f6f8fa"/>
+<text x="520" y="421" fill="#0e7490" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">RANGE READS</text>
+<rect x="56" y="104" width="160" height="64" rx="6" fill="#f6f8fa"/>
+<rect x="56" y="104" width="160" height="64" rx="6" fill="#15171c" stroke="#5b6370" stroke-width="1" fill-opacity="0.05"/>
+<rect x="64" y="110" width="32" height="12" rx="2" fill="none" stroke="#5b6370" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="80" y="119" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">PACK</text>
+<text x="136" y="142" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">Library pack</text>
+<text x="136" y="158" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">one archive per library</text>
+<rect x="56" y="296" width="160" height="64" rx="6" fill="#f6f8fa"/>
+<rect x="56" y="296" width="160" height="64" rx="6" fill="#15171c" stroke="#5b6370" stroke-width="1" fill-opacity="0.05"/>
+<rect x="64" y="302" width="28" height="12" rx="2" fill="none" stroke="#5b6370" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="78" y="311" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">ZIP</text>
+<text x="136" y="334" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">course.h5p</text>
+<text x="136" y="350" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">never extracted</text>
+<rect x="568" y="104" width="160" height="64" rx="6" fill="#f6f8fa"/>
+<rect x="568" y="104" width="160" height="64" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="576" y="110" width="32" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="592" y="119" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">PAGE</text>
+<text x="648" y="142" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">&lt;h5p-player&gt;</text>
+<text x="648" y="158" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">the element · MIT</text>
+<rect x="312" y="296" width="160" height="64" rx="6" fill="#f6f8fa"/>
+<rect x="312" y="296" width="160" height="64" rx="6" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<rect x="320" y="302" width="44" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.40"/>
+<text x="342" y="311" fill="#15171c" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">WORKER</text>
+<text x="392" y="334" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">Jobs worker</text>
+<text x="392" y="350" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">download · inflate</text>
+<rect x="568" y="296" width="160" height="64" rx="6" fill="#f6f8fa"/>
+<rect x="568" y="296" width="160" height="64" rx="6" fill="#15171c" stroke="#5b6370" stroke-width="1" fill-opacity="0.05"/>
+<rect x="576" y="302" width="36" height="12" rx="2" fill="none" stroke="#5b6370" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="594" y="311" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">STORE</text>
+<text x="648" y="334" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">Chunk store</text>
+<text x="648" y="350" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">Cache + IndexedDB</text>
+<rect x="824" y="296" width="160" height="64" rx="6" fill="#f6f8fa"/>
+<rect x="824" y="296" width="160" height="64" rx="6" fill="#2563eb" stroke="#2563eb" stroke-width="1" fill-opacity="0.08"/>
+<rect x="832" y="302" width="20" height="12" rx="2" fill="none" stroke="#2563eb" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="842" y="311" fill="#2563eb" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">SW</text>
+<text x="904" y="334" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">Service Worker</text>
+<text x="904" y="350" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">virtual file server</text>
+<rect x="1080" y="296" width="160" height="64" rx="6" fill="#f6f8fa"/>
+<rect x="1080" y="296" width="160" height="64" rx="6" fill="#15171c" stroke="#15171c" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.30"/>
+<rect x="1088" y="302" width="36" height="12" rx="2" fill="none" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.22"/>
+<text x="1106" y="311" fill="#646c79" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">FRAME</text>
+<text x="1160" y="334" fill="#15171c" font-size="12" font-weight="600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" text-anchor="middle">H5P runtime</text>
+<text x="1160" y="350" fill="#5b6370" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">vendored core · GPL</text>
+<text x="312" y="532" fill="#15171c" font-size="14" font-style="italic" font-family="'Instrument Serif', ui-serif, Georgia, serif" text-anchor="start">small reads go straight to the zip, nothing unpacked on a server</text>
+<path d="M 400,516 Q 412,476 440,434" fill="none" stroke="#15171c" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.40"/>
+<circle cx="440" cy="432" r="2" fill="#15171c"/>
+<text x="1240" y="532" fill="#15171c" font-size="14" font-style="italic" font-family="'Instrument Serif', ui-serif, Georgia, serif" text-anchor="end">GPL code, reached only over HTTP and postMessage</text>
+<path d="M 1176,516 Q 1172,440 1160,362" fill="none" stroke="#15171c" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.40"/>
+<circle cx="1160" cy="360" r="2" fill="#15171c"/>
+<line x1="40" y1="612" x2="1240" y2="612" stroke="#15171c" stroke-width="0.8" stroke-opacity="0.10"/>
+<text x="40" y="628" fill="#5b6370" font-size="8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="40" y="640" width="14" height="10" rx="2" fill="#2563eb" stroke="#2563eb" stroke-width="1" fill-opacity="0.08"/>
+<text x="60" y="648" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Serves the files</text>
+<rect x="168" y="640" width="14" height="10" rx="2" fill="#ffffff" stroke="#15171c" stroke-width="1"/>
+<text x="188" y="648" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Runs code</text>
+<rect x="264" y="640" width="14" height="10" rx="2" fill="#15171c" stroke="#5b6370" stroke-width="1" fill-opacity="0.05"/>
+<text x="284" y="648" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Holds bytes</text>
+<rect x="372" y="640" width="14" height="10" rx="2" fill="#15171c" stroke="#15171c" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.30"/>
+<text x="392" y="648" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">GPL runtime</text>
+<line x1="492" y1="645" x2="520" y2="645" stroke="#0e7490" stroke-width="1.2" marker-end="url(#playback-arrow-link)"/>
+<text x="528" y="648" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">HTTP fetch</text>
+<line x1="624" y1="645" x2="652" y2="645" stroke="#2563eb" stroke-width="1.4" marker-end="url(#playback-arrow-accent)"/>
+<text x="660" y="648" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Primary path</text>
+<line x1="768" y1="645" x2="796" y2="645" stroke="#5b6370" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#playback-arrow)"/>
+<text x="804" y="648" fill="#5b6370" font-size="9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">postMessage</text>
+      </svg>

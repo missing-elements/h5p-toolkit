@@ -1,0 +1,73 @@
+{
+  "type": "H5P.CoursePresentation",
+  "title": "H5P with no H5P server",
+  "language": "en",
+  "license": "CC0 1.0",
+  "authors": [{ "name": "missing-elements", "role": "Author" }],
+  "params": {
+    "presentation": {
+      "slides": [
+        {
+          "elements": [
+            {
+              "action": {
+                "library": "H5P.AdvancedText",
+                "params": {
+                  "text": "<h2>H5P with no H5P server</h2><p>This presentation is one .h5p file on a static host.</p><p>Your browser plays it straight out of the zip.</p>"
+                }
+              }
+            }
+          ],
+          "keywords": [{ "main": "No H5P server" }]
+        },
+        {
+          "elements": [
+            {
+              "action": {
+                "library": "H5P.MultiChoice",
+                "params": {
+                  "question": "<p>Where was this presentation unpacked?</p>",
+                  "answers": [
+                    {
+                      "text": "<div>In your browser, straight out of the zip</div>",
+                      "correct": true,
+                      "tipsAndFeedback": { "chosenFeedback": "<div>Right. The zip is read in place, and the host runs no code.</div>" }
+                    },
+                    {
+                      "text": "<div>On the server that hosts it</div>",
+                      "correct": false,
+                      "tipsAndFeedback": { "chosenFeedback": "<div>The host only serves files: there is no server-side code.</div>" }
+                    },
+                    {
+                      "text": "<div>In a cloud service the player calls</div>",
+                      "correct": false,
+                      "tipsAndFeedback": { "chosenFeedback": "<div>The player calls no service: it all happens in the browser.</div>" }
+                    }
+                  ],
+                  "behaviour": { "randomAnswers": false }
+                },
+                "metadata": { "title": "Where was it unpacked?" }
+              }
+            }
+          ],
+          "keywords": [{ "main": "Where was it unpacked?" }]
+        },
+        {
+          "elements": [
+            {
+              "action": {
+                "library": "H5P.DragText",
+                "params": {
+                  "taskDescription": "<p>Drag the words into place.</p>",
+                  "textField": "A *Jobs worker* downloads the package, and a *Service Worker* serves its files to the H5P runtime."
+                },
+                "metadata": { "title": "Who does what" }
+              }
+            }
+          ],
+          "keywords": [{ "main": "Who does what" }]
+        }
+      ]
+    }
+  }
+}
