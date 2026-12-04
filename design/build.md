@@ -213,7 +213,8 @@ such a doc with no entry and for a path that is gone, so the map cannot go stale
 `pnpm docs:check --changed [commit]` lists each source a change touched since the branch left
 `origin/main`, or since the commit given, tests left out, with the command that shows its change
 and the docs that describe it. A change already pushed to main is not after that line, so an
-answer of nothing names the commit it looked from. `--all [doc...]` lists every doc with its
+answer of nothing names the commit it looked from. With no `origin/main` and no commit given it
+refuses, since `HEAD` in its place would answer nothing for a branch's commits. `--all [doc...]` lists every doc with its
 sources, or the docs named. The reading itself is the `docs-check` skill, in `skills/` beside the
 ones for people integrating the packages, since `.claude/` is each person's own and not in the
 repository: each finding cites the line of source that decides it, and is checked a second time

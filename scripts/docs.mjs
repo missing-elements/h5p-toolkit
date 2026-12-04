@@ -350,11 +350,11 @@ const [flag, ...named] = process.argv.slice(2)
 if (flag === '--changed') {
   /** @type {string[]} */
   let since = []
-  // No origin/main, as in a checkout of one commit: then only the work not yet committed.
+  // No origin/main, as in a checkout of one commit: HEAD in its place would leave the commits out unseen.
   try {
     since = git('merge-base', named[0] ?? 'origin/main', 'HEAD')
   } catch {
-    since = named[0] ? refuse(`No commit is named ${named[0]}.`) : git('rev-parse', 'HEAD')
+    since = refuse(named[0] ? `No commit is named ${named[0]}.` : 'No origin/main here: name the commit the change starts from, or HEAD for the work not yet committed.')
   }
   const from = since[0].slice(0, 12)
   const reading = changedSources(from)
