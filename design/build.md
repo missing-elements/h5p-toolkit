@@ -202,7 +202,8 @@ install. It checks that:
 - `docs/api.md` names every attribute the element reads, and every state, progress phase and
   error code.
 
-It skips vendored code, build output, the changelog and the skill's generated type files. A check
+It skips vendored code, build output and the changelog. The skill's type files are read, since
+only their second half is generated and the first is written by hand. A check
 that can no longer read its source, as when a type is renamed or a file moved, is a miss that
 names it, never a pass.
 
@@ -278,6 +279,9 @@ and two said a damaged entry stops a run that never reads it. The skill's first 
 change the file a line names, and a line can name code: with a pack size seeded, a run on the
 weakest model changed the doc, left the embed command's usage text and reported it, in 23 tool
 calls. The eleventh asked for a run on every branch's push, which checks a pull request twice.
+Its second review held three more: the skill's type files were out of every check, so a change to
+the author's media list listed none of the four that name its formats; a map that has moved, and
+a fragment such as `#%`, stopped the check with a stack trace.
 
 **The README shows the product in pictures, each one re-made when what it shows changes.** They are
 in `docs/media/`. Those of the site's pages, `player.png` and `scorm.png`, are rendered from the

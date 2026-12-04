@@ -11,7 +11,7 @@ const REPO = 'missing-elements/h5p-toolkit'
 // The repository's name until it was renamed. The npm package keeps the word, after an `@`.
 const OLD_REPO = new RegExp(`(?<!@)${['missing-elements', 'h5p-offline-player'].join('/')}`)
 // Others' code, what a build or the pack writes, and a record of the past: not held to the code.
-const SKIPPED = /(^|\/)(node_modules|dist|dist-demo|vendor|public|cmi5-catapult|parts|staged)\/|(^|\/)(pnpm-lock\.yaml|CHANGELOG\.md|CODE_OF_CONDUCT\.md)$|^skills\/h5p-author\/references\/types\//
+const SKIPPED = /(^|\/)(node_modules|dist|dist-demo|vendor|public|cmi5-catapult|parts|staged)\/|(^|\/)(pnpm-lock\.yaml|CHANGELOG\.md|CODE_OF_CONDUCT\.md)$/
 const TEXT = /\.(md|json|ya?ml|html|ts|mts|mjs|cjs|js|css|txt|svg|webmanifest)$/
 // The docs written for people integrating the packages: each names its sources in docs.json.
 const GUIDE = /^(README|ACCESSIBILITY|SECURITY|CONTRIBUTING)\.md$|^docs\/|^packages\/[^/]+\/(README|NOTICE)\.md$|^skills\//
@@ -72,7 +72,8 @@ const apps = files.filter((file) => /^apps\/[^/]+\/package\.json$/.test(file)).m
 /** @type {Map<string, Record<string, string>>} */
 const scripts = new Map([['', json('package.json').scripts], ...[...packages, ...apps].map((each) => /** @type {[string, Record<string, string>]} */ ([each.name, each.scripts ?? {}]))])
 /** @type {Record<string, string[]>} */
-const sources = json(MAP)
+// The map moved is a message, not a stack trace, as for every file the checks read by name.
+const sources = existsSync(join(root, MAP)) ? json(MAP) : refuse(`${MAP} is gone, and this script reads it: bring the script up to date.`)
 
 // ---- Links: every link into this repository reaches a file, and its fragment a heading there.
 
@@ -135,7 +136,13 @@ function checkLinks() {
         const target = !folder ? to.path : exists.has(readme) ? readme : ''
         // GitHub gives a folder's page the fragment `readme`, whatever the README's headings.
         if (!to.fragment || !target.endsWith('.md') || (folder && to.fragment === 'readme')) continue
-        if (!anchors(target).has(decodeURIComponent(to.fragment).toLowerCase())) miss(doc, at, `links to ${link}, and ${target} has no heading for #${to.fragment}`)
+        let heading = to.fragment
+        try {
+          heading = decodeURIComponent(to.fragment)
+        } catch {
+          // A fragment such as `#%` that no decoding reads: no heading has it, so it is a miss below.
+        }
+        if (!anchors(target).has(heading.toLowerCase())) miss(doc, at, `links to ${link}, and ${target} has no heading for #${to.fragment}`)
       }
     }
   }
