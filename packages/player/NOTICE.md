@@ -2,7 +2,7 @@
 
 `@missing-elements/h5p-offline-player` is published under the MIT licence, and so is everything
 in it: `dist/h5p-player.js`, `dist/h5p-sw.js`, `dist/h5p-sw-mount.js`, `dist/h5p-jobs.js`,
-`types/` and the sources under `src/` and `scripts/` in the repository — see [LICENSE](LICENSE).
+`dist/h5p-plan.js`, `types/` and the sources under `src/` and `scripts/` in the repository — see [LICENSE](https://github.com/missing-elements/h5p-toolkit/blob/main/LICENSE).
 Two things are worth knowing beyond that.
 
 ## zip.js — BSD-3-Clause
@@ -47,11 +47,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## The H5P runtime is not in this package
 
 The element plays content inside a frame that runs the H5P core runtime, and that runtime is
-**GPL-3.0** — it is the core of [h5p/h5p-php-library](https://github.com/h5p/h5p-php-library),
-which came by way of [h5p-standalone](https://github.com/tunapanda/h5p-standalone) until the
-runtime vendored it from upstream at a commit. Up to 0.4 this package shipped
-it under `dist/frame-assets/` and was published as `(MIT AND GPL-3.0-only)`. From 0.5 it does
-not: the runtime, its stylesheet and fonts, and the script that boots it inside the frame are
+**GPL-3.0** — it is the core of [h5p/h5p-php-library](https://github.com/h5p/h5p-php-library).
+The runtime, its stylesheet and fonts, and the script that boots it inside the frame are
 [`@missing-elements/h5p-runtime`](https://www.npmjs.com/package/@missing-elements/h5p-runtime),
 a package of its own under the GPL, with its own `NOTICE.md`. A site installs that package,
 serves it from a CDN or copies its `dist/` next to the element, and the element names its files;

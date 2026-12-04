@@ -2,7 +2,7 @@
 
 A picture, a part other content holds: in a page, a book, a slide, a hotspot or an answer. Not a content type on its own.
 
-- `file` is the picture, a file beside the source (`.png`, `.jpg`, `.gif`) or a web address of one; the build reads its size.
+- `file` is the picture, a file beside the source (`.png`, `.jpg`, `.gif`, `.bmp`) or a web address of one; the build reads its size.
 - `alt` is required: what the picture shows, for a learner who cannot see it. A picture that only decorates is `"decorative": true` instead.
 
 ## Example

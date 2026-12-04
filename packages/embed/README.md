@@ -250,10 +250,6 @@ for has not been checked yet.
   pass mark; a failed attempt, or content that reports only `completed`, leaves the lesson open.
   It keeps no score.
 
-Write again any zip made by embed 1.3.0 or earlier: SCORM Cloud cannot import it ("IO Error
-processing zip"), nor, likely, can some other Java-based LMSs; ILIAS loses the time of a session
-the learner ends by closing the tab, and Chamilo does not record that it was left unfinished.
-
 ## As a library
 
 ```js

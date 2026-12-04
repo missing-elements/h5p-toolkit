@@ -36,8 +36,8 @@ change it:
   address, the one H5P plays: `youtube.com/watch?v=…` or `youtu.be/…` (a Short's is taken as
   its video's), `vimeo.com/` and the number, a Panopto viewer's
   `…/Panopto/Pages/Viewer.aspx?id=…`, Echo360's `echo360.org/media/…/h5p`.
-- Pictures: `.png`, `.jpg`, `.gif`, `.bmp`. Video: `.mp4`, `.webm`. Audio: `.mp3`, `.m4a`,
-  `.wav`, `.ogg`. H5P takes no SVG or WebP.
+- Pictures: `.png`, `.jpg`, `.gif`, `.bmp`. Video: `.mp4`, `.webm`, `.ogg`. Audio: `.mp3`,
+  `.m4a`, `.wav`, `.ogg`, `.webm`. H5P takes no SVG or WebP.
 - A picture you draw, where one teaches what words alone do not (a cycle, a process, the parts of
   a thing, a chart of the material's numbers) or where the type needs a picture the user did not
   give. Only a diagram, a chart or a simple flat illustration: never a photograph or anything

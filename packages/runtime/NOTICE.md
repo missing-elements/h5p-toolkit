@@ -23,11 +23,6 @@ inlined as data URLs, its Inter and Open Sans faces moved to `fonts/` and listed
 [repository](https://github.com/missing-elements/h5p-toolkit/tree/main/packages/runtime)
 holds the files as upstream has them, and `scripts/sync-core.mjs` takes them from upstream.
 
-Until 2026-10-18 the core came by way of [h5p-standalone](https://github.com/tunapanda/h5p-standalone),
-whose copy of it records no upstream revision
-([tunapanda/h5p-standalone#188](https://github.com/tunapanda/h5p-standalone/issues/188)); none of
-h5p-standalone's own code is in this package any more.
-
 The full licence text is in [LICENSE](LICENSE) and, so that it travels with the files, in
 `dist/LICENSE.txt`; `dist/NOTICE.txt` lists the files and names the h5p-php-library commit they
 were built from, which is the corresponding source together with this package's build. Keep both
@@ -59,8 +54,8 @@ against its libraries' semantics. That one is a port: of `H5PContentValidator` i
 from [h5p/h5p-php-library](https://github.com/h5p/h5p-php-library) at commit
 `cb64a1f3884408487c3178e31fc140f5d45ca165`, **GPL-3.0**, and of the HTML filter that class copied
 from Drupal 7's `includes/common.inc` (`filter_xss` and its helpers, based on kses by Ulf
-Harnhammar), Copyright Drupal contributors, **GPL-2.0-or-later**, which the GPL-3.0 accepts. It
-was ported on 2026-08-11. Where it departs from the original, it is stricter, or it has to be:
+Harnhammar), Copyright Drupal contributors, **GPL-2.0-or-later**, which the GPL-3.0 accepts.
+Where it departs from the original, it is stricter, or it has to be:
 
 - A sub-content library is accepted when a field names the same machine name and major version,
   not only the exact string: the player serves the newest minor it can reach and upgrades the

@@ -2,7 +2,7 @@
 
 An audio player. On its own it suits a listening task beside other content; in a page, a book or on a card it is a part.
 
-- `files` is the recording: a file beside the source (`.mp3`, `.m4a`, `.wav`, `.ogg`) or a web address of one.
+- `files` is the recording: a file beside the source (`.mp3`, `.m4a`, `.wav`, `.ogg`, `.webm`) or a web address of one.
 - `playerMode` `"full"` shows the full controls, `"minimalistic"` a play button.
 
 ## Example

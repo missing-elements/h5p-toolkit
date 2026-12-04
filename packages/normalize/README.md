@@ -32,8 +32,8 @@ Installed (`npm install --save-dev @missing-elements/h5p-normalize`), the comman
 An entry whose bytes do not match their CRC stops the run with its name; an encrypted entry is
 refused. `unzip -t` is an independent check of the output.
 
-The summary's `revision` line is what the player puts in `context.revision` on every xAPI
-statement for the written file (for a dry run, the input). Record it at release.
+The summary's `revision` line is what the player puts in `context.revision` on the xAPI
+statements for the written file (for a dry run, the input). Record it at release.
 `archiveFingerprint(path)` returns the same from code.
 
 ## From code

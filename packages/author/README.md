@@ -56,7 +56,7 @@ is the workflow around it.
 | Field | Meaning |
 |---|---|
 | `type` | The content type's machine name, such as `H5P.Blanks`; the pack's newest version is used |
-| `title` | The title, at most 255 characters |
+| `title` | The title, on one line and at most 255 bytes in UTF-8 |
 | `language` | A BCP 47 tag, `en`, `de-AT`; it picks the libraries' translation of their interface texts |
 | `license` | An H5P licence code: `U` (undisclosed), `CC BY`, `CC BY-SA`, `CC BY-ND`, `CC BY-NC`, `CC BY-NC-SA`, `CC BY-NC-ND`, `CC0 1.0`, `CC PDM`, `GNU GPL`, `PD`, `ODC PDDL`, `C`; `licenseVersion` for a CC BY one |
 | `authors` | `[{ "name": "…", "role": "Author" }]`, the role one of Author, Editor, Licensee, Originator |

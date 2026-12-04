@@ -1,7 +1,7 @@
 # Which build a learner completed
 
-Every `xapi` and `finished` statement carries two xAPI fields, filled in unless the content set
-them itself:
+Every `xapi` and `finished` statement about an Activity carries two xAPI fields, filled in unless
+the content set them itself:
 
 ```json
 "context": {
@@ -9,6 +9,9 @@ them itself:
   "platform": "h5p-offline-player 2.0.0"
 }
 ```
+
+On a host without `Range`, statements wait for the archive's index to be read, and go out without
+`revision` if the load ends or the page is hidden first, rather than be lost with the tab.
 
 `revision` is a SHA-256 over the archive's index: each entry's name, CRC, sizes and compression
 method, in archive order. A change to any of those, or to the order, gives a new value; a change to an entry's date alone
