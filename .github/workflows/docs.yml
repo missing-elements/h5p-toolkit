@@ -22,5 +22,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          # package.json names pnpm, which the action would look for to cache its store.
+          package-manager-cache: false
       # No install: the script needs Node and git alone.
       - run: node scripts/docs.mjs
