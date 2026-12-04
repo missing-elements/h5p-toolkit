@@ -26,9 +26,9 @@ Options:
                          --untrusted is accepted and does nothing
   --libraries <sources>  where libraries come from, tried in order: pack (the published
                          library pack), a bundle's URL, a bundle on disk, or a copy of the
-                         pack's parts/ folder, which keeps the check offline. With the
-                         pack, a library the package carries plays at the pack's newer
-                         version, as on a site with the pack
+                         pack's parts/ folder, which keeps the check offline. With
+                         --trusted and the pack, a library the package carries plays at
+                         the pack's newer version, as on a site with the pack
   --no-refresh-libraries play the libraries the package carries even where the pack has newer
   --no-downgrade-libraries
                          refuse content made for a newer minor version of a library than any
