@@ -23,7 +23,7 @@ Options:
                          none of its own code runs, its libraries come only from --libraries
                          (pack by default), and its content is checked against their
                          semantics, with what the check removed reported as warnings.
-                         --untrusted, which asked for that, is still taken
+                         --untrusted is accepted and does nothing
   --libraries <sources>  where libraries come from, tried in order: pack (the published
                          library pack), a bundle's URL, a bundle on disk, or a copy of the
                          pack's parts/ folder, which keeps the check offline. With the

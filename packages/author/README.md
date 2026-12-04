@@ -63,6 +63,10 @@ is the workflow around it.
 | `params` | The content type's fields that differ from their defaults |
 | `builtWith` | Written by a build, never by hand: `H5P.Blanks 1.14` |
 
+`type`, `title`, `language`, `license` and `authors` are required. A source also takes H5P's other
+metadata: `source` (a web address), `yearFrom`, `yearTo`, `licenseExtras`, `changes` and
+`authorComments`.
+
 `params` takes what H5P's editor would let an author save in the same form:
 
 - **Text**: plain text in a plain field. In a field with tags, markup with those tags only, or

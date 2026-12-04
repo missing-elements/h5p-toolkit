@@ -54,7 +54,7 @@ It never writes over a file: a name that is taken gets a number, and it says whi
 | `h5p_build` | Builds a package from a source, with its source beside it as `.source.json`, and checks that it plays. It says what the package holds and which H5P core a site needs to take it. A source with problems is refused, each problem named |
 | `h5p_media` | Says what a picture, a video or a recording is before your content names it: a picture's size, an mp4's length, which an Interactive Video's times are kept within |
 | `h5p_preview` | Opens a package in your browser, in the real player, served from your computer until its tab is closed |
-| `h5p_read` | Reads a package back into its source, with its pictures and other files, in a new folder beside it. It says what a source cannot hold, such as the author's comments |
+| `h5p_read` | Reads a package back into its source, with its pictures and other files, in a new folder beside it. It says what a source cannot hold, such as a title for screen readers |
 
 Both servers also serve the
 [h5p-author skill](https://github.com/missing-elements/h5p-toolkit/tree/main/skills/h5p-author)

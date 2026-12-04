@@ -16,6 +16,7 @@ versions of the packages in this repository:
 | `@missing-elements/h5p-libraries` | Latest release and `main` |
 | `@missing-elements/h5p-author` | Latest release and `main` |
 | `@missing-elements/h5p-mcp` | Latest release and `main` |
+| `@missing-elements/h5p-mcp-app` | Latest release and `main` |
 | H5P Preview, the VS Code extension (`packages/vscode`) | Latest release and `main` |
 | Demo and installable app | Deployment from `main` |
 
@@ -115,7 +116,7 @@ Reports are particularly helpful for issues such as:
   should refuse, a read that writes outside its folder or over a file, or the
   MCP server reaching a file outside its folders;
 - vulnerabilities in the published player, runtime, library bundle, normalizer,
-  verifier, author package, MCP server, cmi5 package, embed site writer, demo,
+  verifier, author package, MCP servers, cmi5 package, embed site writer, demo,
   or installable app.
 
 A malicious H5P archive executing its own bundled JavaScript when the page

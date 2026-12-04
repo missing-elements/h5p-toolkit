@@ -43,7 +43,7 @@ for a file that size. Then it is a hosting question, not a package one.
 
 It refuses to write over its input, so replacing the original is a rename afterwards.
 
-What changes: media (video, audio, images, fonts, PDF) is stored instead of deflated; an mp4
+What changes: media (video, audio, images, web fonts, PDF) is stored instead of deflated; an mp4
 with its index at the end is remuxed so the index comes first, which moves bytes and changes
 no picture; entries are ordered `h5p.json`, library folders, content, media last, so a host that
 ignores `Range` requests still boots the player before the media has arrived; stored text

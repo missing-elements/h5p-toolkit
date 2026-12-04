@@ -38,6 +38,8 @@ package:
 pnpm test:unit
 pnpm test:browser
 pnpm typecheck
+pnpm lint       # after typecheck, whose declarations it reads
+pnpm comments   # a comment is two lines at most
 pnpm build
 ```
 

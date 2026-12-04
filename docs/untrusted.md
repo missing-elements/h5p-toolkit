@@ -66,7 +66,7 @@ type, real packages): 96 came out identical. The other two keep a cleaner shape:
 with an invalid option removed, and a number clamped to a maximum the semantics write as a string.
 Real content came through unchanged, apart from empty lists and one unknown translation key,
 which the original removes too. Its other departures, each stricter or forced, are listed in
-[`content-check.ts`](https://github.com/missing-elements/h5p-toolkit/blob/main/packages/runtime/src/content-check.ts).
+the runtime's [NOTICE.md](../packages/runtime/NOTICE.md).
 
 The check fails closed. The Service Worker hands an untrusted package's content only to a runtime
 that asks for it checked, so a runtime without the check plays nothing.

@@ -18,7 +18,7 @@ const HELP = `Usage: h5p-normalize <package.h5p | https://…/package.h5p> [opti
 Rewrites an H5P package so that it streams well through the player. The content is not
 changed; only the zip container is:
 
-  - media (video, audio, images, fonts, pdf) is stored rather than deflated, so a Range
+  - media (video, audio, images, web fonts, pdf) is stored rather than deflated, so a Range
     request can reach any byte of it directly
   - an mp4 whose index (moov) sits at the end is remuxed so the index comes first; the
     video then starts after a few hundred kilobytes instead of after the last byte

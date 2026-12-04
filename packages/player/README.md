@@ -46,7 +46,7 @@ changed, and plays every content type in the pack, trusted and untrusted.
 It is a player, not an editor, and it stores no results: its events go wherever your page sends
 them. Coming from [h5p-standalone](https://github.com/tunapanda/h5p-standalone)? This player
 reads the `.h5p` itself, with nothing to unzip, and
-[takes its options by the same names](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/h5p-standalone.md).
+[takes most of its options](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/h5p-standalone.md).
 
 ## Quick start
 
