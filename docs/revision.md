@@ -22,8 +22,8 @@ library, sorted and a line each. So the libraries a package carries but played a
 version count, and a pack release that changes none of a package's libraries leaves its revision
 as it was. The element's `revision` property holds it once the package is indexed.
 
-**At release**, record it: the normalizer prints the revision of the file it writes. Keep the
-published `.h5p`, from which anyone can recompute it.
+**At release**, record it: the normalizer prints the file's own part, the one before
+`; libraries`. Keep the published `.h5p`, from which anyone can recompute it.
 
 The recipe does not change within a major version of the player, and a major that changes it
 gives the new value a prefix of its own ([Compatibility](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/compatibility.md)).

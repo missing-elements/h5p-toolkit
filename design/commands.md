@@ -18,8 +18,8 @@ H5P_TEST_BROWSER=firefox pnpm test:engine   # the player's browser suite, the ap
 pnpm typecheck         # every package
 pnpm lint              # oxlint, with its type-aware rules, after the type check: design/build.md
 pnpm comments          # every comment past two lines: design/build.md
-pnpm docs:check        # every place a doc and the code disagree; --changed lists the docs a change
-                       # calls for reading again: design/build.md
+pnpm docs:check        # where a doc and the code disagree in what a script can read; --changed
+                       # lists the docs a change calls for reading again: design/build.md
 pnpm build             # the player: types, element, both workers; builds the runtime package on the way
 pnpm normalize course.h5p          # rewrite a package so it streams: media stored, mp4 index first
 pnpm verify course.h5p             # play a package in a headless browser and report whether it works

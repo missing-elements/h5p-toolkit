@@ -21,7 +21,11 @@ node scripts/docs.mjs
 
 - It prints nothing: go to step 2.
 - It prints lines: each names a file and what the code has instead. Make that file say what the
-  code has, then run the check again. Go to step 2 only when it prints nothing.
+  code has, then run the check again.
+- A line names a file that is code (`.mjs`, `.ts`, `.json`), or says to bring a script up to date:
+  leave that file, and name the line in the report as code that looks like a mistake.
+
+Go to step 2 once it prints nothing but such lines.
 
 ## 2. List what changed
 

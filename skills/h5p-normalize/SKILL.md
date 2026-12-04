@@ -28,8 +28,9 @@ Read the summary at the end. The `media` line is the verdict:
 
 A file's line in the listing names what it leaves as it is, such as a fragmented mp4 or a video
 it could not remux; a `notes` line names a file it dropped or a compression method it could not
-read. An encrypted entry or a damaged one (its bytes not matching their CRC) stops the run with
-the entry named. Report these to the user rather than working around them. A URL works in place
+read. An encrypted entry stops the run with the entry named, and so does a damaged one (its bytes
+not matching their CRC) that the run reads: a dry run reads few, the write every entry it rewrites.
+Report these to the user rather than working around them. A URL works in place
 of the path.
 
 If the dry run finds nothing to do and the video is still slow, the package is not the cause:
@@ -60,12 +61,12 @@ files are deflated. The package grows by about 1% and every H5P host still accep
 ## 4. Hand over
 
 Give the user the `revision` line from the summary with the file. It is the build identifier
-h5p-offline-player puts in `context.revision` on the xAPI statements from this package, so a
-completion record can later be matched to this exact build; it belongs in their release notes
-or version record. Tell them to publish the normalized file, keep the original, and that a
-host which honours `Range` requests (most static hosts, GitHub Pages included) is what makes
-the seeking instant; on one that does not, the boot is early but the video still waits for its
-bytes.
+h5p-offline-player puts in `context.revision` on the xAPI statements from this package, before
+`; libraries …` where the site's `libraries` supplied any, so a completion record can later be
+matched to this exact build; it belongs in their release notes or version record. Tell them to
+publish the normalized file, keep the original, and that a host which honours `Range` requests
+(most static hosts, GitHub Pages included) is what makes the seeking instant; on one that does
+not, the boot is early but the video still waits for its bytes.
 
 ## What it does not do
 

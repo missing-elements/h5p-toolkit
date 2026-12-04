@@ -12,7 +12,7 @@ is one of the docs below. The player, the verifier, the skills, the embed packag
 journeys take most of the time, so each tests in a job of its own, side by side, and the rest in
 one more. Every package that has a `typecheck` script runs it whatever the change, since each
 package's check writes the types the next one reads. A change to `design/`, `docs/`, a root `.md`, `LICENSE` or `.coderabbit.yaml` alone starts
-no run of `ci.yml`, whose `scope` job decides. `docs.yml` runs on every change: it is
+no run of `ci.yml`, whose `scope` job decides. `docs.yml` runs for every pull request and push to main, whatever it changes: it is
 `pnpm docs:check` alone, the docs held to the code (`design/build.md`).
 
 **The costly checks run weekly and by hand.** These are Firefox and WebKit, the player's browser

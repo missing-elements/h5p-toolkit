@@ -1,7 +1,7 @@
 name: Docs
 
-# The docs held to the code (design/build.md), on every change: ci.yml starts no run for a change
-# to the docs alone.
+# The docs held to the code (design/build.md), on every pull request and push to main, whatever it
+# changes: ci.yml starts no run for a change to the docs alone.
 
 on:
   push:

@@ -173,6 +173,14 @@ function checkNames() {
 
 // ---- Commands: every `pnpm` script, `npx` package and skill a doc names is there to run.
 
+/** The name of the package a folder holds, `''` for the root, else the folder as written. */
+function packageIn(/** @type {string} */ folder) {
+  const path = posix.normalize(folder).replace(/\/$/, '')
+  if (path === '.') return ''
+  const kind = path.split('/')[0]
+  return (kind === 'packages' ? packages : kind === 'apps' ? apps : []).find((each) => path === `${kind}/${each.folder}`)?.name ?? folder
+}
+
 /**
  * The script a `pnpm` command line runs, and in which package: past its own options.
  * @param {string[]} words
@@ -181,9 +189,9 @@ function scriptOf(words) {
   let from = ''
   let every = false
   for (let at = 0; at < words.length; at++) {
-    const word = words[at]
-    if (word === '--filter' || word === '-F') from = words[++at] ?? ''
-    else if (word === '-C' || word === '--dir') at++
+    const [word, joined] = /^(--filter|--dir)=(.*)$/.exec(words[at])?.slice(1) ?? [words[at]]
+    if (word === '--filter' || word === '-F') from = joined ?? words[++at] ?? ''
+    else if (word === '-C' || word === '--dir') from = packageIn(joined ?? words[++at] ?? '')
     else if (word === '-r' || word === '--recursive') every = true
     else if (!word.startsWith('-')) return { from, every, name: word === 'run' ? (words[at + 1] ?? '') : word }
   }
@@ -270,7 +278,8 @@ function checkFacts() {
   ]
   for (const { says, what, where } of facts) {
     for (const file of where) {
-      if (!read(file).includes(says)) miss(file, 0, `does not say ${says}, ${what}`)
+      // Whole: 1.2 MB is not said by a line that says 11.2 MB.
+      if (!new RegExp(`(?<![\\d.])${says.replace('.', '\\.')}`).test(read(file))) miss(file, 0, `does not say ${says}, ${what}`)
     }
   }
 
@@ -362,8 +371,10 @@ if (flag === '--changed') {
   if (!reading.length) console.log(`No doc's sources changed since ${from}.`)
 } else if (flag === '--all') {
   // A doc named is its own entry, or every entry below a folder named.
-  const listed = Object.entries(sources).filter(([doc]) => !named.length || named.some((name) => doc.startsWith(name) || within(doc)(name)))
-  if (!listed.length) refuse(`${MAP} has no doc named ${named.join(' or ')}.`)
+  const names = (/** @type {string} */ name) => (/** @type {[string, string[]]} */ [doc]) => doc.startsWith(name) || within(doc)(name)
+  const unknown = named.filter((name) => !Object.entries(sources).some(names(name)))
+  if (unknown.length) refuse(`${MAP} has no doc named ${unknown.join(' or ')}.`)
+  const listed = Object.entries(sources).filter((entry) => !named.length || named.some((name) => names(name)(entry)))
   for (const [doc, from] of listed) console.log(`${doc}: ${from.join(', ')}`)
 } else if (flag) {
   refuse(`Usage: node scripts/docs.mjs [--changed [commit] | --all [doc...]]`)

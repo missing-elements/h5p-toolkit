@@ -214,8 +214,9 @@ such a doc with no entry and for a path that is gone, so the map cannot go stale
 `origin/main`, or since the commit given, tests left out, with the command that shows its change
 and the docs that describe it. A change already pushed to main is not after that line, so an
 answer of nothing names the commit it looked from. With no `origin/main` and no commit given it
-refuses, since `HEAD` in its place would answer nothing for a branch's commits. `--all [doc...]` lists every doc with its
-sources, or the docs named. The reading itself is the `docs-check` skill, in `skills/` beside the
+refuses, since `HEAD` in its place would answer nothing for a branch's commits. `--all [doc...]`
+lists every doc with its sources, or the docs named, and refuses a name the map has no doc for.
+The reading itself is the `docs-check` skill, in `skills/` beside the
 ones for people integrating the packages, since `.claude/` is each person's own and not in the
 repository: each finding cites the line of source that decides it, and is checked a second time
 before a doc is changed. A copy of a claim under `design/` is reported, not changed, since there
@@ -268,6 +269,15 @@ run. Five were history, and four of them went, the notices' too. The fifth stays
 what happens now: npm on an older Node still installs an embed from before 1.0. One finding said
 the same as the doc in other words, and was dropped. Two scans named sources the map lacked for a
 doc, since added.
+
+A review of the pull request raised 14 comments, 11 apart from repeats, and ten held. The check
+took `1.2 MB` as said by a line saying `11.2 MB`, `--all` passed over a name the map lacks, and
+`--changed` answered nothing where `HEAD` stood in for a missing `origin/main`. Three docs gave
+the normalizer's `revision` as the whole of `context.revision`, which the libraries' part follows,
+and two said a damaged entry stops a run that never reads it. The skill's first step said to
+change the file a line names, and a line can name code: with a pack size seeded, a run on the
+weakest model changed the doc, left the embed command's usage text and reported it, in 23 tool
+calls. The eleventh asked for a run on every branch's push, which checks a pull request twice.
 
 **The README shows the product in pictures, each one re-made when what it shows changes.** They are
 in `docs/media/`. Those of the site's pages, `player.png` and `scorm.png`, are rendered from the

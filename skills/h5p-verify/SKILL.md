@@ -102,8 +102,9 @@ that plays it. Run `--trusted` only on packages you would open yourself; by defa
 package's own scripts run.
 
 Give the user the `revision` with the file — it is the build identifier the xAPI statements
-from this package will carry. Take it from `report.json` (or `--json`): the summary line shows
-only its first characters, ending in `…`.
+from this package will carry: up to `;` the package's own, and after it the libraries this run
+played with, which a site with other libraries will not repeat. Take it from `report.json` (or
+`--json`): the summary line shows only its first characters, ending in `…`.
 
 ## Let the user play it
 
