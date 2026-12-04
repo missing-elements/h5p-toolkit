@@ -155,10 +155,10 @@ property and event.
 
 <br clear="all">
 
-Each chat has [`h5p-mcp-app`](packages/mcp-app/README.md) added as a connector: a server you host
-at a public https address. The activity is built and played in the person's browser. To try the
-server on your computer, run it and a tunnel, here Cloudflare's (`brew install cloudflared` on a
-Mac), in two terminals:
+For that, the chat needs [`h5p-mcp-app`](packages/mcp-app/README.md) added as a custom connector:
+no chat comes with it. It is a server you host at a public https address. The activity is built
+and played in the person's browser. To try the server on your computer, run it and a tunnel, here
+Cloudflare's (`brew install cloudflared` on a Mac), in two terminals:
 
 ```bash
 npx -y @missing-elements/h5p-mcp-app --port 8787
