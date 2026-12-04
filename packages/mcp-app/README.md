@@ -8,12 +8,18 @@ Grok's free web plan took the connector (2026-12-03). It is an
 page the reply's card frames. The activity is built and played in the person's browser. For
 Claude Desktop and other apps on your computer, use [`h5p-mcp`](../mcp/README.md).
 
-A chat app on the web reaches the server only at a public https address, so host it where one is
-served. To try it on your computer, run:
+A chat app on the web calls the server from its own servers, so it reaches it only at a public
+https address, never `127.0.0.1`: host it where one is served. To try it on your computer, run it
+and a tunnel that gives it a public address, here Cloudflare's (`brew install cloudflared` on a
+Mac), in two terminals:
 
 ```sh
 npx -y @missing-elements/h5p-mcp-app --port 8787
+cloudflared tunnel --url http://127.0.0.1:8787
 ```
+
+The tunnel prints an address like `https://abc-def.trycloudflare.com`, a new one each time it
+starts. The connector's address is that one with `/mcp` after it.
 
 Its endpoint is `/mcp`, with no sign-in, and the play page is at `/h5p/play/`. Its options:
 

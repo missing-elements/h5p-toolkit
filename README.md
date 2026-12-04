@@ -105,7 +105,7 @@ property and event.
 
 ## Build an activity with AI
 
-Ask a chat for an activity: the reply plays it, and its `.h5p` is saved from there.
+**In a chat app**, ask for an activity: the reply plays it, and its `.h5p` is saved from there.
 
 <table align="left">
   <tr>
@@ -156,9 +156,20 @@ Ask a chat for an activity: the reply plays it, and its `.h5p` is saved from the
 <br clear="all">
 
 Each chat has [`h5p-mcp-app`](packages/mcp-app/README.md) added as a connector: a server you host
-at a public https address. The activity is built and played in the person's browser.
+at a public https address. The activity is built and played in the person's browser. To try the
+server on your computer, run it and a tunnel, here Cloudflare's (`brew install cloudflared` on a
+Mac), in two terminals:
 
-In Claude Code or another agent that runs commands, install the skill:
+```bash
+npx -y @missing-elements/h5p-mcp-app --port 8787
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+The tunnel prints an address like `https://abc-def.trycloudflare.com`: add it with `/mcp` after it
+as the chat's custom connector. A chat never reaches `127.0.0.1`, as it calls from its own servers.
+
+**In a coding agent**, Claude Code or another that runs commands, there is no connector to add.
+Install the skill:
 
 ```bash
 npx skills add missing-elements/h5p-toolkit --skill h5p-author
@@ -167,7 +178,7 @@ npx skills add missing-elements/h5p-toolkit --skill h5p-author
 Then ask for an activity, such as "a five-question quiz on the water cycle, as H5P". The skill
 asks which content type, builds the `.h5p`, checks it and opens it for you to play.
 
-With neither, [`h5p-mcp`](packages/mcp/README.md) builds the file onto your disk from Claude
+**With neither**, [`h5p-mcp`](packages/mcp/README.md) builds the file onto your disk from Claude
 Desktop or another MCP app, and [the build page](https://missing-elements.github.io/h5p/build/)
 turns what a chat app wrote into the file, in your browser.
 
