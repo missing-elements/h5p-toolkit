@@ -173,10 +173,115 @@ checkout, run `pnpm typecheck` first.
 
 ## Docs
 
-**A doc is short, and true to the code** (#289). The READMEs, `docs/` and the demo's pages are for
-people integrating the packages: what to do and what happens, with no history and no retelling of
-this folder. Every claim is checked by running the command or reading the source; where a doc looks
-wrong, the code settles it, never a comment or this folder's account of it.
+**A doc is short, and true to the code** (#289). The READMEs, the licence notices, `docs/` and the
+demo's pages are for people integrating the packages: what to do and what happens, with no history
+and no retelling of this folder. Every claim is checked by running the command or reading the
+source; where a doc looks wrong, the code settles it, never a comment or this folder's account of
+it.
+
+**The docs come from the code, never the other way round.** A doc that disagrees with the code is
+changed. Code that looks wrong is reported and left alone: a sentence in a doc is not evidence of
+what the code should do.
+
+**`pnpm docs:check` holds the docs to what a script can read from the code** (#350).
+`scripts/docs.mjs` lists each place where they disagree, and `docs.yml` runs it on every change, a
+change to the docs alone included, which `ci.yml` starts no run for. It needs Node and git, no
+install. It checks that:
+
+- a link into the repository reaches a file, and its fragment a heading there;
+- no file names the repository as it was before its rename;
+- every package is in the README, `SECURITY.md`, both issue templates and `AGENTS.md`, and a count
+  of the packages and apps is right;
+- a `pnpm` script, a package of ours or a skill that a doc names exists;
+- a command's README and its usage text name the same options;
+- `docs/libraries.md` and the embed command give the pack's sizes as `parts/index.json` has them;
+- a version a doc or a page pins one of our packages at is the one its `package.json` has, so a
+  bump changes the pins in `docs/setup.md`, the runtime's README and the demo's setup page in the
+  same commit. A pin on main then names a version npm does not serve until `publish.yml` has run;
+  by hand, the pins were left a version behind twice in a month (2564304, 950f152);
+- `docs/api.md` names every attribute the element reads, and every state, progress phase and
+  error code.
+
+It skips vendored code, build output and the changelog. The skill's type files are read, since
+only their second half is generated and the first is written by hand. A check
+that can no longer read its source, as when a type is renamed or a file moved, is a miss that
+names it, never a pass.
+
+**What a script cannot read, a reader checks, against the sources `scripts/docs.json` gives each
+doc.** The map names, for every README, `docs/` page, policy and skill, the files that decide what
+it says: a path, a path ending in `/` for all below it, or `*` for one name. The check fails for
+such a doc with no entry and for a path that is gone, so the map cannot go stale unseen.
+`pnpm docs:check --changed [commit]` lists each source a change touched since the branch left
+`origin/main`, or since the commit given, tests left out, with the command that shows its change
+and the docs that describe it. A change already pushed to main is not after that line, so an
+answer of nothing names the commit it looked from. With no `origin/main` and no commit given it
+refuses, since `HEAD` in its place would answer nothing for a branch's commits. `--all [doc...]`
+lists every doc with its sources, or the docs named, and refuses a name the map has no doc for.
+The reading itself is the `docs-check` skill, in `skills/` beside the
+ones for people integrating the packages, since `.claude/` is each person's own and not in the
+repository: each finding cites the line of source that decides it, and is checked a second time
+before a doc is changed. A copy of a claim under `design/` is reported, not changed, since there
+the design may be what is right. The skill is marked `metadata.internal`, since `npx skills add`
+offers what `skills/` holds: `skills` 1.10.1 offers it to people integrating the packages without
+the mark, and with it only when asked for by name.
+
+**A scan goes one doc at a time, each finished before the next.** Every doc with its sources is
+292 KB of docs and 1.6 MB of code, more than one reader holds at once, so the skill's scan reads,
+checks and changes a doc before it opens the next, and takes the docs to scan by name. A scan of
+the whole repository is several such scans, a package or a folder each.
+
+The reasons, from 2026-12-04. Two scans by hand found 9 stale claims and then 15 more, so a scan
+finds what it happens to read; the second reading is there because 4 of those 15 were wrong. The
+script checks what both scans checked by hand each time: links, names, lists, options and sizes.
+Phrases of history ("up to 0.9", "no longer") stay with the reader: a pattern for them flagged 16
+lines, 7 of them wrongly (another library's version, "loaded now") and the other 9 kept on purpose.
+
+The skill's wording was measured on the weakest model, in a clone seeded with a changed default,
+a changed option default and a removed option, beside a refactor nobody could notice, and scored
+by the files each run left. Two wordings:
+
+- Docs first, each with its sources, and a finding dropped where the code looked wrong. Of 2
+  runs, one read the docs of one source and passed over the six of the other; both left the check
+  failing over an option that the seed declared and never read, which they judged unfinished.
+- Source by source, a line for each change a person could notice before any doc is read, a line
+  for each doc read, and the code never judged. 2 of 2 changed all five docs, left the copy under
+  `design/` and the code alone and ended with the check passing, in 22 and 32 tool calls. The
+  refactor changed nothing under either wording, in 5 tool calls and then 4.
+
+A third round measured the commit to look from and the scan. The same change left uncommitted,
+and committed and pushed and asked of as "my last commit", had all five docs changed each time,
+in 24 tool calls. Two scans of five named docs, seeded with four wrong numbers and a sentence of
+history, with one doc left clean, each put the five right, in 45 and 58 tool calls. One of them
+changed two claims more, both true to the code and neither seeded: a statement released while
+the page is hidden carries no revision, and the message for a package missing some of its
+libraries.
+
+The map was held against the history: 203 times a `feat`, `fix` or `perf` commit changed a doc
+beside code, four docs at most. The code was a source the map gives that doc in 163 of them, and
+in 172 once the sources that showed were added: the runtime's boot script for the API and resume
+pages, the element for `docs/untrusted.md`, the author's library for both MCP servers. The other
+31 are version numbers, folders since moved and docs changed in passing.
+
+The docs those tests had not read were then scanned whole: ten scans of one to seven docs each,
+21 to 56 tool calls a scan. Four found nothing. The other six raised 20 findings, each then held
+against its source line by hand. 14 were drift and are fixed: a title's limit in bytes and not
+characters, media formats a list left out, an encrypted entry said to be noted where it stops the
+run. Five were history, and four of them went, the notices' too. The fifth stays, since it says
+what happens now: npm on an older Node still installs an embed from before 1.0. One finding said
+the same as the doc in other words, and was dropped. Two scans named sources the map lacked for a
+doc, since added.
+
+A review of the pull request raised 14 comments, 11 apart from repeats, and ten held. The check
+took `1.2 MB` as said by a line saying `11.2 MB`, `--all` passed over a name the map lacks, and
+`--changed` answered nothing where `HEAD` stood in for a missing `origin/main`. Three docs gave
+the normalizer's `revision` as the whole of `context.revision`, which the libraries' part follows,
+and two said a damaged entry stops a run that never reads it. The skill's first step said to
+change the file a line names, and a line can name code: with a pack size seeded, a run on the
+weakest model changed the doc, left the embed command's usage text and reported it, in 23 tool
+calls. The eleventh asked for a run on every branch's push, which checks a pull request twice.
+Its second review held three more: the skill's type files were out of every check, so a change to
+the author's media list listed none of the four that name its formats; a map that has moved, and
+a fragment such as `#%`, stopped the check with a stack trace.
 
 **The README shows the product in pictures, each one re-made when what it shows changes.** They are
 in `docs/media/`. Those of the site's pages, `player.png` and `scorm.png`, are rendered from the

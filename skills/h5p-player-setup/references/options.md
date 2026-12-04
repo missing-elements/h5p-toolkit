@@ -12,8 +12,8 @@ the inside is shadow DOM.
 Attributes on the element: `frame` (the action bar), `copyright`, `export`, `icon`, `embed`
 (bare = on), `fullscreen="off"`, `download-url`, `embed-code`, `custom-css`, `custom-js`,
 `reporting`, `activity-id`; and `user`, the learner H5P names in statements, as a property, never
-an attribute. A button stays off when its target is missing: `export` without `download-url`,
-`embed` without `embed-code`. `activity-id` defaults to the package's URL.
+an attribute. A button stays off when its target is missing: `export` needs `download-url` or a
+package URL, `embed` needs `embed-code`. `activity-id` defaults to the package's URL.
 
 Language is automatic: H5P's own buttons and dialogs are in the content's language, the one its
 `h5p.json` names, so a German package shows them in German on any page. `lang`, which the element

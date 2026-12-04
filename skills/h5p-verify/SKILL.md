@@ -55,7 +55,7 @@ Exit 2: the check could not run (no browser, no such file).
 |---|---|---|
 | `bad-archive` … `played untrusted, so its own copy of <X> does not run` | the package carries a library the pack does not have | ask whether the user made or trusts the package; if so, rerun with `--trusted` |
 | `bad-archive` … `The library sources do not have <X>, and the package does not carry` | a library neither the pack nor the package has | name a source that has it with `--libraries`, or re-export the package with its libraries and check it with `--trusted` |
-| `bad-archive` … `Missing: <folders>` (with `--trusted`) | no library folders, not the versions `content.json` names, or a version one of the package's own libraries asks for in its `library.json` and the package does not carry | add the library folders, or rerun with `--libraries pack` if the destination supplies libraries |
+| `bad-archive` … `Missing: <folders>`, or `is missing <N> of its libraries: <folders>` (with `--trusted`) | no library folders, not the versions `content.json` names, or a version one of the package's own libraries asks for in its `library.json` and the package does not carry | add the library folders, or rerun with `--libraries pack` if the destination supplies libraries |
 | `bad-archive` otherwise | no `h5p.json`, bad entry names, not a zip | fix the packaging |
 | `runtime: …` with `state: error` | the runtime threw before the content came up: a script of a library it needed failed, or `content.json` breaks the content type at start | same fixes as the next row; the message names what threw |
 | `N uncaught errors while booting: …` | a library script threw as it loaded: a dependency listed that is not a runtime library (`H5PEditor is not defined`), or `content.json` missing a field the content type reads at start | for a manifest problem, list only runtime libraries in `preloadedDependencies`; for a content problem, compare `content.json` with `<Library-x.y>/semantics.json` inside the package and fill in the fields it expects |
@@ -101,9 +101,11 @@ a package that behaves at start-up can still read and send what other packages s
 that plays it. Run `--trusted` only on packages you would open yourself; by default none of the
 package's own scripts run.
 
-Give the user the `revision` with the file — it is the build identifier every xAPI statement
-from this package will carry. Take it from `report.json` (or `--json`): the summary line shows
-only its first characters, ending in `…`.
+Give the user the `revision` with the file — it is the build identifier the player puts on the
+xAPI statements about this package's activities, unless the content set its own or the load
+ended before the package was indexed: up to `;` the package's own, and after it the libraries
+this run played with, which a site with other libraries will not repeat. Take it from
+`report.json` (or `--json`): the summary line shows only its first characters, ending in `…`.
 
 ## Let the user play it
 

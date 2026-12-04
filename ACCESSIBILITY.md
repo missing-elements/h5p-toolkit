@@ -12,9 +12,10 @@ keyboard-only run found.
 | The player (`<h5p-player>`) | one iframe and no controls of its own: whether focus can get into the content and out again, the frame's accessible name, fullscreen, how failures are reported | this project |
 | The content type | every control, label, focus order, keyboard interaction, live region, caption and colour inside the frame | H5P, per content type and **per library version** |
 
-The player does not change the content's markup: it serves the files in the package to the
-H5P runtime unmodified. A content type behaves the same here as it does on h5p.com, Moodle or
-WordPress with the same library version. H5P's own
+The player serves the files in the package to the H5P runtime unmodified. Played untrusted, the
+default, the content goes through the check an H5P site runs on it, which strips the markup its
+libraries' semantics do not allow. A content type behaves the same here as it does on h5p.com,
+Moodle or WordPress with the same library version. H5P's own
 [accessibility report](https://h5p.com/pdfs/h5p-vpat-april-2026.pdf) and
 [content-type recommendations](https://help.h5p.com/hc/en-us/articles/7505649072797-Content-types-recommendations)
 are the reference for that part. They cover the content types upgraded to H5P's new look and

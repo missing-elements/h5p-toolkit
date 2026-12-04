@@ -14,6 +14,7 @@
     "test:engine": "pnpm --filter @missing-elements/h5p-offline-player test:engine && pnpm --filter @missing-elements/h5p-demo test && pnpm --filter @missing-elements/h5p-journeys test",
     "typecheck": "pnpm -r typecheck",
     "comments": "node scripts/comments.mjs",
+    "docs:check": "node scripts/docs.mjs",
     "lint": "oxlint --type-aware --deny-warnings",
     "normalize": "node packages/normalize/bin/h5p-normalize.mjs",
     "verify": "node packages/verify/bin/h5p-verify.mjs",

@@ -72,10 +72,12 @@ The player, by area:
 
 Across the repository: build shape, types, publishing and Node versions (22 LTS or 24 LTS) in
 [`design/build.md`](design/build.md), with the two rules for writing: **a comment is two lines at
-most, and says why** (`pnpm comments` checks it), and **a doc is short, and true to the code**; tests and CI in [`design/testing.md`](design/testing.md);
-licensing and names in [`design/licensing.md`](design/licensing.md), where the player is MIT and
-carries no GPL code, reaching `@missing-elements/h5p-runtime` only over HTTP and `postMessage`; what
-is not built yet in [`design/scope.md`](design/scope.md).
+most, and says why** (`pnpm comments` checks it), and **a doc is short, and true to the code**
+(`pnpm docs:check` checks what a script can read, and the
+[`docs-check` skill](skills/docs-check/SKILL.md) reads the rest after a change); tests and CI in [`design/testing.md`](design/testing.md); licensing and names in
+[`design/licensing.md`](design/licensing.md), where the player is MIT and carries no GPL code,
+reaching `@missing-elements/h5p-runtime` only over HTTP and `postMessage`; what is not built yet
+in [`design/scope.md`](design/scope.md).
 
 ## Commands
 
@@ -91,6 +93,7 @@ pnpm test:unit         # fast, no browser
 pnpm test:browser
 pnpm typecheck         # every package
 pnpm lint              # oxlint with type-aware rules; after typecheck
+pnpm docs:check        # where a doc and the code disagree; --changed lists the docs to read again
 pnpm build             # the player: types, element, both workers; builds the runtime package on the way
 pnpm verify course.h5p             # play a package in a headless browser and report whether it works
 pnpm author build source.json course.h5p  # after pnpm build, or the player's build:plan

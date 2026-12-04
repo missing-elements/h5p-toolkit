@@ -15,13 +15,17 @@ describe("the skills' front matter", () => {
     const front = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1]
     expect(front, 'front matter between two --- lines').toBeDefined()
     const fields = new Map<string, string>()
+    let nests = false
     for (const line of front!.split('\n')) {
-      const [, key, value] = /^([a-z-]+): (.+)$/.exec(line) ?? []
+      // `metadata:` opens a map of indented lines: its `internal` keeps a skill out of an install.
+      if (line === 'metadata:') { nests = true; continue }
+      const [, indent, key, value] = /^( {2})?([a-z-]+): (.+)$/.exec(line) ?? []
       expect(key, `"${line.slice(0, 40)}" is a key and a value`).toBeDefined()
+      expect(!indent || nests, `${key}: an indented line belongs under metadata:`).toBe(true)
       expect(value, `${key}: a colon followed by a space or the line's end ends a plain value`).not.toMatch(/:(?: |$)/)
       expect(value, `${key}: a space followed by # starts a comment`).not.toMatch(/ #/)
       expect(value, `${key}: a plain value cannot start with an indicator`).not.toMatch(/^[-?:,[\]{}#&*!|>'"%@`]/)
-      fields.set(key, value)
+      if (!indent) fields.set(key, value)
     }
     expect(fields.get('name')).toBe(name)
     expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)

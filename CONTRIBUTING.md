@@ -40,6 +40,7 @@ pnpm test:browser
 pnpm typecheck
 pnpm lint       # after typecheck, whose declarations it reads
 pnpm comments   # a comment is two lines at most
+pnpm docs:check # the docs say what the code does
 pnpm build
 ```
 

@@ -78,8 +78,8 @@ too.
 Set `trusted` only on packages you made, to play them with their own code. On a site with
 signed-in users, keep it off, or embed the player from a domain of its own, as
 [Which setup](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/setup.md#which-setup) explains.
-Coming from 1.x, `trusted` replaces `untrusted`: every package now plays untrusted unless the page
-sets `trusted`, and one that needs its own copy of a library the pack lacks is refused until then.
+Every package plays untrusted unless the page sets `trusted`, and one that needs its own copy of a
+library the pack lacks is refused until then.
 A trusted package, and a library bundle, are read only from the origin their address names.
 [Setting up the player](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/setup.md) also covers a page without a bundler, Rollup and esbuild, and the one-prompt install on Lovable;
 [the element's API](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/api.md) lists every attribute, property and event.
