@@ -43,7 +43,7 @@ Options:
                          An untrusted package plays with these in place of the pack; a trusted
                          origin's, when its address names none. Default: the pack for an untrusted
                          package, none for a trusted one
-  --no-libraries         leave out the 13.7 MB library pack; libraries=pack then fetches it from jsDelivr
+  --no-libraries         leave out the 13.8 MB library pack; libraries=pack then fetches it from jsDelivr
   --force                write into a folder that is not empty, replacing only this tool's files;
                          with --scorm, replace the zip
   -h, --help             show this

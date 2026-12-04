@@ -31,7 +31,7 @@ meaning, and a new error `code` or `progress` phase can only be added.
 | `user` | property | `{ name, mail }`, the actor of every statement. Set before `src` |
 | `auto-resize` | attribute | `off` to size the element yourself. Default: follows the content's height |
 | `preload` | attribute, property | `auto` pulls large deflated media before it is asked for. Default: `none` |
-| `resume` | attribute, property | `device` keeps the content's saved state on this device; `host` hands it to the page. Default: `off` |
+| `resume` | attribute, property | `device`, or the bare attribute, keeps the content's saved state on this device; `host` hands it to the page. Default: `off` |
 | `save-interval` | attribute, property (`saveInterval`) | Seconds between saves while the content runs, with `resume`; also saved three seconds after a `completed` or `progressed` statement, and as the page closes. Below 1 means the default. Default: `10` |
 | `userData` | property | Under `resume="host"`, the state to restore, as `userdata` events carried it. Set before `src`. Not checked against the build: compare the `revision` you stored |
 | `state` | read-only | `idle`, `probing`, `downloading`, `indexing`, `ready` or `error` |

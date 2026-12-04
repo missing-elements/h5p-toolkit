@@ -77,7 +77,7 @@ turns what a chat app wrote into the file, in your browser.
 ## Check a package, and put it into an LMS
 
 ```bash
-npx @missing-elements/h5p-verify@latest course.h5p              # does it play? exit code 0 yes, 1 no
+npx @missing-elements/h5p-verify@latest course.h5p              # does it play? exit code 0 yes, 1 no, 2 could not run
 npx @missing-elements/h5p-verify@latest course.h5p --preview    # play it in your own browser
 npx @missing-elements/h5p-embed@latest --scorm course.h5p       # write course.scorm.zip for an LMS
 npx @missing-elements/h5p-normalize@latest course.h5p           # write course.normalized.h5p, which streams

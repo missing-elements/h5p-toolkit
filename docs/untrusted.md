@@ -69,7 +69,7 @@ which the original removes too. Its other departures, each stricter or forced, a
 [`content-check.ts`](https://github.com/missing-elements/h5p-toolkit/blob/main/packages/runtime/src/content-check.ts).
 
 The check fails closed. The Service Worker hands an untrusted package's content only to a runtime
-that runs the check, 0.2 or later. An older runtime plays nothing.
+that asks for it checked, so a runtime without the check plays nothing.
 
 ## When a package is refused
 

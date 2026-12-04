@@ -13,12 +13,15 @@ body:
       label: Relevant component
       options:
         - h5p-offline-player
+        - h5p-runtime
+        - h5p-libraries
         - h5p-normalize
         - h5p-verify
         - h5p-cmi5
         - h5p-embed
         - h5p-author
         - h5p-mcp
+        - h5p-mcp-app
         - Agent skills
         - VS Code extension (H5P Preview)
         - Demo site or installable app

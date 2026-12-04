@@ -110,7 +110,7 @@ the ones before it lack. The pack refreshes wherever it is in the list, and supp
 missing once the sources before it have been tried. A `.h5p` URL only supplies what is missing.
 
 The H5P hub itself is not asked: the only hub host that answers a browser serves an outdated
-catalogue. `hub` was read as `pack` up to player 0.10; it is now a URL relative to the page.
+catalogue. `hub` is not a source name: it is read as a URL relative to the page.
 
 ## When a source cannot be reached
 

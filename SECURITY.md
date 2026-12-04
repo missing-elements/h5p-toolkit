@@ -31,7 +31,7 @@ GitHub issue or Discussion, and do not include a proof of concept in a public
 pull request.
 
 Email [alekswebnet@proton.me](mailto:alekswebnet@proton.me) with the subject
-line `Security report: h5p-offline-player`. Include:
+line `Security report: h5p-toolkit`. Include:
 
 - the affected package, version, and browser or Node.js version;
 - a clear description of the impact and affected security boundary;

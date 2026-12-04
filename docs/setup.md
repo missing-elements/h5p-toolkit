@@ -65,7 +65,7 @@ document.querySelector('h5p-player').pack = pack
 ```
 
 On an AI site builder, one prompt can make this install. Lovable did, from
-`Embed an H5P file using https://github.com/missing-elements/h5p-offline-player` and the `.h5p`
+`Embed an H5P file using https://github.com/missing-elements/h5p-toolkit` and the `.h5p`
 uploaded in the chat ([the example it built](https://embed-h5p-file.lovable.app/)): it bundled
 the element, served the runtime from `public/h5p-runtime/` with `assets-base`, and set
 `libraries="pack"`. Its hosting answers `Range`, so the package is read in place. Other builders
@@ -166,7 +166,8 @@ import '@missing-elements/h5p-offline-player/page.css'
 ```
 
 Without a bundler, copy `dist/page.css` beside your page, as the element's own files are, and link
-it. It names no other file.
+it. It names no other file. Its look may change in any release: [Compatibility](compatibility.md)
+does not cover it.
 
 ## When something goes wrong
 

@@ -39,11 +39,11 @@ of its own code, which is what could read them.
 | Request | Goes to | When |
 |---|---|---|
 | The package | The host in `src` | Every load from a URL. A picked file is not sent anywhere |
-| The player and runtime files | Your site, or a CDN if `assets-base` names one (jsDelivr in the README's example) | Every load |
+| The player and runtime files | Your site, or a CDN if `assets-base` names one (jsDelivr in [the setup's example](setup.md#from-jsdelivr)) | Every load |
 | Library pack | `cdn.jsdelivr.net` for `pack`, unless `pack-base` or the `pack` property names your own copy | By default, every library a package needs; with `trusted` and `libraries="pack"`, those a package lacks and those the pack has newer versions of than the package carries. Once each per device. The requests show which libraries, so which content types, are played. Serve the pack from your own domain to keep this on your hosting |
 | Library bundle | The `.h5p` URL in `libraries` | A package without its own libraries, once per bundle |
-| MathJax | `cdn.jsdelivr.net` or `cdnjs.cloudflare.com` | Only a package carrying an old `H5P.MathDisplay` that loads MathJax from a CDN. The pack's MathDisplay renders from its own folder, and sends nothing |
-| Web fonts | `ajax.googleapis.com`, `fonts.googleapis.com`, `fonts.gstatic.com` (Google) | Only content types that load Google Fonts |
+| MathJax | `cdn.jsdelivr.net` or `cdnjs.cloudflare.com` | Only a package played `trusted` that carries an old `H5P.MathDisplay` loading MathJax from a CDN. The pack's MathDisplay renders from its own folder, and sends nothing |
+| Web fonts | `ajax.googleapis.com`, `fonts.googleapis.com`, `fonts.gstatic.com` (Google) | Only content types that load Google Fonts. Google's WebFont loader, on `ajax.googleapis.com`, only played `trusted` |
 | Video players | YouTube, Vimeo, Panopto, Echo360 | Only content that embeds them. These set their own cookies |
 | Timeline media | `*.wikipedia.org`, `vimeo.com`, `soundcloud.com`, `api.flickr.com` | Only Timeline content with a slide that names media from them |
 | Speech recognition | The browser's own service (Google, in Chrome) | Only content types that use speech input |
