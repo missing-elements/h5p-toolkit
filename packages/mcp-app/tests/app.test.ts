@@ -83,6 +83,8 @@ describe('the app server', () => {
     const { tools } = await client.listTools()
     expect(tools.map((tool) => tool.name).sort()).toEqual(['h5p_play', 'h5p_types'])
     expect(client.getInstructions()).toMatch(/h5p_types[\s\S]*h5p_play/)
+    // A picture the chat drew goes itself: ChatGPT passed one drawn again in Python, crudely (2026-12-06).
+    expect(client.getInstructions()).toContain('never redraw one another way to pass it')
     // A chat sends these with every message.
     const words = (client.getInstructions() ?? '') + tools.map((tool) => `${tool.description}${JSON.stringify(tool.inputSchema)}`).join('')
     expect(words.length).toBeLessThan(6000)
@@ -96,7 +98,7 @@ describe('the app server', () => {
     // The files input: a list of files as ChatGPT's reference writes one, to the letter (#301).
     expect(play.inputSchema.properties?.files).toEqual({
       type: 'array',
-      description: expect.stringContaining('attached in the chat'),
+      description: expect.stringContaining('attached by the person or made by you'),
       items: {
         type: 'object',
         properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },
@@ -320,6 +322,8 @@ describe('the app server', () => {
     const named = await call('h5p_play', { source: VIDEO, files: ['IMG_0042.mp4'] })
     expect(named.isError).toBeFalsy()
     expect(textOf(named)).toContain('no attachment came with the call')
+    // A file the chat made and could not pass: the person saves it for the card.
+    expect(textOf(named)).toContain('tell the person to save it and choose it in the card')
     expect(named._meta?.['h5p/files']).toBeUndefined()
     // A reference with no id is none: an address alone is passed to nobody.
     for (const file of [{ download_url: fileAddress }, { download_url: fileAddress, file_id: '' }, { download_url: fileAddress, file_id: 7 }]) {

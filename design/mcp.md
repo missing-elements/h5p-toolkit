@@ -159,7 +159,13 @@ command is that handler on a port. Its endpoint is `/mcp`.
   name to the one attachment whatever each is called. One the source does not name is not fetched.
   The card hands the files over together, the videos' addresses first: the page, given one, asked
   the person for the rest while they were on their way. A file that does not come is said by its
-  name, and the page asks the person for it.
+  name, and the page asks the person for it. A file the chat made, of any kind a field takes, goes
+  in `files` too. Told only of attachments, ChatGPT said it could not pass the pictures it drew.
+  Told of its own, it passed two PNGs by their ids beside an upload, but had drawn them again with
+  Python, crudely, and said so only when asked; asked again, it passed its image tool's picture
+  itself (2026-12-06). So the instructions say to pass such a picture as it is, never redrawn: with
+  that line, a new chat asked for three cards with pictures passed its image tool's three, and the
+  card played them (2026-12-06).
 - **A chat that drops fields of `source` sends the source as text** (#346). Gemini's web app
   showed a call whose source had its `type` and `title`, and the server got one with neither, the
   other fields there (2026-12-03); why is not known. `sourceJson` takes the whole source as JSON
