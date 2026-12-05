@@ -137,6 +137,8 @@ property and event.
   </tr>
 </table>
 
+<br clear="all">
+
 <img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
 
 <table align="left">
@@ -220,6 +222,8 @@ is [`h5p-cmi5`](packages/cmi5/README.md).
     </td>
   </tr>
 </table>
+
+<br clear="all">
 
 <img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
 
