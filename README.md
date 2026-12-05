@@ -29,7 +29,11 @@ files on your own site, command-line tools on your computer, and skills for your
   </tr>
 </table>
 
+<br clear="all">
+
 <img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<br clear="all">
 
 <table align="left">
   <tr>
@@ -48,7 +52,11 @@ files on your own site, command-line tools on your computer, and skills for your
   </tr>
 </table>
 
+<br clear="all">
+
 <img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<br clear="all">
 
 <table align="left">
   <tr>
@@ -121,7 +129,11 @@ property and event.
   </tr>
 </table>
 
+<br clear="all">
+
 <img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<br clear="all">
 
 <table align="left">
   <tr>
@@ -140,6 +152,8 @@ property and event.
 <br clear="all">
 
 <img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<br clear="all">
 
 <table align="left">
   <tr>
@@ -226,6 +240,8 @@ is [`h5p-cmi5`](packages/cmi5/README.md).
 <br clear="all">
 
 <img align="left" width="1" height="1" alt="" src="docs/media/gap.png">
+
+<br clear="all">
 
 <table align="left">
   <tr>
