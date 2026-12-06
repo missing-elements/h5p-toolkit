@@ -1,25 +1,26 @@
-/* The build page: the site rules it uses, as missing-elements.github.io draws them (the Paper & Ink
-   palette). Its look is that site's, unchanged: design/mcp.md, *The build page*. */
+/* The build page: the site rules it uses, as missing-elements.github.io draws them, in the demo's
+   colours (the player's page.css). Its look is that site's: design/mcp.md, *The build page*. */
 :root {
   color-scheme: light dark;
-  --bg: #f9f7f4;
-  --surface: #f2efea;
+  --bg: #ffffff;
+  --surface: #f6f8fa;
   --raised: #ffffff;
-  --border: #d8d3cc;
-  --text: #1c1c1c;
-  --muted: #5f5b55;
-  --accent: #2f6db0;
-  --focus: #2f6db0;
-  --control: #8a847b;
-  --tint: rgb(74 144 217 / 14%);
-  --live: #2e6b45;
+  --border: #c9d0d9;
+  --text: #15171c;
+  --muted: #5b6370;
+  /* The demo's blue a shade darker, so a link on --surface keeps 4.5:1. */
+  --accent: #2d69ed;
+  --focus: #2d69ed;
+  --control: #7a8494;
+  --tint: rgb(47 109 246 / 12%);
+  --live: #1d7a42;
   --load: #8a5a00;
-  --t-comment: #6b655d;
-  --t-tag: #9c3d2e;
+  --t-comment: #5b6370;
+  --t-tag: #b4232a;
   --t-attr: #8a5a00;
-  --t-string: #2e6b45;
+  --t-string: #1d7a42;
   --t-keyword: #7f3f86;
-  --t-function: #2f6db0;
+  --t-function: #2d69ed;
   --t-number: #a1452a;
 
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -31,49 +32,49 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not(:has(meta[name="color-scheme"][content="light"])) {
-    --bg: #1b1a18;
-    --surface: #242220;
-    --raised: #26231f;
-    --border: #3a3630;
-    --text: #f2eee8;
-    --muted: #a8a197;
-    --accent: #7db0e4;
-    --focus: #7db0e4;
-    --control: #7d766b;
-    --tint: rgb(125 176 228 / 18%);
-    --live: #8fcf9f;
-    --load: #e0b46a;
-    --t-comment: #a39c91;
-    --t-tag: #e8917f;
-    --t-attr: #e0b46a;
-    --t-string: #9fd19a;
-    --t-keyword: #d6a0dc;
-    --t-function: #7db0e4;
-    --t-number: #e8a07f;
+    --bg: #0f1114;
+    --surface: #171a1f;
+    --raised: #1e2229;
+    --border: #363d47;
+    --text: #e8eaee;
+    --muted: #98a1ae;
+    --accent: #7aa2ff;
+    --focus: #7aa2ff;
+    --control: #6b7482;
+    --tint: rgb(122 162 255 / 18%);
+    --live: #62d094;
+    --load: #f0c060;
+    --t-comment: #8793a7;
+    --t-tag: #ff8f8f;
+    --t-attr: #f2c97d;
+    --t-string: #9ad6a8;
+    --t-keyword: #d0a8ff;
+    --t-function: #8db6ff;
+    --t-number: #f5a97f;
   }
 }
 
 :root:has(meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
-  --bg: #1b1a18;
-  --surface: #242220;
-  --raised: #26231f;
-  --border: #3a3630;
-  --text: #f2eee8;
-  --muted: #a8a197;
-  --accent: #7db0e4;
-  --focus: #7db0e4;
-  --control: #7d766b;
-  --tint: rgb(125 176 228 / 18%);
-  --live: #8fcf9f;
-  --load: #e0b46a;
-  --t-comment: #a39c91;
-  --t-tag: #e8917f;
-  --t-attr: #e0b46a;
-  --t-string: #9fd19a;
-  --t-keyword: #d6a0dc;
-  --t-function: #7db0e4;
-  --t-number: #e8a07f;
+  --bg: #0f1114;
+  --surface: #171a1f;
+  --raised: #1e2229;
+  --border: #363d47;
+  --text: #e8eaee;
+  --muted: #98a1ae;
+  --accent: #7aa2ff;
+  --focus: #7aa2ff;
+  --control: #6b7482;
+  --tint: rgb(122 162 255 / 18%);
+  --live: #62d094;
+  --load: #f0c060;
+  --t-comment: #8793a7;
+  --t-tag: #ff8f8f;
+  --t-attr: #f2c97d;
+  --t-string: #9ad6a8;
+  --t-keyword: #d0a8ff;
+  --t-function: #8db6ff;
+  --t-number: #f5a97f;
 }
 
 :root:has(meta[name="color-scheme"][content="light"]) {
