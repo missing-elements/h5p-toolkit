@@ -152,6 +152,12 @@ describe('the build page', () => {
     // No inline script: a host's own `script-src 'self'` takes the page as it is.
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/)
     expect(html).toContain('Paste your chat\'s JSON')
+    // Its script under the name that stays is one line, which loads the hashed script kept for good.
+    const named = await fetch(`${origin}/h5p/build/build-page.js`)
+    expect(named.headers.get('cache-control')).toBe('no-cache')
+    const script = /^import '\.\.\/(assets\/build-[\w-]+\.js)'\n$/.exec(await named.text())?.[1]
+    expect(html).toContain(`src="../${script}"`)
+    expect((await fetch(`${origin}/h5p/${script}`)).headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
     expect(JSON.parse(await (await fetch(`${origin}/h5p/build/sample.json`)).text())).toMatchObject({ type: 'H5P.CoursePresentation' })
     const types = await (await fetch(`${origin}/h5p/build/types/index.json`)).json() as { types: string[] }
     expect(types.types).toContain('H5P.TrueFalse')

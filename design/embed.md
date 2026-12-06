@@ -63,6 +63,8 @@ The demo's `/embed`, the site `@missing-elements/h5p-embed` writes for a player 
   build page with its `assets/` ([mcp.md](mcp.md), *The build page*): a host's player domain
   builds a chat's source as missing-elements.github.io does. It is a dependency for that, the MCP
   server's packages with it; the player's routes under `/h5p/` are `virtual/`, `frame/` and `boot/`.
+  The page builds with a pack of its own in `assets/` (18 MB with the runtime), so
+  `--no-libraries` leaves it out with the site's pack.
   - The policy is written six ways from one list of rules: a `<meta>` in the page for every
     host (it cannot carry `frame-ancestors`, so `--ancestors` needs a header), and the headers as
     `_headers` for Netlify and Cloudflare Pages, `vercel.json` for Vercel, and a `Caddyfile`, an

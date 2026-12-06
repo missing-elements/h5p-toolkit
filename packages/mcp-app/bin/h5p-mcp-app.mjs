@@ -11,8 +11,9 @@ const HELP = `Usage: h5p-mcp-app [--port <number>] [--host <address>] [--site <o
 The app server of H5P Author MCP by Missing Elements: an MCP server over HTTP for a chat app
 that shows a card in its reply. Its endpoint is /mcp; the play page the card frames is at
 /h5p/play/ on the same origin, and the build page beside it at /h5p/build/. It checks an
-activity's source, and the card builds and plays the activity in the person's browser. It stores nothing, logs nothing of a request, and never
-asks for a file a person attached in the chat.
+activity's source, and the card builds and plays the activity in the person's browser. It
+stores nothing, logs nothing of a request, and never asks for a file a person attached in
+the chat.
 
 Options:
   --port <number>   the port to listen on; 8787 by default, or PORT from the environment

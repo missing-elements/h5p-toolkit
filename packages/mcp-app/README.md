@@ -53,7 +53,8 @@ It has two tools: `h5p_types`, which lists the content types and says how to wri
 - **A chat that draws no card** is answered with the way to the build page: the model gives the
   source, and the person pastes it there.
 - **A site with a page of its own around the build** loads `dist/build/build-page.js`, whose
-  name does not change, into markup with the elements' ids that `dist/build/index.html` has.
+  name does not change, into markup with the elements' ids that `dist/build/index.html` has. It
+  is one line that loads the page's script from `dist/assets/`, so the site serves that too.
 
 What the server receives, and what it keeps:
 

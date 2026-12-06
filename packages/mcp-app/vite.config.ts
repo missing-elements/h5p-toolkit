@@ -59,8 +59,13 @@ function buildPageFiles(): Plugin {
   return {
     name: 'h5p-mcp:build-page-files',
     apply: 'build',
-    generateBundle() {
+    generateBundle(_options, bundle) {
       for (const name of ['start.js', 'sample.json']) this.emitFile({ type: 'asset', fileName: `build/${name}`, source: readFileSync(new URL(`build/${name}`, import.meta.url)) })
+      // The page's script by a name that stays, for a site whose own page around it loads it: one
+      // line that loads the hashed script, which a browser then keeps for good.
+      const script = Object.values(bundle).find((file) => file.type === 'chunk' && file.isEntry && file.name === 'build')
+      if (!script) throw new Error('The build page has no script')
+      this.emitFile({ type: 'asset', fileName: 'build/build-page.js', source: `import '../${script.fileName}'\n` })
       const names = readdirSync(types).filter((name) => name.endsWith('.md')).sort()
       if (!names.length) throw new Error('@missing-elements/h5p-author has no type files: run its copy-skill script')
       for (const name of names) this.emitFile({ type: 'asset', fileName: `build/types/${name}`, source: readFileSync(new URL(name, types)) })
@@ -83,10 +88,6 @@ export default defineConfig({
     cssMinify: false,
     // MIT and BSD-3-Clause ask that their licences travel with the code bundled into the pages.
     license: { fileName: `${ASSETS}/pages-LICENSES.txt` },
-    rolldownOptions: {
-      input: { play: 'play/index.html', build: 'build/index.html' },
-      // The build page's script by a name that stays, for a site whose own page around it loads it.
-      output: { entryFileNames: (chunk) => (chunk.name === 'build' ? 'build/build-page.js' : `${ASSETS}/[name]-[hash].js`) }
-    }
+    rolldownOptions: { input: { play: 'play/index.html', build: 'build/index.html' } }
   }
 })

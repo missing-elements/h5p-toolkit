@@ -326,9 +326,10 @@ page of its own.
   the page uses, word for word.
 - **It has no inline script.** Its first script, `start.js`, sets the theme and `linked` before the
   page paints, from a file: the embed site's header policy, `script-src 'self'`, takes it as it is.
-- **Its script keeps its name, `build/build-page.js`.** A site with a page of its own around the
-  build loads it into markup with the same ids; what only such a page has, the sample that plays,
-  the page does without. The embed site sends it with `no-cache`, since the name stays.
+- **Its script has a name that stays, `build/build-page.js`:** one line, which loads the hashed
+  script in `assets/`, kept by a browser for good. A site with a page of its own around the build
+  loads it into markup with the same ids; what only such a page has, the sample that plays, the
+  page does without. The embed site sends `build/` with `no-cache`, since the names there stay.
 - **What it fetches is beside it, at relative addresses:** `sample.json`, the source the box holds
   for a visitor who came with none, and `types/`, the h5p-author skill's type files, copied for the
   chat with a source's problems (#172).

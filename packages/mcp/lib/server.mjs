@@ -74,7 +74,7 @@ function located(value, folder) {
 export async function createServer(options = {}) {
   const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   const buildPage = options.build ?? BUILD_PAGE
-  if (!/^https?:$/.test(new URL(buildPage).protocol)) throw new Error(`build is not a web address, as https://example.org/h5p/build/: ${buildPage}`)
+  if (!URL.canParse(buildPage) || !/^https?:$/.test(new URL(buildPage).protocol)) throw new Error(`build is not a web address, as https://example.org/h5p/build/: ${buildPage}`)
   const server = new McpServer({ name: 'h5p-mcp', title: 'H5P Author MCP by Missing Elements', version }, { instructions: INSTRUCTIONS })
   const about = typeAnswers({ libraries: options.libraries })
   /** @type {Set<{ close: () => void }>} */

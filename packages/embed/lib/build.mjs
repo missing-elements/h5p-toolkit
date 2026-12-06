@@ -329,10 +329,10 @@ function notice({ version, libraries }) {
   frame-assets/     @missing-elements/h5p-runtime, the H5P core runtime: GPL-3.0-only. Its
                     LICENSE.txt and NOTICE.txt say what it is and where its source is; keep them
                     with it.
-  h5p/build/, h5p/assets/
+${libraries ? `  h5p/build/, h5p/assets/
                     the build page, which builds a .h5p from the source an AI chat wrote and
                     plays it, from @missing-elements/h5p-mcp-app: h5p/NOTICE.txt says what is what.
-${libraries ? `  libraries/        @missing-elements/h5p-libraries, the H5P hub's libraries, one archive per
+  libraries/        @missing-elements/h5p-libraries, the H5P hub's libraries, one archive per
                     library and index.json, each under its own licence, listed in libraries.txt.
                     The player downloads only the ones a package needs.
 ` : ''}
@@ -408,8 +408,9 @@ export async function buildSite({ out, libraries = true, packages = null, truste
   const player = dirname(installed('@missing-elements/h5p-offline-player/dist/h5p-player.js', 'Run `pnpm build` in the workspace, or reinstall this package.'))
   const runtime = dirname(installed('@missing-elements/h5p-runtime/dist/h5p.css', 'Run `pnpm build` in the workspace, or reinstall this package.'))
   const pack = libraries ? dirname(installed('@missing-elements/h5p-libraries/parts/index.json', 'Reinstall this package, or pass --no-libraries.')) : null
-  // The build page, with the player, runtime and pack it builds with: h5p-mcp-app's, as it serves it.
-  const pages = dirname(dirname(installed('@missing-elements/h5p-mcp-app/dist/build/index.html', 'Run `pnpm build` in packages/mcp-app, or reinstall this package.')))
+  // The build page as h5p-mcp-app serves it, which builds with a pack of its own beside it: a site
+  // asked to carry no pack carries neither.
+  const pages = libraries ? dirname(dirname(installed('@missing-elements/h5p-mcp-app/dist/build/index.html', 'Run `pnpm build` in packages/mcp-app, or reinstall this package.'))) : null
   const version = (await readFile(join(player, 'VERSION'), 'utf8').catch(() => 'unknown')).trim()
   const packVersion = pack ? String(JSON.parse(await readFile(join(dirname(pack), 'package.json'), 'utf8')).version) : null
   for (const [, file] of SCORM_FILES) {
@@ -441,7 +442,7 @@ export async function buildSite({ out, libraries = true, packages = null, truste
 
   // At /h5p/build/, beside the player's own routes under /h5p/, which are none of these.
   await rm(join(target, 'h5p'), { recursive: true, force: true })
-  for (const name of ['build', 'assets', 'NOTICE.txt']) await cp(join(pages, name), join(target, 'h5p', name), { recursive: true })
+  if (pages) for (const name of ['build', 'assets', 'NOTICE.txt']) await cp(join(pages, name), join(target, 'h5p', name), { recursive: true })
 
   const metaPolicy = contentSecurityPolicy({ packages: allowedPackages, meta: true })
   for (const page of ['index.html', 'scorm.html']) {
