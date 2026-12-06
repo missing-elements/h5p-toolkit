@@ -156,6 +156,8 @@ code { font-family: var(--mono); font-size: 0.875em; }
 /* A link drawn as a button: its words are not underlined as a link's in text are. */
 a.button { text-decoration: none; }
 .button-primary { border-color: var(--focus); color: var(--accent); font-weight: 600; }
+/* Its blue words on the hover tint fall under 4.5:1 in the light theme: the surface keeps them over it. */
+.button-primary:hover { background: var(--surface); }
 
 .linked .when-unlinked, :root:not(.linked) .when-linked { display: none; }
 .unread .when-read, :root:not(.unread) .when-unread { display: none; }
