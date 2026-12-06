@@ -59,7 +59,12 @@ The demo's `/embed`, the site `@missing-elements/h5p-embed` writes for a player 
   `libraries/` from the installed packages (so the versions are the ones published together, and
   nothing is fetched). The pack's `installOnly` parts (1.9 MB, for H5P sites' upload check) stay
   out. `config.js` then gives the page `packBase`, which it hands the element as `pack-base`, and
-  `&refresh-libraries=off` passes through.
+  `&refresh-libraries=off` passes through. Beside them, at `/h5p/build/`, goes h5p-mcp-app's
+  build page with its `assets/` ([mcp.md](mcp.md), *The build page*): a host's player domain
+  builds a chat's source as missing-elements.github.io does. It is a dependency for that, the MCP
+  server's packages with it; the player's routes under `/h5p/` are `virtual/`, `frame/` and `boot/`.
+  The page builds with a pack of its own in `assets/` (18 MB with the runtime), so
+  `--no-libraries` leaves it out with the site's pack.
   - The policy is written six ways from one list of rules: a `<meta>` in the page for every
     host (it cannot carry `frame-ancestors`, so `--ancestors` needs a header), and the headers as
     `_headers` for Netlify and Cloudflare Pages, `vercel.json` for Vercel, and a `Caddyfile`, an

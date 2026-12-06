@@ -5,7 +5,7 @@ asks for an activity, the reply plays it, and its `.h5p` is saved from there. A 
 custom connector by its public https address; the card has played in Claude, ChatGPT and Grok, and
 Grok's free web plan took the connector (2026-12-03). It is an
 [MCP](https://modelcontextprotocol.io) server over HTTP, and on the same origin it serves the play
-page the reply's card frames. The activity is built and played in the person's browser. For
+page the reply's card frames, and the build page beside it. The activity is built and played in the person's browser. For
 Claude Desktop and other apps on your computer, use [`h5p-mcp`](../mcp/README.md).
 
 A chat app on the web calls the server from its own servers, so it reaches it only at a public
@@ -21,15 +21,16 @@ cloudflared tunnel --url http://127.0.0.1:8787
 The tunnel prints an address like `https://abc-def.trycloudflare.com`, a new one each time it
 starts. The connector's address is that one with `/mcp` after it.
 
-Its endpoint is `/mcp`, with no sign-in, and the play page is at `/h5p/play/`. Its options:
+Its endpoint is `/mcp`, with no sign-in. The play page is at `/h5p/play/`, and the build page beside it
+at `/h5p/build/`. Its options:
 
 - `--port`: the port it listens on, `8787` by default, or `PORT` from the environment.
 - `--host`: the address it listens on, `127.0.0.1` by default.
 - `--site`: the origin whose play page the card frames. By default, the origin each request was
   sent to, with the scheme a proxy's `X-Forwarded-Proto` gives. Behind a proxy that rewrites
   `Host`, pass the public origin.
-- `--build`: the build page a chat with no card is sent to,
-  [missing-elements.github.io's](https://missing-elements.github.io/h5p/build/) by default.
+- `--build`: the build page a chat with no card is sent to. By default, `/h5p/build/` on the
+  site whose play page the card frames.
 - `--title`: the name the server gives itself.
 - `--domain`: the card's own origin in ChatGPT, as `https://lessons.example`, which it asks for
   to submit an app. None by default. Claude's is computed from the address it calls, the
@@ -40,13 +41,20 @@ It has two tools: `h5p_types`, which lists the content types and says how to wri
 
 - **The card frames the play page**, which builds the activity in the person's browser and plays
   it there.
-- **The page is in the package**, as `dist/play/`: a folder any host can serve at any path. The
-  runtime and the libraries sit beside it, as its `NOTICE.txt` says.
+- **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
+  a folder any host can serve at any path. The runtime and the libraries are among the assets,
+  as `dist/NOTICE.txt` says.
+- **The build page** builds an activity from the source a chat wrote, pasted or carried in its
+  link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
+  opens it with the same source.
 - **Where a chat does not let a card frame a page**, or gives the card no origin of its own, the
   card asks the chat to open the same page in a new tab. It also shows the page's link to copy,
   in case no tab opens.
 - **A chat that draws no card** is answered with the way to the build page: the model gives the
   source, and the person pastes it there.
+- **A site with a page of its own around the build** loads `dist/build/build-page.js`, whose
+  name does not change, into markup with the elements' ids that `dist/build/index.html` has. It
+  is one line that loads the page's script from `dist/assets/`, so the site serves that too.
 
 What the server receives, and what it keeps:
 
@@ -72,15 +80,15 @@ export default { fetch: (request) => app.fetch(request) }
 ```
 
 `createApp({ site, build, title, domain, libraries, references, card, version })` takes the command's
-options: `site`, `build`, `title` and `domain`. A handler that does not serve `dist/play/` itself names the
-`site` that does. A bundle has no package folder beside its code, so it names everything it
+options: `site`, `build`, `title` and `domain`. A handler that does not serve `dist/` itself names the
+`site` that does, at `/h5p/`. A bundle has no package folder beside its code, so it names everything it
 carries: `libraries`, the library pack's `parts/` folder; `references`, the author package's
 `references/` folder; `card`, the text of this package's `lib/card.html`; and `version`.
 
 ## Licence
 
-MIT. The H5P core runtime in `dist/play/` is GPL-3.0, and the H5P libraries there are under their
-own licences. Both are separate files, as `dist/play/NOTICE.txt` lists them.
+MIT. The H5P core runtime in `dist/` is GPL-3.0, and the H5P libraries there are under their
+own licences. Both are separate files, as `dist/NOTICE.txt` lists them.
 
 H5P is a trademark of H5P Group. This server is made by Missing Elements and is not affiliated with
 or endorsed by H5P Group.

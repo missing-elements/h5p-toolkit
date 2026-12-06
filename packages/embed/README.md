@@ -4,7 +4,8 @@ Writes the H5P embed page as a static site for a player domain of your own. Any 
 a package with an iframe and one script line. No H5P server, no backend, no third-party service.
 With `--scorm` it writes one package as a SCORM zip for an LMS instead
 ([below](#a-scorm-package-for-an-lms)); the site also carries a page that builds the same zip in
-the browser.
+the browser, and at `/h5p/build/` the build page, which builds a `.h5p` from the source an AI chat
+wrote and plays it, as [h5p-mcp-app](../mcp-app/) serves it.
 
 Needs Node 22 or later. Write `@latest`: on an older Node, npm otherwise installs the last release
 that supported it, which writes a player from before 1.0.
@@ -38,7 +39,7 @@ shares your site's cookies.
 | `--trusted <origins>` | Play packages from these origins with their own code; `self` is the site's own. Each must be on `--packages` when there is one. Default: none, so every package plays untrusted ([The address](#the-address)) |
 | `--ancestors <origins>` | Only these sites may frame the page (`frame-ancestors`, sent as a header). Default: any site |
 | `--default-libraries <sources>` | Where libraries come from, `pack` or URLs, checked against `--packages`: for an untrusted package in place of the pack, and for a trusted origin's when its address names none. Default: the pack for an untrusted package; none for a trusted one, whose export without libraries is refused unless the address asks |
-| `--no-libraries` | Leave out the library pack (about 14 MB, `libraries/`). `libraries=pack` then fetches it from jsDelivr, which a `--packages` list must include as `https://cdn.jsdelivr.net`. The SCORM page then writes a zip only with its own-code switch on, and refuses a package that lacks its libraries |
+| `--no-libraries` | Leave out the library pack (about 14 MB, `libraries/`), and with it the build page (about 18 MB, `h5p/`), which builds with a pack of its own. `libraries=pack` then fetches it from jsDelivr, which a `--packages` list must include as `https://cdn.jsdelivr.net`. The SCORM page then writes a zip only with its own-code switch on, and refuses a package that lacks its libraries |
 | `--force` | Write into a non-empty folder, replacing only this tool's files; with `--scorm`, replace the zip |
 | `--scorm <package.h5p> [zip]` | Write a SCORM zip of one `.h5p` instead of the site, with none of the site's options above (`--force` still applies). The zip defaults to `./<package>.scorm.zip`; its folder must exist |
 | `--title`, `--scorm-version`, `--pass-mark`, `--completion-score`, `--trusted` | With `--scorm`: [Options of the zip](#options-of-the-zip) |
@@ -74,9 +75,9 @@ caching. Use the one your host reads and ignore the rest:
 For another host, set these: on every path the `Content-Security-Policy` in `_headers` (with
 `frame-ancestors` from `--ancestors`), `X-Content-Type-Options: nosniff` and
 `Referrer-Policy: strict-origin-when-cross-origin`; `Cache-Control: no-cache` on `/h5p-sw.js`
-(an update reaches learners on their next visit) and on `/frame-assets/*` and `/libraries/*` (they
-keep their file names between versions, so a copy from before an update must not be used after
-it); `public, max-age=3600, stale-while-revalidate=86400` on `/resizer.js`.
+(an update reaches learners on their next visit) and on `/frame-assets/*`, `/libraries/*` and
+`/h5p/build/*` (they keep their file names between versions, so a copy from before an update must
+not be used after it; the files in `/h5p/assets/` are named by their content); `public, max-age=3600, stale-while-revalidate=86400` on `/resizer.js`.
 
 To update, run the command again with `--force` and redeploy.
 
@@ -310,6 +311,6 @@ MIT. The written folder also carries
 [`@missing-elements/h5p-runtime`](https://www.npmjs.com/package/@missing-elements/h5p-runtime)
 under the GPL-3.0 (`frame-assets/`, with its `LICENSE.txt` and `NOTICE.txt`) and, unless
 `--no-libraries`, the hub's libraries under their own licences, listed in `libraries.txt`. The
-folder's `NOTICE.txt` says which file is what. A SCORM zip carries the runtime and any pack
-libraries the same way, and the package under its own licences. `scorm-page.js` carries zip.js,
+folder's `NOTICE.txt` says which file is what, and `h5p/NOTICE.txt` the same of the build page's.
+A SCORM zip carries the runtime and any pack libraries the same way, and the package under its own licences. `scorm-page.js` carries zip.js,
 BSD-3-Clause, with its licence in its header.

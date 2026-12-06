@@ -1,18 +1,19 @@
-/* The play page: the site rules it uses, as missing-elements.github.io draws them (the Paper & Ink
-   palette). Its look is that site's, unchanged: design/mcp.md, *The play page*. */
+/* The play page: the site rules it uses, as missing-elements.github.io draws them, in the demo's
+   colours (the player's page.css). Its look is that site's: design/mcp.md, *The play page*. */
 :root {
   color-scheme: light dark;
-  --bg: #f9f7f4;
-  --surface: #f2efea;
+  --bg: #ffffff;
+  --surface: #f6f8fa;
   --raised: #ffffff;
-  --border: #d8d3cc;
-  --text: #1c1c1c;
-  --muted: #5f5b55;
-  --accent: #2f6db0;
-  --focus: #2f6db0;
-  --control: #8a847b;
-  --tint: rgb(74 144 217 / 14%);
-  --t-tag: #9c3d2e;
+  --border: #c9d0d9;
+  --text: #15171c;
+  --muted: #5b6370;
+  /* The demo's blue a shade darker, so a link on --surface keeps 4.5:1. */
+  --accent: #2d69ed;
+  --focus: #2d69ed;
+  --control: #7a8494;
+  --tint: rgb(47 109 246 / 12%);
+  --t-tag: #b4232a;
 
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius: 6px;
@@ -20,33 +21,33 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not(:has(meta[name="color-scheme"][content="light"])) {
-    --bg: #1b1a18;
-    --surface: #242220;
-    --raised: #26231f;
-    --border: #3a3630;
-    --text: #f2eee8;
-    --muted: #a8a197;
-    --accent: #7db0e4;
-    --focus: #7db0e4;
-    --control: #7d766b;
-    --tint: rgb(125 176 228 / 18%);
-    --t-tag: #e8917f;
+    --bg: #0f1114;
+    --surface: #171a1f;
+    --raised: #1e2229;
+    --border: #363d47;
+    --text: #e8eaee;
+    --muted: #98a1ae;
+    --accent: #7aa2ff;
+    --focus: #7aa2ff;
+    --control: #6b7482;
+    --tint: rgb(122 162 255 / 18%);
+    --t-tag: #ff8f8f;
   }
 }
 
 :root:has(meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
-  --bg: #1b1a18;
-  --surface: #242220;
-  --raised: #26231f;
-  --border: #3a3630;
-  --text: #f2eee8;
-  --muted: #a8a197;
-  --accent: #7db0e4;
-  --focus: #7db0e4;
-  --control: #7d766b;
-  --tint: rgb(125 176 228 / 18%);
-  --t-tag: #e8917f;
+  --bg: #0f1114;
+  --surface: #171a1f;
+  --raised: #1e2229;
+  --border: #363d47;
+  --text: #e8eaee;
+  --muted: #98a1ae;
+  --accent: #7aa2ff;
+  --focus: #7aa2ff;
+  --control: #6b7482;
+  --tint: rgb(122 162 255 / 18%);
+  --t-tag: #ff8f8f;
 }
 
 :root:has(meta[name="color-scheme"][content="light"]) {

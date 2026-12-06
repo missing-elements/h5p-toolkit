@@ -70,6 +70,8 @@ no browser driver; it takes what both say from this package's `./answers`.
   so builds at once take names of their own. The answer names the path written. Beside the package
   goes its source, `<name>.source.json`, which the build page opens to change and build again; it
   is made new, never written over or through a link, and where it cannot be, the answer says so.
+  The answer names missing-elements.github.io's build page, or the one a host gives as `--build`:
+  this server serves no page.
 - **A build answers with the content, the check and a picture.** The build's line, the H5P core a
   site needs (`coreApiLine`), the length an Interactive Video's times were held to
   (`lengthLine`), its notes, the
@@ -264,26 +266,27 @@ command is that handler on a port. Its endpoint is `/mcp`.
   `localStorage` only with one. The card's address hashes the card and its policy, Claude's origin
   aside, which differs by address and not by card.
 - **A host runs `createApp()`, the package's main export, with its own site and name.** It takes
-  the play page's `site`, the `build` page a chat with no card is sent to, missing-elements.github.io's
-  by default, which the card may open too, and the server's `title`; and, for a bundle such as a Cloudflare Worker, what
+  the play page's `site`, the `build` page a chat with no card is sent to, by default the one beside
+  the play page, `/h5p/build/` on `site`, which the card may open too, and the server's `title`; and, for a bundle such as a Cloudflare Worker, what
   `import.meta` cannot find there: `version`, `card`, `references` and `libraries`, the pack's
   `parts/` folder. No deployment of it is
   kept in this repository.
 
 ## The play page
 
-`packages/mcp-app/play/`: the page the card frames, built by `vite build` into `dist/play/` with
-the player, its runtime and the library pack beside it, which the package ships and `h5p-mcp-app`
-serves at `/h5p/play/` (#305). Its build page link is missing-elements.github.io's, wherever it is. It came from missing-elements.github.io, whose copy and another site's were
-the same file, so a change to the card's protocol took three pull requests.
+`packages/mcp-app/play/`: the page the card frames, built by `vite build` into `dist/play/`,
+beside the build page and the `assets/` the two share, the player, its runtime and the library
+pack among them, which the package ships and `h5p-mcp-app` serves at `/h5p/` (#305). Its build page
+link is the build page beside it, `../build/`. It came from missing-elements.github.io, whose copy
+and another site's were the same file, so a change to the card's protocol took three pull requests.
 
 - **Its look is the site's, unchanged.** `play.css` holds the site's rules the page uses, word for
   word, and the stylesheet is not minified, since the minifier rewrites rules. Checked against the
   site's page by computed style: four states, two widths, both themes, 491,520 values, none apart
   (2026-11-29).
-- **A host serves the folder as it is, at any path.** Its addresses are relative, the theme script
+- **A host serves `dist/` as it is, at any path.** Its addresses are relative, the theme script
   is allowed by its hash, and `NOTICE.txt` says which file is under which licence: the runtime and
-  the libraries are separate files beside the page, as in the VS Code extension.
+  the libraries are separate files beside the pages, as in the VS Code extension.
 - **The card frames the page on the origin the request came to**, unless a host names `site`, as
   a Worker that serves no page does. The command takes the scheme from `X-Forwarded-Proto`, for a
   proxy that ends TLS, and a card per origin is held for 16 at most, since `Host` is the sender's.
@@ -310,3 +313,28 @@ the same file, so a change to the card's protocol took three pull requests.
   already, another browser** (#116): blocked third-party storage, WebKit framed by another site, a sandbox with no
   origin, plain http, an app's built-in browser. Not a player without the worker: some activities
   would play in part (the owner, 2026-11-25).
+
+## The build page
+
+`packages/mcp-app/build/`: a source a chat wrote becomes a `.h5p` in the browser and plays, with
+the package and its source to download. It came from missing-elements.github.io, whose page now
+loads this one's script, so the build page is one file wherever it is served: by `h5p-mcp-app` at
+`/h5p/build/`, by the site `h5p-embed` writes, and by missing-elements.github.io around a landing
+page of its own.
+
+- **Its look is the site's, unchanged**, as the play page's: `build.css` holds the site's rules
+  the page uses, word for word.
+- **It has no inline script.** Its first script, `start.js`, sets the theme and `linked` before the
+  page paints, from a file: the embed site's header policy, `script-src 'self'`, takes it as it is.
+- **Its script has a name that stays, `build/build-page.js`:** one line, which loads the hashed
+  script in `assets/`, kept by a browser for good. A site with a page of its own around the build
+  loads it into markup with the same ids; what only such a page has, the sample that plays, the
+  page does without. The embed site sends `build/` with `no-cache`, since the names there stay.
+- **What it fetches is beside it, at relative addresses:** `sample.json`, the source the box holds
+  for a visitor who came with none, and `types/`, the h5p-author skill's type files, copied for the
+  chat with a source's problems (#172).
+- **A source with problems is listed, each a button to its place**, marked in the editor,
+  CodeMirror, loaded apart so the textarea works where it cannot load. In a shadow root: the
+  policy refuses a `<style>` the editor would add to the page.
+- **A link's source is followed in the address**, replaced, not added to the history, once the
+  source is JSON and another source, so the address can be copied to send it on.

@@ -116,6 +116,10 @@ describe('the site', () => {
     for (const name of ['frame-boot.js', 'frame.bundle.js', 'h5p.css', 'LICENSE.txt', 'NOTICE.txt']) {
       expect(existsSync(join(out, 'frame-assets', name)), name).toBe(true)
     }
+    // The build page, its script under the name that stays, and what it builds with.
+    for (const name of ['build/index.html', 'build/build-page.js', 'build/types/index.json', 'assets/libraries-LICENSES.txt', 'NOTICE.txt']) {
+      expect(existsSync(join(out, 'h5p', name)), name).toBe(true)
+    }
     // The pack's parts, every one its index names, for the player to fetch as a package needs them.
     const index = JSON.parse(await readFile(join(out, 'libraries', 'index.json'), 'utf8'))
     expect(index.libraries.length).toBeGreaterThan(50)
@@ -164,8 +168,10 @@ describe('the site', () => {
     const out = join(dir, 'lean')
     const site = await buildSite({ out, libraries: false })
     expect(existsSync(join(out, 'libraries'))).toBe(false)
+    // Nor the build page, which builds with a pack of its own.
+    expect(existsSync(join(out, 'h5p'))).toBe(false)
     expect(await readFile(join(out, 'config.js'), 'utf8')).toContain('{"libraries":false,"packages":null,"trusted":null,"defaultLibraries":null,"version":"' + site.version + '","packVersion":null}')
-    expect(await readFile(join(out, 'NOTICE.txt'), 'utf8')).not.toContain('libraries/')
+    expect(await readFile(join(out, 'NOTICE.txt'), 'utf8')).not.toMatch(/libraries\/|h5p\/build/)
   })
 
   it('says so, rather than crashing, when the folder is a file', async () => {

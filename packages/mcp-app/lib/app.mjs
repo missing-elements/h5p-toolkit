@@ -11,7 +11,7 @@ import { SOURCE_PROPERTIES, TYPES, answer, heldLines, refusal, skillCatalog, typ
  *
  * @typedef {object} AppOptions
  * @property {string} [site] the origin of the site whose play page the card frames; by default the origin each request was sent to, where the command serves the page
- * @property {string} [build] the build page's address, which a chat with no card hands the source to and the card may open; missing-elements.github.io's by default
+ * @property {string} [build] the build page's address, which a chat with no card hands the source to and the card may open; by default `/h5p/build/` on the site whose play page the card frames
  * @property {string} [domain] the card's own origin in ChatGPT (#307), as `https://example.org`, which it asks for to submit an app; none by default. Claude's is computed from the address it calls (#329)
  * @property {string} [title] the name the server gives itself, which a chat shows; `H5P Author MCP by Missing Elements` by default
  * @property {string} [libraries] the pack's `parts/` folder to check with; the installed pack by default
@@ -20,7 +20,6 @@ import { SOURCE_PROPERTIES, TYPES, answer, heldLines, refusal, skillCatalog, typ
  * @property {string} [version] the version the server names itself with; this package's by default
  */
 
-const BUILD = 'https://missing-elements.github.io/h5p/build/'
 /** Origins with a card of their own at a time: the Host header is the sender's to write. */
 const SITES_HELD = 16
 const TITLE = 'H5P Author MCP by Missing Elements'
@@ -158,8 +157,8 @@ export async function createApp(options = {}) {
     return url
   }
   const fixed = options.site === undefined ? null : web(options.site, 'site').origin
-  // The build page is missing-elements.github.io's, wherever the play page is (#299).
-  const build = web(options.build ?? BUILD, 'build').href
+  // The build page is the one beside the play page, where a host names no other.
+  const fixedBuild = options.build === undefined ? null : web(options.build, 'build').href
   const title = options.title ?? TITLE
   // ChatGPT's, as `openai/widgetDomain`: Claude's is computed from the address it calls (#329). The form
   // is ChatGPT's to check, so here it is only one word.
@@ -182,6 +181,7 @@ export async function createApp(options = {}) {
    * @param {string} connector
    */
   function forSite(site, connector) {
+    const build = fixedBuild ?? `${site}/h5p/build/`
     const card = cardText.replaceAll('__SITE__', site).replaceAll('__BUILD__', new URL(build).origin)
     // The card's policy: the one site it frames, and the chat's file store, which it asks for the
     // attached file. Written twice, as the MCP Apps specification places it and as ChatGPT reads it.

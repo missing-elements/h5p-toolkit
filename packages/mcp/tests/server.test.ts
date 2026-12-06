@@ -44,7 +44,7 @@ beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), 'h5p-mcp-'))
   elsewhere = await mkdtemp(join(tmpdir(), 'h5p-mcp-elsewhere-'))
   client = new Client({ name: 'h5p-mcp-test', version: '0' })
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [COMMAND, '--allow', folder, '--no-open'], stderr: 'pipe' }))
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [COMMAND, '--allow', folder, '--no-open', '--build', 'https://lessons.example/h5p/build/'], stderr: 'pipe' }))
 })
 
 afterAll(async () => {
@@ -116,6 +116,8 @@ describe('h5p_build', () => {
     expect(text).toContain(`Built ${join(folder, 'boiling-point.h5p')}`)
     expect(text).toMatch(/^Needs H5P core \d+\.\d+ or newer on a site it is uploaded to\b/m)
     expect(text).toContain('Water boils at 100 °C at sea level.')
+    // Its source opens again in the build page the host named.
+    expect(text).toContain('boiling-point.source.json: https://lessons.example/h5p/build/ opens it under "Or open a file"')
     expect(text).toMatch(/^pass {2}boiling-point\.h5p/m)
     expect(text).not.toMatch(/screenshot:/)
     expect(answer.content.some((part) => part.type === 'image' && part.mimeType === 'image/png')).toBe(true)
