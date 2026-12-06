@@ -136,7 +136,9 @@ describe('the app server', () => {
     expect(card.text).toContain(`const SITE = '${origin}'`)
     expect(card.text).not.toContain('__SITE__')
     expect(card._meta.ui.csp.frameDomains).toEqual([origin])
-    expect(card._meta['openai/widgetCSP']).toMatchObject({ frame_domains: [origin], redirect_domains: [origin, 'https://missing-elements.github.io'] })
+    // The build page beside the play page is on the same site: no other site may be opened.
+    expect(card.text).toContain(`const BUILD = '${origin}'`)
+    expect(card._meta['openai/widgetCSP']).toMatchObject({ frame_domains: [origin], redirect_domains: [origin] })
     // It asks the chat's file store, and no address of ours.
     expect(card._meta.ui.csp.connectDomains).toEqual(card._meta['openai/widgetCSP'].connect_domains)
     expect(card._meta.ui.csp.connectDomains.join(' ')).not.toMatch(/missing-elements|localhost|127\.0\.0\.1/)
@@ -186,7 +188,7 @@ describe('the app server', () => {
     expect(textOf(played)).toContain('What it holds:\nWater boils at 100 °C at sea level.\nCorrect answer: True')
     // This client said nothing of cards, as a chat on the 2025 protocols says nothing to a server
     // with no session: the way where no card comes is said too, h5p-author's route 4 (#276).
-    expect(textOf(played)).toContain('Where this chat draws no card, as a terminal or an editor\'s chat draws none, hand the activity over to be built in the person\'s browser: the whole source, once, in one json code block, and one line telling them to copy it, open https://missing-elements.github.io/h5p/build/, choose "Paste your chat\'s JSON"')
+    expect(textOf(played)).toContain(`Where this chat draws no card, as a terminal or an editor's chat draws none, hand the activity over to be built in the person's browser: the whole source, once, in one json code block, and one line telling them to copy it, open ${new URL(address).origin}/h5p/build/, choose "Paste your chat's JSON"`)
     expect(textOf(played)).not.toMatch(/#source=/)
     // No structured part, which a chat may show the model in place of the text (#276).
     expect(played.structuredContent).toBeUndefined()
@@ -218,7 +220,7 @@ describe('the app server', () => {
     for (const capabilities of [{}, { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/uri-list'] } } }]) {
       const none = await asked(capabilities, QUIZ)
       expect(textOf(none)).toMatch(/^The activity is checked: H5P\.TrueFalse, \d+ libraries\. Nothing was stored\. This chat draws no card, so hand the activity over to be built in the person's browser: the whole source, once, in one json code block/)
-      expect(textOf(none)).toContain('open https://missing-elements.github.io/h5p/build/, choose "Paste your chat\'s JSON", paste it into the box in place of the sample\'s, and press Build. Give the page\'s address as it is, with nothing after it.')
+      expect(textOf(none)).toContain(`open ${new URL(address).origin}/h5p/build/, choose "Paste your chat's JSON", paste it into the box in place of the sample's, and press Build. Give the page's address as it is, with nothing after it.`)
       expect(textOf(none)).toContain('What it holds:\nWater boils at 100 °C at sea level.')
       expect(textOf(none)).not.toMatch(/the card|#source=/)
       expect(none.structuredContent).toBeUndefined()
@@ -298,7 +300,7 @@ describe('the app server', () => {
     expect(played._meta?.['h5p/files']).toEqual([{ file_id: 'file_abc', mime_type: 'video/mp4', file_name: 'IMG_0042.mp4' }])
     // Where there is one, it carries the text too, for a chat that shows the model that part alone.
     expect(played.structuredContent).toEqual({ answer: textOf(played), files: 1, attachments: [{ fileId: 'file_abc', fileName: 'IMG_0042.mp4' }] })
-    expect(JSON.stringify(played)).not.toMatch(/KEY-TO-THE-FILE|127\.0\.0\.1/)
+    expect(JSON.stringify(played)).not.toMatch(new RegExp(`KEY-TO-THE-FILE|${new URL(fileAddress).host}`))
     // Several attachments, as one call carries them (#301): each once, by its id, and the rest asked for.
     const picture = (name: string, id: string) => ({ download_url: fileAddress, file_id: id, mime_type: 'image/png', file_name: name })
     const all = await call('h5p_play', { source: PICTURES, files: [picture('a.png', 'file_a'), picture('b.png', 'file_b'), picture('c.png', 'file_c'), picture('a.png', 'file_a')] })
@@ -313,7 +315,7 @@ describe('the app server', () => {
     // One given alone, not in a list, is taken too.
     const alone = await call('h5p_play', { source: VIDEO, files: { download_url: fileAddress, file_id: 'file_abc', file_name: 'IMG_0042.mp4' } })
     expect(alone._meta?.['h5p/files']).toEqual([{ file_id: 'file_abc', file_name: 'IMG_0042.mp4' }])
-    expect(JSON.stringify([all, some, alone])).not.toMatch(/KEY-TO-THE-FILE|127\.0\.0\.1/)
+    expect(JSON.stringify([all, some, alone])).not.toMatch(new RegExp(`KEY-TO-THE-FILE|${new URL(fileAddress).host}`))
     expect(asked).toBe(before)
   })
 
@@ -348,11 +350,12 @@ describe('the app server', () => {
     expect(textOf(wrong)).toMatch(/notes\.txt: this field takes \.mp4/)
   })
 
-  it('answers the endpoint and the play page, nothing else, and no body over 1 MB', async () => {
+  it('answers the endpoint and the two pages, nothing else, and no body over 1 MB', async () => {
     const origin = new URL(address).origin
     expect((await fetch(`${origin}/`)).status).toBe(200)
     expect((await fetch(`${origin}/h5p/play/`)).status).toBe(200)
-    expect((await fetch(`${origin}/h5p/build/`)).status).toBe(404)
+    expect((await fetch(`${origin}/h5p/build/`)).status).toBe(200)
+    expect((await fetch(`${origin}/h5p/`)).status).toBe(404)
     expect((await fetch(`${origin}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'h5p_play', arguments: { source: { ...QUIZ, title: 'x'.repeat(1024 * 1024) } } } }) })).status).toBe(413)
   })
 

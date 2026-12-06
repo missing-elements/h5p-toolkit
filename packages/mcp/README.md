@@ -44,7 +44,10 @@ first of:
 3. your Desktop, Documents and Downloads, and never your home folder whole.
 
 It never writes over a file: a name that is taken gets a number, and it says which. With
-`--no-open`, a preview is answered with its address instead of opening the browser.
+`--no-open`, a preview is answered with its address instead of opening the browser. A build
+writes the package's source beside it, and names the build page that opens it again:
+missing-elements.github.io's, or with `--build <url>` the one a site of yours serves, as
+[h5p-mcp-app](../mcp-app/) does.
 
 ## Tools
 

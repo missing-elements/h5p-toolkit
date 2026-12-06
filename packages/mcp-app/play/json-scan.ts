@@ -1,5 +1,5 @@
-// JSON read once, as strictly as JSON.parse, for where a mistake is: browsers say it differently,
-// Safari not at all, and in words for programmers.
+// JSON read once, as strictly as JSON.parse, for where a mistake is and where a problem's path
+// points: browsers say the first differently, Safari not at all, and none the second.
 
 /** Where a text stops being JSON, and what is wrong there, in words for someone who does not write JSON. */
 export interface JsonError {
@@ -220,6 +220,62 @@ export function lineColumn(text: string, offset: number): { line: number; column
   return { line, column: offset - (before.lastIndexOf('\n') + 1) + 1 }
 }
 
+/** The steps of a path as the build writes it: `params.chapters[0].metadata.title`. */
+function steps(path: string): (string | number)[] | null {
+  const found: (string | number)[] = []
+  let at = 0
+  while (at < path.length) {
+    if (path[at] === '[') {
+      const index = /^\[(\d+)\]/.exec(path.slice(at))
+      if (!index) return null
+      found.push(Number(index[1]))
+      at += index[0].length
+    } else {
+      if (path[at] === '.') at++
+      const name = /^[^.[\]]+/.exec(path.slice(at))
+      if (!name) return null
+      found.push(name[0])
+      at += name[0].length
+    }
+  }
+  return found.length ? found : null
+}
+
+/** What to point at for a node: a scalar and its name whole, of an object or an array its name and
+ * opening bracket, so that a mark does not cover a page of text. */
+function around(node: Node, key: Range | null): Range {
+  const from = key?.from ?? node.from
+  return { from, to: node.kind === 'scalar' ? node.to : node.from + 1 }
+}
+
+/** Where a problem's path points: what it names, or the object a missing field is missing from,
+ * `exact` false; `null` for a path that cannot be read and for text that is not JSON. */
+export function locate(text: string, path: string): (Range & { exact: boolean }) | null {
+  const wanted = steps(path)
+  if (!wanted) return null
+  let node: Node
+  try {
+    node = read(text)
+  } catch (error) {
+    if (error instanceof Stop) return null
+    throw error
+  }
+  let key: Range | null = null
+  for (const step of wanted) {
+    if (typeof step === 'number') {
+      if (node.kind !== 'array' || step >= node.items.length) return { ...around(node, key), exact: false }
+      node = node.items[step]
+      key = null
+    } else {
+      const member = node.kind === 'object' ? node.members.get(step) : undefined
+      if (!member) return { ...around(node, key), exact: false }
+      key = member.key
+      node = member.value
+    }
+  }
+  return { ...around(node, key), exact: true }
+}
+
 /**
  * What is inside a Markdown code fence the text may be wrapped in, as a chat often hands over a
  * source, and where it starts in the text. Text with no fence is taken as it is.
@@ -244,4 +300,32 @@ export function jsonProblem(text: string): { message: string; at?: number } | nu
     const { line, column } = lineColumn(text, at)
     return { message: `at line ${line}, column ${column}: ${found.message}`, at }
   }
+}
+
+/** The source laid out, two spaces and a field to a line, out of any code fence: as it is shown when
+ * it arrives. `null` for text that is not JSON, and for none. */
+export function formatSource(text: string): string | null {
+  if (!text.trim() || jsonProblem(text)) return null
+  return JSON.stringify(JSON.parse(unfence(text).text), null, 2)
+}
+
+/** Whether the text is a whole source, an H5P `type` and a `title` at its top, which a paste puts
+ * in place of the box's text: pasted into an old source, it would break both. */
+export function wholeSource(text: string): boolean {
+  if (!text.trim() || jsonProblem(text)) return false
+  const read: unknown = JSON.parse(unfence(text).text)
+  if (!read || typeof read !== 'object' || Array.isArray(read)) return false
+  const { type, title } = read as { type?: unknown; title?: unknown }
+  return typeof type === 'string' && type.startsWith('H5P.') && typeof title === 'string'
+}
+
+/** Where to take the person to in a source: an offset, or what a problem's path points at. */
+export type Target = { at: number } | { path: string }
+
+/** The stretch of the text a target is, fence and all; `null` where it has none. */
+export function place(text: string, target: Target): Range | null {
+  if ('at' in target) return { from: target.at, to: Math.min(target.at + 1, text.length) }
+  const { text: body, offset } = unfence(text)
+  const found = locate(body, target.path)
+  return found && { from: found.from + offset, to: found.to + offset }
 }

@@ -68,7 +68,7 @@ describe('the play page', () => {
     const html = await page.text()
     expect(html).toContain('<title>Play an H5P activity</title>')
     expect(html).toMatch(/script-src 'self' 'sha256-[\w+/=]+'/)
-    const notice = await fetch(`${origin}/h5p/play/NOTICE.txt`)
+    const notice = await fetch(`${origin}/h5p/NOTICE.txt`)
     expect(await notice.text()).toContain('GPL-3.0-only')
     for (const away of ['%2e%2e/%2e%2e/package.json', '..%2F..%2Fpackage.json', 'missing.js']) {
       expect((await fetch(`${origin}/h5p/play/${away}`)).status).toBe(404)
@@ -82,8 +82,8 @@ describe('the play page', () => {
       await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
       expect(await page.textContent('#title')).toBe('Boiling point')
       expect(await page.getAttribute('#download', 'href')).toMatch(/^blob:/)
-      // The build page is missing-elements.github.io's wherever this page is, with the same source.
-      expect(await page.getAttribute('#edit', 'href')).toBe(`https://missing-elements.github.io/h5p/build/${new URL(link(QUIZ)).hash}`)
+      // The build page beside this one, with the same source.
+      expect(await page.$eval('#edit', (edit) => (edit as unknown as { href: string }).href)).toBe(`${origin}/h5p/build/${new URL(link(QUIZ)).hash}`)
       expect(page.frames().length).toBeGreaterThan(1)
     } finally {
       await page.close()
@@ -135,6 +135,57 @@ describe('the play page', () => {
       const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
       await played.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
       expect(await played.textContent('#title')).toBe('Boiling point')
+    } finally {
+      await page.close()
+    }
+  })
+})
+
+describe('the build page', () => {
+  it('is served beside the play page, with the sample and the type files', async () => {
+    const bare = await fetch(`${origin}/h5p/build`, { redirect: 'manual' })
+    expect(bare.headers.get('location')).toBe('/h5p/build/')
+    const page = await fetch(`${origin}/h5p/build/`)
+    expect(page.headers.get('cache-control')).toBe('no-cache')
+    const html = await page.text()
+    expect(html).toContain('<title>Build an H5P activity</title>')
+    // No inline script: a host's own `script-src 'self'` takes the page as it is.
+    expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/)
+    expect(html).toContain('Paste your chat\'s JSON')
+    expect(JSON.parse(await (await fetch(`${origin}/h5p/build/sample.json`)).text())).toMatchObject({ type: 'H5P.CoursePresentation' })
+    const types = await (await fetch(`${origin}/h5p/build/types/index.json`)).json() as { types: string[] }
+    expect(types.types).toContain('H5P.TrueFalse')
+    expect(await (await fetch(`${origin}/h5p/build/types/H5P.TrueFalse.md`)).text()).toMatch(/H5P\.TrueFalse/)
+  })
+
+  it('builds and plays a link\'s source, and lists a source\'s problems with its type\'s notes', async () => {
+    const page = await browser.newPage()
+    try {
+      await page.goto(`${origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify(QUIZ))}`)
+      await page.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
+      expect(await page.textContent('#status')).toMatch(/^Built “Boiling point”: H5P\.TrueFalse, .* It plays below\.$/)
+      expect(await page.getAttribute('#download', 'download')).toBe('boiling-point.h5p')
+      expect(await page.$eval('html', (html) => html.classList.contains('linked'))).toBe(true)
+      // A source with a problem: listed, and the copy for the chat carries its type's notes.
+      await page.goto(`${origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify({ ...QUIZ, params: { ...QUIZ.params, correct: 'maybe' } }))}`)
+      await page.waitForSelector('#status[data-state="error"]', { timeout: 90_000 })
+      expect(await page.textContent('#problems')).toContain('params.correct')
+      await page.waitForSelector('#copy-types:not([hidden])')
+      expect(await page.textContent('#copy-types')).toContain('H5P.TrueFalse')
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('opened with no source, holds the sample\'s source to build or paste over', async () => {
+    const page = await browser.newPage()
+    try {
+      await page.goto(`${origin}/h5p/build/`)
+      await page.waitForFunction(() => /H5P\.CoursePresentation/.test((globalThis as unknown as { document: { getElementById: (id: string) => { value: string } } }).document.getElementById('source').value))
+      expect(await page.$eval('html', (html) => html.classList.contains('linked'))).toBe(false)
+      // The editor, in place of the textarea, which stays as the field the page reads.
+      await page.waitForSelector('.source-editor')
+      expect(await page.$eval('#source', (field) => (field as unknown as { hidden: boolean }).hidden)).toBe(true)
     } finally {
       await page.close()
     }

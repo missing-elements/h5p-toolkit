@@ -72,7 +72,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "pnpm --filter @missing-elements/h5p-offline-player build && pnpm build && vitest run",
+    "test": "pnpm --filter @missing-elements/h5p-offline-player build && pnpm --filter @missing-elements/h5p-runtime build && pnpm --filter @missing-elements/h5p-author exec node scripts/copy-skill.mjs && pnpm --filter @missing-elements/h5p-mcp-app build && pnpm build && vitest run",
     "typecheck": "pnpm types && tsc -p tsconfig.json",
     "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\" && pnpm types && pnpm build",
     "prepublishOnly": "node -e \"if (!/^pnpm\\//.test(process.env.npm_config_user_agent || '')) { console.error('Publish with pnpm publish: npm would ship the workspace: dependency ranges as they are, and the package would not install.'); process.exit(1) }\" && node ../../scripts/published.mjs && node scripts/check-published.mjs && pnpm typecheck && pnpm test",
@@ -80,6 +80,7 @@
   },
   "dependencies": {
     "@missing-elements/h5p-libraries": "workspace:^",
+    "@missing-elements/h5p-mcp-app": "workspace:^",
     "@missing-elements/h5p-normalize": "workspace:^",
     "@missing-elements/h5p-offline-player": "workspace:*",
     "@missing-elements/h5p-runtime": "workspace:^",

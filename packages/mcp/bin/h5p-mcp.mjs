@@ -7,7 +7,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 console.log = console.error
 console.info = console.error
 
-const HELP = `Usage: h5p-mcp [--allow <folder>]... [--no-open]
+const HELP = `Usage: h5p-mcp [--allow <folder>]... [--no-open] [--build <url>]
 
 H5P Author MCP by Missing Elements: an MCP server over standard input and output that builds
 .h5p packages, checks that they play, and opens them in the browser. An app such as Claude
@@ -18,6 +18,8 @@ Options:
                     more. Without it: the folders the app gives, else Desktop, Documents and
                     Downloads
   --no-open         answer a preview with its address instead of opening the browser
+  --build <url>     the build page a built package's source is opened in again, as a site of
+                    your own serves it; https://missing-elements.github.io/h5p/build/ by default
   --version
   -h, --help
 `
@@ -28,6 +30,7 @@ try {
     options: {
       allow: { type: 'string', multiple: true },
       'no-open': { type: 'boolean' },
+      build: { type: 'string' },
       version: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' }
     }
@@ -40,6 +43,10 @@ if (values.help) {
   process.stdout.write(HELP)
   process.exit(0)
 }
+if (values.build !== undefined && !(URL.canParse(values.build) && /^https?:$/.test(new URL(values.build).protocol))) {
+  console.error(`h5p-mcp: ${values.build} is not an address, as https://example.org/h5p/build/`)
+  process.exit(2)
+}
 if (values.version) {
   const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   process.stdout.write(`@missing-elements/h5p-mcp ${version}\n`)
@@ -48,7 +55,7 @@ if (values.version) {
 
 // Loaded only now, so that --help and --version answer without loading the build and the pack.
 const { createServer } = await import('../lib/server.mjs')
-const { server, close } = await createServer({ allow: values.allow, open: !values['no-open'] })
+const { server, close } = await createServer({ allow: values.allow, open: !values['no-open'], build: values.build })
 // The app ends the server by closing its input; a preview still open would keep it alive.
 const stop = () => {
   close()

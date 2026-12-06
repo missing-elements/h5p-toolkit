@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Packages it built play in the player's frame, under the policy its Service Worker gives each
+       response there. A file a source names by web address is fetched by the build: any host. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src * data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script src="./start.js"></script>
+  <title>Build an H5P activity</title>
+  <meta name="description" content="An H5P activity an AI chat wrote, built and played in your browser, with its .h5p file to download. Nothing is uploaded.">
+  <link rel="stylesheet" href="./build.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <!-- What is said to a visitor a chat sent with the source in the link (when-linked), and to one who
+       came with none, is told apart by `linked` on <html>; `unread` marks a link that came damaged. -->
+  <main class="build" id="main">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="wrap hero-grid">
+        <div class="hero-words">
+          <h1 id="page-title">Build an H5P activity</h1>
+          <p class="lead when-unlinked">
+            Paste the JSON your AI chat wrote, build it, play it, and download the
+            <code>.h5p</code> file that Moodle or any other H5P site takes. Nothing is uploaded.
+          </p>
+          <div class="hero-actions when-unlinked">
+            <a class="button button-solid button-large" href="#build-it">Paste your chat's JSON</a>
+          </div>
+          <p class="lead when-linked when-read">The link you opened carries an activity an AI chat wrote.</p>
+          <p class="when-linked when-read">
+            This page builds it in your browser, where you play it and download a
+            <code>.h5p</code> file that Moodle or any other H5P site takes. Nothing is uploaded.
+          </p>
+          <p class="lead when-unread">The link you opened arrived damaged, so the activity in it cannot be read.</p>
+          <p class="when-unread">
+            This page builds an activity in your browser from its source, which
+            <a href="#source-heading">step 1</a> says how to bring here. Nothing is uploaded.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band tool" id="build-it" aria-labelledby="build-it-heading">
+      <div class="wrap">
+        <header class="band-head">
+          <h2 id="build-it-heading">Build it</h2>
+          <p class="when-unlinked">Paste the JSON your chat wrote, build it, play it, and download the <code>.h5p</code> file.</p>
+        </header>
+
+        <section class="step" aria-labelledby="source-heading">
+          <h3 id="source-heading"><span class="step-marker"><span class="step-number">1</span></span> Source</h3>
+          <p class="when-unlinked">The source is your activity as the chat wrote it. The sample's is here to start with: paste yours over it, or open it from a file.</p>
+          <p class="when-linked">The source is your activity as the chat wrote it. <span class="when-read">The link carried it here.</span></p>
+          <p class="status" id="link-state" role="status" hidden>
+            The source this link carried cannot be read: a chat can get characters wrong when it
+            writes out a long link. Ask it to give the link again. If it gave you a
+            <code>.source.json</code> file,
+            <button type="button" class="link-button" id="open-source">open that file here</button>
+            and choose Build below. Or ask it for the source as JSON and paste it into the box.
+          </p>
+          <div class="field">
+            <label for="source" id="source-label">The source, as JSON</label>
+            <textarea id="source" rows="12" spellcheck="false" autocomplete="off" placeholder="The source your chat wrote goes here. It starts with { and ends with }."></textarea>
+          </div>
+          <p class="hint" id="source-state" role="status" aria-live="polite"></p>
+          <p class="hint">
+            You can change the source here before you build it. A whole source you paste or open
+            takes the place of the one in the box, laid out for you. A mistake in the JSON is marked
+            as you type, and each problem the build finds is marked where it is: choose its name in
+            the list to go there.
+            <span class="when-linked">This page's address follows your changes, so you can copy it to
+            send the source on.</span>
+          </p>
+          <p>
+            <label for="source-file" class="inline-label">Or open a file</label>
+            <input type="file" id="source-file" accept=".json,application/json,text/plain">
+          </p>
+          <p class="when-unlinked">
+            <button type="button" id="sample-source" class="link-button">Put the sample's source back</button>
+            <span class="hint" id="sample-source-result" role="status"></span>
+          </p>
+        </section>
+
+        <section class="step" id="files-step" aria-labelledby="files-heading" hidden>
+          <h3 id="files-heading"><span class="step-marker"><span class="step-number">2</span></span> Files</h3>
+          <p>The source names these files. Choose them from your computer. Each is matched by its name, and a single file of a kind fits whatever it is called.</p>
+          <!-- The lists are drawn without bullets, and Safari then reads one as a list only if it is told. -->
+          <ul class="file-list" id="file-list" role="list"></ul>
+          <p class="file-note" id="files-note" role="status" hidden></p>
+          <p>
+            <label for="files" class="inline-label">Choose files</label>
+            <input type="file" id="files" multiple>
+          </p>
+        </section>
+
+        <section class="step" aria-labelledby="build-heading">
+          <h3 id="build-heading"><span class="step-marker"><span class="step-number" id="build-number">2</span></span> Build</h3>
+          <p><button type="button" id="build" class="button button-solid button-large">Build</button></p>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+          <div id="problems-box" hidden>
+            <ul class="messages problems" id="problems" role="list"></ul>
+            <p>
+              <button type="button" id="copy-problems" class="button button-large">Copy the problems for the chat</button>
+              <span class="hint" id="copy-result" role="status"></span>
+            </p>
+            <p class="hint">Paste them into the chat that wrote the source: it fixes them all and writes the source again.</p>
+            <p class="hint" id="copy-types" hidden></p>
+          </div>
+          <div id="notes-box" hidden>
+            <h4>Notes</h4>
+            <ul class="messages" id="notes" role="list"></ul>
+          </div>
+        </section>
+
+        <section class="step" id="play-step" aria-labelledby="play-heading" hidden>
+          <h3 id="play-heading"><span class="step-marker"><span class="step-number" id="play-number">3</span></span> Play and download</h3>
+          <p>
+            Work through all of it, wrong answers included, and check the answers and feedback against
+            your material. The build checks the structure, not whether the content is right. An
+            Interactive Video sends its score from the Submit screen at its end.
+          </p>
+          <p class="downloads">
+            <a class="button button-solid button-large" id="download" download>Download the .h5p</a>
+            <a class="button button-large" id="download-source" download>Download its source</a>
+          </p>
+          <p class="hint">
+            Keep the source with the file. To change the activity later, open the source here and
+            build it again: it names the version of its content type it was built with, and a build
+            with newer libraries says if that has moved.
+          </p>
+          <div class="player-box">
+            <h5p-player id="player"></h5p-player>
+          </div>
+          <p class="hint">
+            The package carries H5P's libraries, each under its own licence, most MIT, listed in
+            <a href="../assets/libraries-LICENSES.txt">the pack's licence list</a>: check those terms
+            before you share it.
+          </p>
+        </section>
+      </div>
+    </section>
+
+  </main>
+  <footer class="site-foot">
+    <div class="wrap">
+      <p>
+        Built with <a href="https://github.com/missing-elements/h5p-toolkit">h5p-toolkit</a>, MIT,
+        among <a href="../assets/pages-LICENSES.txt">the packages the page bundles</a>. The H5P
+        runtime the player loads is <a href="../assets/runtime-LICENSE.txt">GPL-3.0</a>.
+      </p>
+    </div>
+  </footer>
+  <script type="module" src="./build-page.ts"></script>
+</body>
+</html>

@@ -4,7 +4,8 @@ Writes the H5P embed page as a static site for a player domain of your own. Any 
 a package with an iframe and one script line. No H5P server, no backend, no third-party service.
 With `--scorm` it writes one package as a SCORM zip for an LMS instead
 ([below](#a-scorm-package-for-an-lms)); the site also carries a page that builds the same zip in
-the browser.
+the browser, and at `/h5p/build/` the build page, which builds a `.h5p` from the source an AI chat
+wrote and plays it, as [h5p-mcp-app](../mcp-app/) serves it.
 
 Needs Node 22 or later. Write `@latest`: on an older Node, npm otherwise installs the last release
 that supported it, which writes a player from before 1.0.
@@ -74,9 +75,9 @@ caching. Use the one your host reads and ignore the rest:
 For another host, set these: on every path the `Content-Security-Policy` in `_headers` (with
 `frame-ancestors` from `--ancestors`), `X-Content-Type-Options: nosniff` and
 `Referrer-Policy: strict-origin-when-cross-origin`; `Cache-Control: no-cache` on `/h5p-sw.js`
-(an update reaches learners on their next visit) and on `/frame-assets/*` and `/libraries/*` (they
-keep their file names between versions, so a copy from before an update must not be used after
-it); `public, max-age=3600, stale-while-revalidate=86400` on `/resizer.js`.
+(an update reaches learners on their next visit) and on `/frame-assets/*`, `/libraries/*` and
+`/h5p/build/*` (they keep their file names between versions, so a copy from before an update must
+not be used after it); `public, max-age=3600, stale-while-revalidate=86400` on `/resizer.js`.
 
 To update, run the command again with `--force` and redeploy.
 
@@ -310,6 +311,6 @@ MIT. The written folder also carries
 [`@missing-elements/h5p-runtime`](https://www.npmjs.com/package/@missing-elements/h5p-runtime)
 under the GPL-3.0 (`frame-assets/`, with its `LICENSE.txt` and `NOTICE.txt`) and, unless
 `--no-libraries`, the hub's libraries under their own licences, listed in `libraries.txt`. The
-folder's `NOTICE.txt` says which file is what. A SCORM zip carries the runtime and any pack
+folder's `NOTICE.txt` says which file is what, and `h5p/NOTICE.txt` the same of the build page's. A SCORM zip carries the runtime and any pack
 libraries the same way, and the package under its own licences. `scorm-page.js` carries zip.js,
 BSD-3-Clause, with its licence in its header.

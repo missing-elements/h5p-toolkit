@@ -1,0 +1,450 @@
+/* The build page: the site rules it uses, as missing-elements.github.io draws them (the Paper & Ink
+   palette). Its look is that site's, unchanged: design/mcp.md, *The build page*. */
+:root {
+  color-scheme: light dark;
+  --bg: #f9f7f4;
+  --surface: #f2efea;
+  --raised: #ffffff;
+  --border: #d8d3cc;
+  --text: #1c1c1c;
+  --muted: #5f5b55;
+  --accent: #2f6db0;
+  --focus: #2f6db0;
+  --control: #8a847b;
+  --tint: rgb(74 144 217 / 14%);
+  --live: #2e6b45;
+  --load: #8a5a00;
+  --t-comment: #6b655d;
+  --t-tag: #9c3d2e;
+  --t-attr: #8a5a00;
+  --t-string: #2e6b45;
+  --t-keyword: #7f3f86;
+  --t-function: #2f6db0;
+  --t-number: #a1452a;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 6px;
+  --page-width: 72rem;
+  --measure: 60ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(meta[name="color-scheme"][content="light"])) {
+    --bg: #1b1a18;
+    --surface: #242220;
+    --raised: #26231f;
+    --border: #3a3630;
+    --text: #f2eee8;
+    --muted: #a8a197;
+    --accent: #7db0e4;
+    --focus: #7db0e4;
+    --control: #7d766b;
+    --tint: rgb(125 176 228 / 18%);
+    --live: #8fcf9f;
+    --load: #e0b46a;
+    --t-comment: #a39c91;
+    --t-tag: #e8917f;
+    --t-attr: #e0b46a;
+    --t-string: #9fd19a;
+    --t-keyword: #d6a0dc;
+    --t-function: #7db0e4;
+    --t-number: #e8a07f;
+  }
+}
+
+:root:has(meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --bg: #1b1a18;
+  --surface: #242220;
+  --raised: #26231f;
+  --border: #3a3630;
+  --text: #f2eee8;
+  --muted: #a8a197;
+  --accent: #7db0e4;
+  --focus: #7db0e4;
+  --control: #7d766b;
+  --tint: rgb(125 176 228 / 18%);
+  --live: #8fcf9f;
+  --load: #e0b46a;
+  --t-comment: #a39c91;
+  --t-tag: #e8917f;
+  --t-attr: #e0b46a;
+  --t-string: #9fd19a;
+  --t-keyword: #d6a0dc;
+  --t-function: #7db0e4;
+  --t-number: #e8a07f;
+}
+
+:root:has(meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--accent); text-underline-offset: 0.15em; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h2 { margin: 3rem 0 1rem; padding-top: 1.5rem; border-top: 1px solid var(--border); font-size: 1.5rem; }
+h3 { margin: 2rem 0 0.5rem; font-size: 1.125rem; }
+h2, h3 { scroll-margin-top: 1rem; }
+p, ul, ol { margin: 0 0 1rem; }
+li + li { margin-top: 0.25rem; }
+
+code { font-family: var(--mono); font-size: 0.875em; }
+:not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.skip-link:focus { top: 1rem; }
+
+.muted { color: var(--muted); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.button:hover { background: var(--tint); }
+/* A link drawn as a button: its words are not underlined as a link's in text are. */
+a.button { text-decoration: none; }
+.button-primary { border-color: var(--focus); color: var(--accent); font-weight: 600; }
+
+.linked .when-unlinked, :root:not(.linked) .when-linked { display: none; }
+.unread .when-read, :root:not(.unread) .when-unread { display: none; }
+
+/* Bands the width of the window, each holding a column of the page's width. */
+:root {
+  --wide: 85rem;
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --band-space: clamp(3.5rem, 2rem + 6vw, 7rem);
+}
+.wrap { inline-size: min(100% - 2 * var(--gutter), var(--wide)); margin-inline: auto; }
+.band { padding-block: var(--band-space); }
+/* The foot: what the page is built with. */
+.site-foot { padding-block: clamp(2.5rem, 2rem + 2vw, 4rem) 2.5rem; border-block-start: 1px solid var(--border); color: var(--muted); font-size: 0.875rem; }
+.site-foot p { max-inline-size: var(--measure); margin: 0 0 0.5rem; }
+.band-tint, .hero { background: var(--surface); }
+.band-head { max-inline-size: 44rem; margin-block-end: clamp(2rem, 4vw, 3rem); }
+.band-head h2 {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+  font-size: clamp(1.75rem, 1.35rem + 1.5vw, 2.5rem);
+  letter-spacing: -0.015em;
+}
+.band-head p { margin: 0; color: var(--muted); font-size: 1.125rem; text-wrap: pretty; }
+
+/* The first screen: the title, what the page makes and the way on. */
+.hero { padding-block: clamp(3rem, 1.5rem + 5vw, 6.5rem); }
+.hero-grid { display: grid; gap: clamp(2rem, 4vw, 4rem); align-items: center; }
+.hero h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.5rem, 1.6rem + 3vw, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.hero .lead { margin: 0 0 2rem; font-size: clamp(1.125rem, 1rem + 0.4vw, 1.25rem); text-wrap: pretty; }
+.hero-words > :last-child { margin-block-end: 0; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.hero .button-large { padding: 0.8rem 1.1rem; font-size: 1rem; }
+/* A visitor a chat sent: the title and two lines, and the build right under them. */
+.linked .hero { padding-block: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.linked .hero h1 { font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem); }
+.linked .hero .lead { margin-block-end: 0.75rem; }
+
+/* Build it: the steps on the same left edge as the rest, no wider than the source's editor reads. */
+.tool .step { max-inline-size: 60rem; }
+/* A visitor a chat sent: the steps right under the title, whose words the band's title only repeats,
+   so it stays for a screen reader's outline alone. */
+.linked .tool { padding-block-start: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.linked .tool .band-head { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+
+/* The build */
+.build {
+  --ok: var(--live);
+  --bad: var(--t-tag);
+  /* Masked, like the preview pane's icons, so they take a color like text does. */
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 5v8.5M12 18.5v.01'/%3E%3C/svg%3E");
+}
+/* The steps are a timeline: a marker for each, on a rail to the next. A step the page hides, as
+   the files of a source that names none, is not on it, and the rail ends at the last shown. */
+.step {
+  --marker: 2rem;
+  --indent: calc(var(--marker) + 1rem);
+  /* How the step stands, which the rules under these set from what the page says of it. */
+  --step-color: var(--accent);
+  --step-fill: var(--bg);
+  --step-rail: var(--border);
+  --step-marked: 0;
+  position: relative;
+  padding: 0 0 1.5rem var(--indent);
+}
+/* The source is JSON, every file it names is chosen, the build is ready: the step is done. */
+.build .step:is(
+  :has(#source-state[data-state="ok"]),
+  :has(.file-list > li):not(:has(.file-list > [data-chosen="false"])),
+  :has(.status[data-state="ready"])
+) {
+  --step-fill: var(--accent);
+  --step-rail: var(--accent);
+  --step-marked: 1;
+  --step-icon: var(--icon-check);
+}
+/* The text is not JSON, or nothing was built. */
+.build .step:has(#source-state[data-state="error"], .status[data-state="error"]) {
+  --step-color: var(--bad);
+  --step-fill: var(--bad);
+  --step-marked: 1;
+  --step-icon: var(--icon-alert);
+}
+
+/* The rail, from under a step's marker to the next one's. It is a border, which forced colors keep. */
+.step::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--marker) + 0.5rem);
+  bottom: 0.5rem;
+  left: calc(var(--marker) / 2 - 1px);
+  border-left: 2px solid var(--step-rail);
+  transform-origin: top;
+  transition: border-color 0.2s, opacity 0.3s, scale 0.3s ease-out;
+}
+/* None from the last step shown: it is drawn down to a step as that one joins. */
+.step:not(:has(~ .step:not([hidden])))::before { opacity: 0; }
+/* A step that joins the others, the files or the play, comes in. */
+#files-step, #play-step { transition: opacity 0.3s ease-out, translate 0.3s ease-out; }
+@starting-style {
+  #files-step, #play-step { opacity: 0; }
+}
+
+/* A step's title, an h3 under the page's Build it. */
+.step > :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  min-height: var(--marker);
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+  font-size: 1.25rem;
+}
+.build .step h4 { margin: 1.5rem 0 0.5rem; font-size: 1rem; }
+.step-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--marker);
+  height: var(--marker);
+  border: 2px solid var(--step-color);
+  border-radius: 50%;
+  background: var(--step-fill);
+  color: var(--step-color);
+  font-size: 0.875rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+/* A check or a warning takes the number's place. The number stays in the heading's name. */
+.step-number { opacity: calc(1 - var(--step-marked)); transition: opacity 0.2s; }
+.step-marker::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  mask: var(--step-icon, none) center / 1.125rem no-repeat;
+  opacity: var(--step-marked);
+  transition: opacity 0.2s;
+}
+/* While it builds, and until what was built plays, a ring around the marker, which turns. */
+.step-marker::before {
+  content: "";
+  position: absolute;
+  inset: -0.3125rem;
+  border: 2px solid var(--tint);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.build .step:has(.status[data-state="building"]) .step-marker::before { opacity: 1; }
+@keyframes turn { to { rotate: 1turn; } }
+
+.build label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+.build label.inline-label { display: inline; margin-right: 0.5rem; }
+.build textarea {
+  display: block;
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--text);
+  font: 0.8125rem/1.6 var(--mono);
+}
+.build textarea:hover { border-color: var(--text); }
+/* The source's editor hides its textarea, which stays under it as the field the page reads. */
+.build textarea[hidden] { display: none; }
+.build .field { margin: 0 0 0.5rem; }
+.source-editor { display: block; }
+/* A line of its own, kept when it is empty, so that what is under it does not move as a mistake comes and goes:
+   two lines where the column is narrow enough for a message to wrap. */
+.build #source-state { margin: 0.5rem 0 0.25rem; min-height: 1.5em; }
+@media (max-width: 700px) { .build #source-state { min-height: 3em; } }
+.build #source-state[data-state="error"] { color: var(--bad); }
+.build .link-button, .build .problems .jump {
+  padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer;
+}
+.build .problems .jump code { color: inherit; }
+.build input[type="file"] { max-width: 100%; font: inherit; font-size: 0.875rem; color: var(--muted); }
+.build input[type="file"]::file-selector-button {
+  margin-right: 0.6rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.build input[type="file"]::file-selector-button:hover { background: var(--tint); }
+.button-large { padding: 0.55rem 1.1rem; font-size: 0.9375rem; }
+/* The page's two main actions, Build and Download, filled where the site's other buttons are outlined. */
+.button-solid, .button-solid:hover { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 600; }
+.button-solid:hover:not(:disabled) { border-color: transparent; background: color-mix(in oklab, var(--accent) 85%, var(--text)); }
+.build .button:disabled { opacity: 0.6; cursor: progress; }
+.build .status {
+  padding: 0.6rem 0.85rem;
+  border-left: 3px solid var(--border);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface);
+}
+.build .status:empty { display: none; }
+.build .status[data-state="building"] { border-left-color: var(--focus); background: var(--tint); }
+.build .status[data-state="ready"] { border-left-color: var(--ok); }
+.build .status[data-state="error"] { border-left-color: var(--bad); }
+/* The problems, the notes and the files, a row each. */
+.build .messages, .build .file-list {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  list-style: none;
+}
+.build .messages li, .build .file-list li { margin: 0; padding: 0.55rem 0.85rem; overflow-wrap: anywhere; }
+.build .messages li + li, .build .file-list li + li { border-top: 1px solid var(--border); }
+/* A file's name, then whether it is chosen: at the row's end where both fit on a line, under the name where they do not. */
+.build .file-list li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.6rem;
+  padding-left: 2.45rem;
+  white-space: nowrap;
+}
+.build .file-list code { white-space: normal; }
+/* A chosen file that no path took, and why. */
+.build .file-note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.build .file-note[hidden] { display: none; }
+/* Beside the name's first line: a ring to fill, then a check. */
+.build .file-list li::before {
+  content: "";
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  width: 1rem;
+  height: 1rem;
+  border: 2px dotted var(--control);
+  border-radius: 50%;
+}
+.build .file-list li[data-chosen="true"]::before { border: 0; border-radius: 0; background: var(--accent); mask: var(--icon-check) center / contain no-repeat; }
+.build .file-list li[data-chosen="false"] { color: var(--muted); }
+.build .hint { color: var(--muted); font-size: 0.875rem; }
+/* The package and its source, side by side, and one under the other where they do not fit. */
+.build .downloads { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+/* H5P content draws on white, whatever the page's theme. Clipped to the box's corners. */
+.player-box { margin: 1rem 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; background: #ffffff; }
+.player-box h5p-player { display: block; }
+
+@media (max-width: 480px) {
+  .step { --marker: 1.75rem; --indent: calc(var(--marker) + 0.75rem); }
+  .step-marker { font-size: 0.8125rem; }
+  /* The last step has no rail beside it, so on a phone what plays takes the column's whole width. */
+  .step .player-box { margin-left: calc(-1 * var(--indent)); }
+}
+
+/* A finger's target. */
+@media (pointer: coarse) {
+  .button-large { min-height: 2.75rem; }
+  .build input[type="file"]::file-selector-button { padding-block: 0.6rem; }
+}
+
+/* What moves, only where motion is not asked to be reduced: the rail drawn down, a step coming up, the ring turning. */
+@media (prefers-reduced-motion: no-preference) {
+  .step:not(:has(~ .step:not([hidden])))::before { scale: 1 0; }
+  @starting-style {
+    #files-step, #play-step { translate: 0 0.5rem; }
+  }
+  .build .step:has(.status[data-state="building"]) .step-marker::before { animation: turn 0.9s linear infinite; }
+}
+
+@media (forced-colors: active) {
+  /* Masked icons paint with their background, which forced colors would turn into Canvas. */
+  .step-marker::after, .build .file-list li[data-chosen="true"]::before { forced-color-adjust: none; background: CanvasText; }
+  .step-marker::before { border-color: GrayText; border-top-color: Highlight; }
+}
+

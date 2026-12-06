@@ -14,7 +14,11 @@ import { defaultFolders, fileStem, rootFolders } from './folders.mjs'
  *   the app's roots, which take precedence over Desktop, Documents and Downloads
  * @property {boolean} [open] open a preview in the person's browser; default true
  * @property {string} [libraries] the pack's `parts/` folder to build from; the installed pack by default
+ * @property {string} [build] the build page a written source is opened in again; `BUILD_PAGE` by default
  */
+
+/** The build page this server names where its host names none: it has no site of its own. */
+const BUILD_PAGE = 'https://missing-elements.github.io/h5p/build/'
 
 /** The skill's flow, which every app shows the model with the tools. */
 const INSTRUCTIONS = `Builds H5P content as a .h5p file from a short JSON source, checks that it plays, and opens it in the person's browser.
@@ -69,6 +73,8 @@ function located(value, folder) {
  */
 export async function createServer(options = {}) {
   const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  const buildPage = options.build ?? BUILD_PAGE
+  if (!/^https?:$/.test(new URL(buildPage).protocol)) throw new Error(`build is not a web address, as https://example.org/h5p/build/: ${buildPage}`)
   const server = new McpServer({ name: 'h5p-mcp', title: 'H5P Author MCP by Missing Elements', version }, { instructions: INSTRUCTIONS })
   const about = typeAnswers({ libraries: options.libraries })
   /** @type {Set<{ close: () => void }>} */
@@ -179,7 +185,7 @@ export async function createServer(options = {}) {
       coreApiLine(result.coreApi),
       unwritten
         ? `Its source was not written beside it: ${unwritten.message}`
-        : `Its source is beside it, ${basename(sourceFile)}: https://missing-elements.github.io/h5p/build/ opens it under "Or open a file", to change and build again.`
+        : `Its source is beside it, ${basename(sourceFile)}: ${buildPage} opens it under "Or open a file", to change and build again.`
     ]
     lines.push(...heldLines(result))
     /** @type {{ type: 'image', data: string, mimeType: string }[]} */

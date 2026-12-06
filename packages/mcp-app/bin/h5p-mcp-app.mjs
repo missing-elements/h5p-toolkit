@@ -9,9 +9,9 @@ import { parseArgs } from 'node:util'
 const HELP = `Usage: h5p-mcp-app [--port <number>] [--host <address>] [--site <origin>] [--build <url>] [--title <name>] [--domain <origin>]
 
 The app server of H5P Author MCP by Missing Elements: an MCP server over HTTP for a chat app
-that shows a card in its reply. Its endpoint is /mcp, and the play page the card frames is at
-/h5p/play/ on the same origin. It checks an activity's source, and the card builds and plays
-the activity in the person's browser. It stores nothing, logs nothing of a request, and never
+that shows a card in its reply. Its endpoint is /mcp; the play page the card frames is at
+/h5p/play/ on the same origin, and the build page beside it at /h5p/build/. It checks an
+activity's source, and the card builds and plays the activity in the person's browser. It stores nothing, logs nothing of a request, and never
 asks for a file a person attached in the chat.
 
 Options:
@@ -19,8 +19,8 @@ Options:
   --host <address>  the address to listen on; 127.0.0.1 by default, 0.0.0.0 for every interface
   --site <origin>   the site whose play page the card frames; by default the origin each
                     request was sent to, as a proxy's X-Forwarded-Proto and Host say it
-  --build <url>     the build page a chat with no card hands the source to;
-                    https://missing-elements.github.io/h5p/build/ by default
+  --build <url>     the build page a chat with no card hands the source to; by default
+                    /h5p/build/ on the site whose play page the card frames
   --title <name>    the name the server gives itself in a chat;
                     H5P Author MCP by Missing Elements by default
   --domain <origin> the card's own origin in ChatGPT, as https://example.org, which it asks
@@ -77,31 +77,32 @@ const host = values.host ?? '127.0.0.1'
 const { createApp } = await import('../lib/app.mjs')
 const app = await createApp({ site: values.site, build: values.build, title: values.title, domain: values.domain })
 
-const PLAY = '/h5p/play/'
-const PAGE = new URL('../dist/play/', import.meta.url)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.h5p': 'application/zip' }
+const PAGES = '/h5p/'
+const DIST = new URL('../dist/', import.meta.url)
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.h5p': 'application/zip' }
 
 /**
- * Answers a GET or HEAD of the play page this package ships (dist/play/) and says whether it did.
- * Its files are hashed, so all but the page itself are kept for a year.
+ * Answers a GET or HEAD of the pages this package ships (dist/: play/, build/ and their assets/)
+ * and says whether it did. The assets are hashed, so they alone are kept for a year.
  * @param {import('node:http').IncomingMessage} req
  * @param {import('node:http').ServerResponse} res
  */
-async function servePlay(req, res) {
+async function servePages(req, res) {
   const { pathname, search } = new URL(req.url ?? '/', 'http://localhost')
-  if (pathname === PLAY.slice(0, -1)) return void res.writeHead(301, { location: PLAY + search }).end(), true
-  if (!pathname.startsWith(PLAY)) return false
+  if (pathname === '/h5p/play' || pathname === '/h5p/build') return void res.writeHead(301, { location: `${pathname}/${search}` }).end(), true
+  if (!pathname.startsWith(PAGES)) return false
   let file
   try {
-    file = new URL(decodeURIComponent(pathname.slice(PLAY.length)) || 'index.html', PAGE)
+    const path = decodeURIComponent(pathname.slice(PAGES.length))
+    file = new URL(path.endsWith('/') ? `${path}index.html` : path, DIST)
   } catch {
     return false
   }
-  // A path that leaves the folder, as ../ does once resolved, is none of the page's.
-  const size = file.href.startsWith(PAGE.href) ? await stat(file).then((found) => (found.isFile() ? found.size : null), () => null) : null
+  // A path that leaves the folder, as ../ does once resolved, is none of the pages'.
+  const size = file.href.startsWith(DIST.href) ? await stat(file).then((found) => (found.isFile() ? found.size : null), () => null) : null
   if (size === null) return false
-  const page = file.href === new URL('index.html', PAGE).href
-  res.writeHead(200, { 'content-type': TYPES[/** @type {keyof typeof TYPES} */ (extname(file.pathname))] ?? 'application/octet-stream', 'content-length': size, 'cache-control': page ? 'no-cache' : 'public, max-age=31536000, immutable' })
+  const hashed = file.href.startsWith(new URL('assets/', DIST).href)
+  res.writeHead(200, { 'content-type': TYPES[/** @type {keyof typeof TYPES} */ (extname(file.pathname))] ?? 'application/octet-stream', 'content-length': size, 'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache' })
   if (req.method === 'HEAD') return void res.end(), true
   createReadStream(file).pipe(res)
   return true
@@ -111,7 +112,7 @@ async function servePlay(req, res) {
 // written anywhere: not its address, not its body, not how it was answered.
 const listening = createServer(async (req, res) => {
   try {
-    if ((req.method === 'GET' || req.method === 'HEAD') && await servePlay(req, res)) return
+    if ((req.method === 'GET' || req.method === 'HEAD') && await servePages(req, res)) return
     const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : /** @type {ReadableStream<Uint8Array>} */ (Readable.toWeb(req))
     const headers = new Headers()
     for (const [name, value] of Object.entries(req.headers)) if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)

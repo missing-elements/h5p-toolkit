@@ -27,7 +27,7 @@ const MIME: Record<string, string> = {
 type Host = { origin: string; close: () => Promise<void> }
 
 /** A static host for `root`, CORS open so a package on it can be read from another origin. */
-async function host(root: string, hostname: string, extra?: (path: string) => string | null): Promise<Host> {
+async function host(root: string, hostname: string, extra?: (path: string) => string | null, headers: Record<string, string> = {}): Promise<Host> {
   const server: Server = createServer(async (request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname)
     const page = extra?.(path)
@@ -42,7 +42,8 @@ async function host(root: string, hostname: string, extra?: (path: string) => st
         'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
         'Content-Length': body.length,
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'no-store'
+        'Cache-Control': 'no-store',
+        ...headers
       })
       response.end(body)
     } catch {
@@ -457,5 +458,30 @@ describe('a written site, framed from another site', () => {
     expect(await untrusted(page)).toBe(true)
     expect(await librariesOf(page)).toBe('pack')
     await page.close()
+  })
+})
+
+describe('the build page a written site carries', () => {
+  it('builds and plays a source under the site\'s own header policy, beside the embed page\'s worker', async () => {
+    const out = join(dir, 'building')
+    const { csp } = await buildSite({ out })
+    await cp(quiz, join(out, 'quiz.h5p'))
+    const site = await host(out, '127.0.0.1', undefined, { 'Content-Security-Policy': csp })
+    const page = await browser.newPage()
+    const refused: string[] = []
+    page.on('console', (message) => { if (/Content.Security.Policy/i.test(message.text())) refused.push(message.text()) })
+    try {
+      // The embed page first, so its worker, scoped to the whole site, is there when the build page opens.
+      await page.goto(`${site.origin}/?src=${site.origin}/quiz.h5p`)
+      await page.waitForFunction(() => (document.querySelector('h5p-player') as unknown as { state: string } | null)?.state === 'ready', null, { timeout: 60_000 })
+      const source = { type: 'H5P.TrueFalse', title: 'Boiling point', language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }], params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } }
+      await page.goto(`${site.origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify(source))}`)
+      await page.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
+      expect(await page.getAttribute('#download', 'download')).toBe('boiling-point.h5p')
+      expect(refused).toEqual([])
+    } finally {
+      await page.close()
+      await site.close()
+    }
   })
 })
