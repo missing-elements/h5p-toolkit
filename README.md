@@ -71,6 +71,8 @@ files on your own site, command-line tools on your computer, skills for your AI 
 
 ## Play a package on your site
 
+The player combines a Service Worker, Cache and IndexedDB browser Web APIs with library pack and runtime to play H5P file on the fly.
+
 ![How a .h5p plays with no server: a Jobs worker downloads it into a chunk store, and a Service Worker serves the zip's entries to the H5P runtime as files](docs/media/playback.svg)
 
 A package, a `.h5p` file, plays from a URL or from disk. With Vite or webpack 5:
@@ -100,7 +102,9 @@ player.addEventListener('xapi', (e) => console.log(e.detail.statement)) // resul
   [`h5p-embed`](packages/embed/README.md).
 
 [Setting up the player](docs/setup.md) covers pages without a bundler, other bundlers, and the
-choice between installing and embedding. [The element's API](docs/api.md) lists every attribute,
+choice between installing and embedding.
+
+[The element's API](docs/api.md) lists every attribute,
 property and event.
 
 ## Build an activity with AI
