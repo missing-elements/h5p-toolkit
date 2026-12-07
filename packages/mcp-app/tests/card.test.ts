@@ -21,8 +21,6 @@ const ATTACHED = [
   { file_id: 'file_clip', file_name: 'clip.mp4', mime_type: 'video/mp4' },
   { file_id: 'file_spare', file_name: 'spare.pdf', mime_type: 'application/pdf' }
 ]
-/** The chat's file store, as the server names it in the card's policy: no address of this test's. */
-const STORE = 'https://files.example.org'
 
 let browser: Browser
 let site: Server
@@ -40,8 +38,10 @@ let holding = false
 let links: string[] = []
 /** The files the stand-in play page asks the card for, and the chat's store that holds them, counted. */
 let needs: string[] = []
-/** What the page asks for again once files came, as it does for those still missing. */
+/** What the page asks for again once addresses came, as it does for those still missing. */
 let needsAgain: string[] = []
+/** The files the page then asks the bytes of, as Download does for those that play from an address. */
+let needsBytes: string[] = []
 /** The attachments the stand-in chat hands the card. */
 let attachedNow: { file_id: string, file_name: string, mime_type: string }[] = []
 let store: Server
@@ -61,10 +61,10 @@ const port = (server: Server) => (server.address() as AddressInfo).port
 const listening = (server: Server, host: string) => new Promise<void>((done) => server.listen(0, host, done))
 const inScript = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
 
-/** Open WebUI's policy for a card, as `app_csp` writes it from the domains the card declares. */
+/** Open WebUI's policy for a card, as `app_csp` writes it from the domains the card declares: the site it frames, alone. */
 const sandboxedPolicy = () => [
-  "default-src 'none'", `script-src 'unsafe-inline' blob: ${STORE}`, `style-src 'unsafe-inline' ${STORE}`, `img-src data: blob: ${STORE}`,
-  `media-src data: blob: ${STORE}`, `font-src ${STORE}`, `connect-src ${STORE}`, `frame-src ${SITE}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'"
+  "default-src 'none'", "script-src 'unsafe-inline' blob:", "style-src 'unsafe-inline'", 'img-src data: blob:',
+  'media-src data: blob:', "connect-src 'none'", `frame-src ${SITE}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'"
 ].join('; ')
 
 beforeAll(async () => {
@@ -76,11 +76,20 @@ beforeAll(async () => {
     response.setHeader('Content-Type', 'text/html; charset=utf-8')
     response.end(lateBy < 0 ? '<!doctype html><p>The play page, which says nothing</p>' : `<!doctype html><p>The play page</p><script>setTimeout(() => { parent.postMessage({ source: 'h5p-play', type: 'height', height: 321 }, '*'); for (const href of ${inScript(links)}) parent.postMessage({ source: 'h5p-play', type: 'open', href }, '*'); if (${inScript(needs)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needs)} }, '*') }, ${lateBy})
 window.got = []
-addEventListener('message', (event) => { const m = event.data; if (m?.source === 'h5p-play-host' && m.type === 'files' && ${inScript(needsAgain)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needsAgain)} }, '*'); if (m?.source === 'h5p-play-host' && m.type !== 'theme') window.got.push({ type: m.type, files: (m.files ?? []).map((file) => file.name + ':' + file.size), links: Object.keys(m.links ?? {}), sizes: Object.keys(m.sizes ?? {}), name: m.name, index: m.index, count: m.count }) })</script>`)
+let again = false
+addEventListener('message', (event) => {
+  const m = event.data
+  if (m?.source !== 'h5p-play-host' || m.type === 'theme') return
+  window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name })
+  if (m.type !== 'links' || again) return
+  again = true
+  if (${inScript(needsAgain)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needsAgain)} }, '*')
+  if (${inScript(needsBytes)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-bytes', names: ${inScript(needsBytes)} }, '*')
+})</script>`)
   })
   await listening(site, '127.0.0.1')
   SITE = `http://127.0.0.1:${port(site)}`
-  // The chat's store: a file by its id, readable from any site, as ChatGPT's is (2026-11-28).
+  // The chat's store: a file by its id, readable from any site, as ChatGPT's is (2026-11-28). The card asks it nothing.
   store = createServer((request, response) => {
     const id = (request.url ?? '/').slice(1)
     fetched.push(id)
@@ -96,6 +105,8 @@ addEventListener('message', (event) => { const m = event.data; if (m?.source ===
     response.setHeader('Content-Type', 'text/html; charset=utf-8')
     if (url.pathname === '/card') {
       if (kind === 'refused') response.setHeader('Content-Security-Policy', 'frame-src blob: data:')
+      // As a chat writes the card's policy from what it declares: the site to frame, and nowhere to fetch from.
+      if (kind === 'framed') response.setHeader('Content-Security-Policy', `connect-src 'none'; frame-src ${SITE}`)
       return response.end(served)
     }
     const sandboxed = kind === 'sandboxed'
@@ -150,8 +161,8 @@ async function open(query: string, late = 0): Promise<{ page: Page, card: Frame 
   played = 0
   lateBy = late
   const page = await browser.newPage({ viewport: { width: 760, height: 700 } })
-  // The chat's way to a file's address by its id, which ChatGPT gives the card.
-  if (query.includes('attached')) await page.addInitScript(`if (location.pathname === '/card') window.openai = { getFileDownloadUrl: async ({ fileId }) => ({ downloadUrl: ${inScript(STORE_AT)} + '/' + fileId }) }`)
+  // The chat's way to a file's address by its id, which ChatGPT gives the card: a new one each time it is asked.
+  if (query.includes('attached')) await page.addInitScript(`if (location.pathname === '/card') { let asks = 0; window.openai = { getFileDownloadUrl: async ({ fileId }) => ({ downloadUrl: ${inScript(STORE_AT)} + '/' + fileId + '?asked=' + ++asks }) } }`)
   await page.goto(`${CHAT}/?${query}`)
   const card = page.frames().find((frame) => frame.parentFrame() === page.mainFrame())!
   return { page, card }
@@ -274,8 +285,12 @@ describe('the card, where a chat lets the play page be framed', () => {
   })
 })
 
+/** What the stand-in play page got from the card, and the id in the store each address is of. */
+type Got = { type: string, links: Record<string, string>, types: Record<string, string>, name?: string }
+const idsOf = (links: Record<string, string>) => Object.fromEntries(Object.entries(links).map(([name, address]) => [name, new URL(address).pathname.slice(1)]))
+
 describe('the card, with the files a person attached', () => {
-  it('gives the page every file it asks for, together, matched by name and then by kind, and fetches no other', async () => {
+  it('gives the page the address of every file it asks for, together, matched by name and then by kind, and fetches none', async () => {
     needs = ['a.png', 'b.png', 'cover.jpg', 'clip.mp4']
     attachedNow = ATTACHED
     fetched.length = 0
@@ -283,23 +298,43 @@ describe('the card, with the files a person attached', () => {
       const { page, card } = await open('kind=framed&input=attached')
       await card.waitForSelector('#page.on')
       const play = page.frames().find((frame) => frame.parentFrame() === card)!
-      const got = () => play.evaluate<{ type: string, files: string[], links: string[], sizes: string[], name?: string, index?: number, count?: number }[]>('window.got')
-      await expect.poll(async () => (await got()).filter((message) => message.type === 'files').length).toBe(1)
-      const messages = await got()
-      // The pictures come whole, counted one after another, and then in one message, after the video's address.
-      const counted = messages.filter((message) => message.type === 'progress')
-      expect(counted.map(({ name, index, count }) => [name, index, count])).toEqual(expect.arrayContaining([['a.png', 1, 3], ['b.png', 2, 3], ['cover.jpg', 3, 3]]))
-      const order = messages.filter((message) => message.type === 'links' || message.type === 'files').map((message) => message.type)
-      expect(order.slice(0, 2)).toEqual(['links', 'files'])
-      expect(messages.find((message) => message.type === 'links')!.links).toEqual(['clip.mp4'])
+      const got = () => play.evaluate<Got[]>('window.got')
+      await expect.poll(async () => (await got()).filter((message) => message.type === 'links').length).toBe(1)
+      const given = (await got()).find((message) => message.type === 'links')!
       // Each under the name the page asked for: the JPEG the source calls cover.jpg is the person's IMG_7.jpg.
-      expect(messages.find((message) => message.type === 'files')!.files).toEqual(['a.png:6000', 'b.png:7000', 'cover.jpg:10000'])
-      // The video plays from its address; the file the source does not name is not fetched.
-      expect(fetched.filter((id) => id !== 'file_clip').sort()).toEqual(['file_a', 'file_bb', 'file_photo'])
-      expect(fetched).not.toContain('file_spare')
+      // The file the source does not name gets no address.
+      expect(idsOf(given.links)).toEqual({ 'a.png': 'file_a', 'b.png': 'file_bb', 'cover.jpg': 'file_photo', 'clip.mp4': 'file_clip' })
+      expect(given.types).toEqual({ 'a.png': 'image/png', 'b.png': 'image/png', 'cover.jpg': 'image/jpeg', 'clip.mp4': 'video/mp4' })
+      // The page fetches them: the card, whose policy lets it reach no site, asks the store nothing and hands over no file.
+      await page.waitForTimeout(500)
+      expect(fetched).toEqual([])
+      expect((await got()).map((message) => message.type).filter((type) => type !== 'opens')).toEqual(['links'])
       await page.close()
     } finally {
       needs = []
+    }
+  })
+
+  it('gives a new address for a file the page asks the bytes of, and none for one it gave no address', async () => {
+    needs = ['clip.mp4']
+    needsBytes = ['clip.mp4', 'other.mp4']
+    attachedNow = [ATTACHED[3]!]
+    fetched.length = 0
+    try {
+      const { page, card } = await open('kind=framed&input=attached')
+      await card.waitForSelector('#page.on')
+      const play = page.frames().find((frame) => frame.parentFrame() === card)!
+      const got = () => play.evaluate<Got[]>('window.got')
+      await expect.poll(async () => (await got()).filter((message) => message.type === 'links').length).toBe(2)
+      const [first, second] = (await got()).filter((message) => message.type === 'links')
+      expect([idsOf(first!.links), idsOf(second!.links)]).toEqual([{ 'clip.mp4': 'file_clip' }, { 'clip.mp4': 'file_clip' }])
+      // The first may have run out by the time Download is pressed.
+      expect(second!.links['clip.mp4']).not.toBe(first!.links['clip.mp4'])
+      expect(fetched).toEqual([])
+      await page.close()
+    } finally {
+      needs = []
+      needsBytes = []
     }
   })
 })
@@ -315,11 +350,11 @@ describe('the card, asked again for what no attachment matched', () => {
       const { page, card } = await open('kind=framed&input=attached')
       await card.waitForSelector('#page.on')
       const play = page.frames().find((frame) => frame.parentFrame() === card)!
-      const got = () => play.evaluate<{ type: string, files: string[] }[]>('window.got')
-      await expect.poll(async () => (await got()).filter((message) => message.type === 'files').length).toBe(1)
+      const got = () => play.evaluate<Got[]>('window.got')
+      await expect.poll(async () => (await got()).filter((message) => message.type === 'links').length).toBe(1)
       await page.waitForTimeout(1000)
-      expect((await got()).filter((message) => message.type === 'files').map((message) => message.files)).toEqual([['a.png:6000']])
-      expect(fetched).toEqual(['file_a'])
+      expect((await got()).filter((message) => message.type === 'links').map((message) => idsOf(message.links))).toEqual([{ 'a.png': 'file_a' }])
+      expect(fetched).toEqual([])
       await page.close()
     } finally {
       needs = []

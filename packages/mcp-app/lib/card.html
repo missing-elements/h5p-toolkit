@@ -238,7 +238,6 @@ async function linkNow(attachment) {
     return typeof href === 'string' && /^https?:\/\//i.test(href) ? href : null
   } catch { return null }
 }
-const plays = (name) => /\.(mp4|webm|ogv|mov|mp3|m4a|wav|ogg|oga)$/i.test(name)
 const kindOf = (name) => name.slice(name.lastIndexOf('.') + 1).toLowerCase()
 
 // Each name the page needs, matched to an attachment not given yet, as the page matches files: by name,
@@ -269,85 +268,31 @@ function matched(names) {
   return pairs
 }
 
-// The page asked for files, and the attachments are known: a video or a recording goes as its
-// address and plays from there at once; anything else is brought whole, as the page needs its bytes.
+// The page asked for files, and the attachments are known: each goes as its address, which the
+// page plays or fetches from. The card fetches none: its policy names no site to ask.
 let needed = null
 async function answer() {
   if (!attachments.length || !needed?.length) return
-  const pairs = matched(needed)
-  if (!pairs.length) return
-  const linked = []
+  await give(matched(needed))
+}
+// A new address for each file, asked of the chat now, in one message with the type the chat said;
+// then each that got none, which the page asks the person for.
+async function give(pairs) {
+  const links = {}
+  const types = {}
   const missed = []
-  for (const [name, attachment] of pairs.filter(([name]) => plays(name))) {
+  for (const [name, attachment] of pairs) {
     const href = await linkNow(attachment)
-    if (href) linked.push([name, href])
-    else missed.push(name)
+    if (!href) { missed.push(name); continue }
+    links[name] = href
+    if (typeof attachment.mime === 'string') types[name] = attachment.mime
   }
-  // The files come to the page together, addresses first, and then what did not come: one handed
-  // over alone has the page ask the person for the rest while they are on their way.
-  const { files, failed } = await bring(pairs.filter(([name]) => !plays(name)))
-  if (linked.length) toPage({ type: 'links', links: Object.fromEntries(linked) })
-  if (files.length) toPage({ type: 'files', files })
-  for (const name of [...missed, ...failed]) toPage({ type: 'failed', name })
-  // What each file there weighs, from the answer's head, the request dropped before its body comes:
-  // the page then opens a tab at once for a package the chat could not save.
-  const sizes = Object.fromEntries((await Promise.all(linked.map(async ([name, href]) => [name, await sizeOf(href)]))).filter(([, bytes]) => bytes))
-  if (Object.keys(sizes).length) toPage({ type: 'links', links: Object.fromEntries(linked), sizes })
-}
-async function sizeOf(href) {
-  const dropped = new AbortController()
-  try {
-    const response = await fetch(href, { signal: dropped.signal })
-    const total = Number(response.headers.get('content-length')) || 0
-    dropped.abort()
-    return total
-  } catch { return 0 }
+  if (Object.keys(links).length) toPage({ type: 'links', links, types })
+  for (const name of missed) toPage({ type: 'failed', name })
 }
 
-// Whole files, one after another, each counted for the page as it comes. Kept by the browser as a
-// Blob, which it may hold on disk: never in this script's own memory. One that does not come is named.
-const fetching = new Set()
-async function bring(pairs) {
-  const files = []
-  const failed = []
-  const stop = new AbortController()
-  fetching.add(stop)
-  for (const [index, [name, attachment]] of pairs.entries()) {
-    const file = await bringOne(name, attachment, index + 1, pairs.length, stop)
-    if (stop.signal.aborted) return { files: [], failed: [] }
-    if (file) files.push(file)
-    else failed.push(name)
-  }
-  fetching.delete(stop)
-  return { files, failed }
-}
-async function bringOne(name, attachment, index, count, stop, again = false) {
-  try {
-    const href = await linkNow(attachment)
-    if (!href) throw new Error('no address')
-    const response = await fetch(href, { signal: stop.signal })
-    if (!response.ok || !response.body) throw new Error(`status ${response.status}`)
-    const total = Number(response.headers.get('content-length')) || 0
-    let seen = 0
-    let last = 0
-    const counted = response.body.pipeThrough(new TransformStream({ transform(chunk, controller) {
-      seen += chunk.byteLength
-      const now = performance.now()
-      if (now - last > 150) { last = now; toPage({ type: 'progress', name, received: seen, total, index, count }) }
-      controller.enqueue(chunk)
-    } }))
-    const blob = await new Response(counted, { headers: { 'content-type': response.headers.get('content-type') ?? '' } }).blob()
-    toPage({ type: 'progress', name, received: blob.size, total: total || blob.size, index, count })
-    return new File([blob], name, { type: attachment.mime ?? blob.type })
-  } catch {
-    // Once more with a new address: the first may have run out. Not where the fetch was given up.
-    if (!again && !stop.signal.aborted) return bringOne(name, attachment, index, count, stop, true)
-    return null
-  }
-}
-
-// What the play page says from inside the frame: its height, what it needs, the package it
-// built, and what it asks the chat to do.
+// What the play page says from inside the frame: its height, what it needs, and what it asks
+// the chat to do.
 window.addEventListener('message', (event) => {
   const message = event.data
   if (event.source !== frame.contentWindow || event.origin !== SITE || message?.source !== 'h5p-play') return
@@ -359,17 +304,9 @@ window.addEventListener('message', (event) => {
     needed = message.names.filter((name) => typeof name === 'string')
     void answer()
   } else if (message.type === 'needs-bytes') {
-    // A download of files that play from their addresses: their bytes, brought whole this time.
+    // A download of files that play from their addresses, which run out: a new address for each.
     const names = Array.isArray(message.names) ? message.names.filter((name) => typeof name === 'string') : []
-    const pairs = names.filter((name) => byName.has(name)).map((name) => [name, byName.get(name)])
-    void bring(pairs).then(({ files, failed }) => {
-      if (files.length) toPage({ type: 'files', files })
-      for (const name of failed) toPage({ type: 'failed', name })
-    })
-  } else if (message.type === 'built') {
-    // The package is here: a file still on its way from the chat for it is not needed.
-    for (const stop of fetching) stop.abort()
-    fetching.clear()
+    void give(names.filter((name) => byName.has(name)).map((name) => [name, byName.get(name)]))
   } else if (message.type === 'save') {
     void save(message.file, message.id)
   } else if (message.type === 'open') {

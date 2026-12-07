@@ -114,9 +114,10 @@ describe('the app server', () => {
     expect(`${client.getInstructions()}${play.description}${source.description}`).not.toContain('sourceJson')
     expect(play._meta).toMatchObject({ 'openai/fileParams': ['files'], 'openai/outputTemplate': expect.stringMatching(/^ui:\/\/h5p-play\/card-[0-9a-f]{12}\.html$/) })
     expect((play._meta as any).ui.resourceUri).toBe(play._meta!['openai/outputTemplate'])
-    // Neither tool keeps or changes anything.
-    // Each hint is said: a directory's review asks for all three on every tool.
-    for (const tool of tools) expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false })
+    // Neither tool keeps or changes anything, and each hint is said, as a directory's review asks.
+    // The list is the pack's own; an activity may show what is at any web address.
+    expect(tools.find((tool) => tool.name === 'h5p_types')!.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false })
+    expect(play.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: true })
   })
 
   it('serves one card, which frames the site and nothing else, and calls no tool', async () => {
@@ -140,9 +141,10 @@ describe('the app server', () => {
     // The build page beside the play page is on the same site: no other site may be opened.
     expect(card.text).toContain(`const BUILD = '${origin}'`)
     expect(card._meta['openai/widgetCSP']).toMatchObject({ frame_domains: [origin], redirect_domains: [origin] })
-    // It asks the chat's file store, and no address of ours.
-    expect(card._meta.ui.csp.connectDomains).toEqual(card._meta['openai/widgetCSP'].connect_domains)
-    expect(card._meta.ui.csp.connectDomains.join(' ')).not.toMatch(/missing-elements|localhost|127\.0\.0\.1/)
+    // It fetches from nowhere, in both forms of the policy: the page it frames fetches the files.
+    expect(card._meta.ui.csp).toMatchObject({ connectDomains: [], resourceDomains: [] })
+    expect(card._meta['openai/widgetCSP']).toMatchObject({ connect_domains: [], resource_domains: [] })
+    expect(card.text).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/)
     // It sends nothing back to this server: no tool is called from it, and nothing is reported.
     expect(card.text).not.toMatch(/callTool|h5p_card_log|Test report|console\./)
     // A card that changed has another address, which a chat keeps it by; the same card, the same.

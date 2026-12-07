@@ -115,6 +115,13 @@ let savingOnly = carried.save && window.parent === window
 let closing: ReturnType<typeof setInterval> | undefined
 /** Shows the question for the person's files a moment late, where the parent may bring them first. */
 let askTimer: ReturnType<typeof setTimeout> | undefined
+/** The type the parent said of each file it gave an address for, by name: a store may say none. */
+const typeAt = new Map<string, string>()
+/** The fetches of what the parent gave addresses for, one after another, and how many are not done. */
+let given: Promise<void> = Promise.resolve()
+let givenLeft = 0
+/** Whether the parent said meanwhile that a file has no address: said once those fetches are done. */
+let failedMeanwhile = false
 
 const framed = window.parent !== window
 if (!framed) document.documentElement.dataset.standalone = ''
@@ -418,8 +425,8 @@ function saveDone(ok: boolean): void {
   handedTimer = setTimeout(() => { keepBox.hidden = true }, 8000)
 }
 
-/** Download of a preview: the parent is asked for the bytes it plays from addresses, shown coming
- * while the activity plays on. Files here already are built from at once. */
+/** Download of a preview: its files are fetched whole, shown coming while the activity plays on,
+ * from a new address the parent is asked for, as the first may have run out. Files here already are built from at once. */
 function fetchToKeep(): void {
   keeping = true
   if (packing) return preparing(`Building the .h5p with your ${previewedAs()} in it…`, false)
@@ -432,40 +439,83 @@ function fetchToKeep(): void {
   else void fetchFiles()
 }
 
-/**
- * Files fetched by this page from their addresses, by their paths in the source, counted as they
- * come, ten times a second at most. The browser keeps each as a Blob, which it may hold on disk.
- */
+/** One file fetched by this page from its address, counted as it comes, ten times a second at
+ * most. The browser keeps it as a Blob, which it may hold on disk. */
+async function fetchedOne(name: string, address: string, signal: AbortSignal, count: (received: number, total: number) => void): Promise<File> {
+  const response = await fetch(address, { signal })
+  if (!response.ok || !response.body) throw new Error(`the chat answered ${response.status}`)
+  const total = Number(response.headers.get('content-length')) || 0
+  let received = 0
+  let shown = 0
+  const counted = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      received += chunk.byteLength
+      if (performance.now() - shown > 100) { shown = performance.now(); count(received, total) }
+      controller.enqueue(chunk)
+    },
+  }))
+  return new File([await new Response(counted).blob()], name, { type: typeAt.get(name) ?? response.headers.get('content-type') ?? '' })
+}
+
+/** Files fetched by this page from their addresses, by their paths in the source, one after another. */
 async function fetched(from: Record<string, string>, signal: AbortSignal, count: (name: string, received: number, total: number, index: number, of: number) => void): Promise<File[]> {
   const files: File[] = []
   const entries = Object.entries(from)
   for (const [index, [path, address]] of entries.entries()) {
-    const response = await fetch(address, { signal })
-    if (!response.ok || !response.body) throw new Error(`the chat answered ${response.status}`)
-    const total = Number(response.headers.get('content-length')) || 0
-    let received = 0
-    let shown = 0
-    const counted = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        received += chunk.byteLength
-        if (performance.now() - shown > 100) { shown = performance.now(); count(baseName(path), received, total, index + 1, entries.length) }
-        controller.enqueue(chunk)
-      },
-    }))
-    files.push(new File([await new Response(counted).blob()], baseName(path), { type: response.headers.get('content-type') ?? '' }))
+    files.push(await fetchedOne(baseName(path), address, signal, (received, total) => count(baseName(path), received, total, index + 1, entries.length)))
   }
   return files
 }
 
+/**
+ * Files the parent gave addresses for that play from none, as a picture, whose size is read:
+ * fetched here, one after another, and built from together. One that does not come is asked for.
+ */
+async function fetchGiven(from: [string, string][]): Promise<void> {
+  const got = await givenFiles(from).finally(() => { givenLeft-- })
+  if (!got) return
+  if (got.files.length) take(got.files)
+  // None came and none failed: what plays from an address may be all that was waited for.
+  else if (!got.missed) void play()
+  if (givenLeft || (!got.missed && !failedMeanwhile)) return
+  failedMeanwhile = false
+  failed()
+}
+
+/** Those files, and whether one did not come; `null` where the fetch was stopped or is not needed. */
+async function givenFiles(from: [string, string][]): Promise<{ files: File[], missed: boolean } | null> {
+  // Built meanwhile, from files the person chose: nothing more is needed.
+  if (whole || packing) return null
+  const stop = fetchStop = new AbortController()
+  const files: File[] = []
+  let missed = false
+  for (const [index, [name, address]] of from.entries()) {
+    const count = (received: number, total: number): void => fetching(name, received, total, index + 1, from.length)
+    const one = (): Promise<File> => fetchedOne(name, address, stop.signal, count)
+    try {
+      // Once more where it broke off: the address is new, so a slip of the network's is likelier.
+      const file = await one().catch((error: unknown) => stop.signal.aborted ? Promise.reject(error) : one())
+      count(file.size, file.size)
+      files.push(file)
+    } catch {
+      if (stop.signal.aborted) return null
+      missed = true
+    }
+  }
+  return stop.signal.aborted ? null : { files, missed }
+}
+
 /** The files of a preview fetched by this page, where no parent holds them: from the addresses it plays from. */
 async function fetchFiles(): Promise<void> {
+  // Addresses given since, as for Try again, replace a fetch still on its way, which then says nothing.
+  fetchStop?.abort()
   const stop = fetchStop = new AbortController()
   try {
     const files = await fetched(Object.fromEntries(previewed.map((path) => [path, shownFrom[path] ?? ''])), stop.signal, keepCount)
     if (stop.signal.aborted) return
     take(files)
   } catch (error) {
-    // Stopped for a file the person chose: that one is built from.
+    // Stopped for a file the person chose, or for newer addresses: those are built from.
     if (stop.signal.aborted) return
     notBrought(error instanceof Error ? error.message : String(error))
   }
@@ -487,6 +537,8 @@ function notBrought(why = ''): void {
  * for a file the build waits on, the person is asked for it, with the reason. */
 function failed(): void {
   if (bringing && previewed.length) return notBrought()
+  // The others are on their way: the question waits for them, and is asked once.
+  if (givenLeft) return void (failedMeanwhile = true)
   const waiting = main.dataset.state === 'fetching' || main.dataset.state === 'asking' || askTimer !== undefined
   if (!waiting || whole || packing) return
   const { missing } = linksFor(filesFor(wanted).missing)
@@ -649,6 +701,8 @@ async function play(): Promise<void> {
       about(result.manifest.title, result.builtWith, `${previewedAs() === 'files' ? 'its files play' : `its ${previewedAs()} plays`} from the chat`)
     } else {
       whole = true
+      // A file still on its way for it is not needed.
+      fetchStop?.abort()
       kept = file
       packageUrl = URL.createObjectURL(result.blob)
       download.href = packageUrl
@@ -805,6 +859,9 @@ main.addEventListener('drop', (event) => {
   take([...event.dataTransfer.files], true)
 })
 
+/** What a message gives by name, where it gives it. */
+const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {}
+
 /** A count of bytes as a message gives it: a number that is one, and not below nothing. */
 const amount = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 
@@ -822,17 +879,63 @@ function takeLinks(given: Record<string, unknown>, sizes: Record<string, unknown
     links.set(baseName(name), address)
     added = true
   }
-  if (added && !previewed.length && filesFor(wanted).missing.length) void play()
+  // While files the parent gave addresses for are fetched, the build waits for them.
+  if (added && !previewed.length && !givenLeft && filesFor(wanted).missing.length) void play()
 }
 
-// From the frame's parent: the files, how much of one has come, the chat's theme, whether it saves
-// files or opens links, how a save went, and a file that did not come.
+/** What the file at an address weighs, from the answer's head, the request dropped before its body:
+ * Download then opens a tab at once for a package the parent could not save. */
+async function weigh(address: string): Promise<void> {
+  const dropped = new AbortController()
+  try {
+    const response = await fetch(address, { signal: dropped.signal })
+    const total = Number(response.headers.get('content-length')) || 0
+    dropped.abort()
+    if (total) sizeAt.set(address, total)
+  } catch { /* not known: Download fetches and finds out */ }
+}
+
+/**
+ * The addresses the parent gives for the person's files, asked of the chat. This page fetches from
+ * them, never the parent: a card's policy then names no store, which a chat may move.
+ */
+function fromParent(addresses: Record<string, unknown>, sizes: Record<string, unknown>, types: Record<string, unknown>): void {
+  const valid = Object.entries(addresses).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && /^https?:\/\//i.test(entry[1]) && URL.canParse(entry[1]))
+  for (const [name] of valid) if (typeof types[name] === 'string') typeAt.set(baseName(name), types[name])
+  const plays = valid.filter(([name]) => playable(name))
+  // Download asked for the bytes of what plays from an address: fetched from the new one. An earlier
+  // card's report of sizes is no new address: that card brings the bytes, as its files.
+  if (bringing && previewed.length) {
+    const report = Object.keys(sizes).length > 0
+    for (const [name, address] of plays) {
+      const size = amount(sizes[name]) ?? sizeAt.get(links.get(baseName(name)) ?? '')
+      if (size !== undefined) sizeAt.set(address, size)
+      if (!report) links.set(baseName(name), address)
+    }
+    if (report) return
+    shownFrom = { ...shownFrom, ...linksFor(previewed).linked }
+    return void fetchFiles()
+  }
+  // A picture never plays from an address: one still missing is fetched whole, after those before it.
+  const missing = new Set(filesFor(wanted).missing.map(baseName))
+  const toFetch = valid.filter(([name]) => !playable(name) && missing.has(baseName(name))).map(([name, address]): [string, string] => [baseName(name), address])
+  if (toFetch.length) {
+    givenLeft++
+    // What one fetch throws does not stop the next.
+    given = given.then(() => fetchGiven(toFetch)).catch(() => {})
+  }
+  takeLinks(Object.fromEntries(plays), sizes)
+  for (const [, address] of plays) if (!sizeAt.has(address)) void weigh(address)
+}
+
+// From the frame's parent: the files' addresses, the theme, what the chat saves and opens, and how a
+// save went. An earlier card, which a chat's old reply keeps, sends the files and how much has come.
 window.addEventListener('message', (event) => {
   if (!framed || event.source !== window.parent) return
-  const message = event.data as { source?: unknown, type?: unknown, files?: unknown, links?: unknown, sizes?: unknown, name?: unknown, received?: unknown, total?: unknown, index?: unknown, count?: unknown, theme?: unknown, max?: unknown, id?: unknown, ok?: unknown } | null
+  const message = event.data as { source?: unknown, type?: unknown, files?: unknown, links?: unknown, sizes?: unknown, types?: unknown, name?: unknown, received?: unknown, total?: unknown, index?: unknown, count?: unknown, theme?: unknown, max?: unknown, id?: unknown, ok?: unknown } | null
   if (message?.source !== 'h5p-play-host') return
   if (message.type === 'files' && Array.isArray(message.files)) take(message.files.filter((file): file is File => file instanceof File))
-  else if (message.type === 'links' && message.links && typeof message.links === 'object') takeLinks(message.links as Record<string, unknown>, message.sizes && typeof message.sizes === 'object' ? message.sizes as Record<string, unknown> : {})
+  else if (message.type === 'links' && message.links && typeof message.links === 'object') fromParent(message.links as Record<string, unknown>, record(message.sizes), record(message.types))
   else if (message.type === 'failed') failed()
   else if (message.type === 'saves') hostSaves = amount(message.max) ?? Infinity
   else if (message.type === 'opens') hostOpens = true
