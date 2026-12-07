@@ -31,7 +31,7 @@ const INSTRUCTIONS = `Makes an H5P activity and plays it in the chat, built in t
 1. The content type is chosen with the person: where their request names none, ask which, and ask nothing else. h5p_types with no type lists them.
 2. Call h5p_types with the type and write the source from its notes, example and fields: only what differs from the defaults.
 3. Call h5p_play with the source. Where it lists problems, fix each at its path and call it again.
-Files in this chat that the activity uses (videos, recordings, pictures), whether the person attached them or you made them, in this message or earlier: name each in the source by its file name, and pass every one of them in files, however many. A picture from your image tool is passed as it is: never redraw one another way to pass it. Do not open, read or analyse them yourself, with code or otherwise: pass them as they are, since nothing here needs what is in them.
+Files in this chat that the activity uses (videos, recordings, pictures), whether the person attached them or you made them, in this message or earlier: name each in the source by its file name, and pass every one of them in files, however many. A picture from your image tool is passed as it is: never redraw one another way to pass it. Each goes by the file id it has in this chat, as attached or made here: an id it has anywhere else, as in ChatGPT's Library, gets the card no file. Do not open, read or analyse them yourself, with code or otherwise: pass them as they are, since nothing here needs what is in them.
 The author and the licence are what the person gave; otherwise the name you know them by, or "Unknown", and the licence "U".
 The card has the download of the .h5p file: give no link of your own, only an address h5p_play's answer gives.`
 
@@ -43,7 +43,7 @@ const PLAY = `Checks an H5P activity's source and plays the activity in the chat
  */
 const FILES = {
   type: 'array',
-  description: 'Every file in the chat that the source names (videos, recordings, pictures), attached by the person or made by you, in this message or earlier: give each one itself, by its file id. Leave it out where there is none.',
+  description: 'Every file in the chat that the source names (videos, recordings, pictures), attached by the person or made by you, in this message or earlier: give each one itself, by the file id it has in this chat, never one it has elsewhere, as in the Library of ChatGPT. Leave it out where there is none.',
   items: {
     type: 'object',
     properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },

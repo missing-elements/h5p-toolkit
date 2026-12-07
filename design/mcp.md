@@ -172,7 +172,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
   Python, crudely, and said so only when asked; asked again, it passed its image tool's picture
   itself (2026-12-06). So the instructions say to pass such a picture as it is, never redrawn: with
   that line, a new chat asked for three cards with pictures passed its image tool's three, and the
-  card played them (2026-12-06).
+  card played them (2026-12-06). A file goes by the id it has in the chat: ChatGPT passed three
+  pictures by ids they had in its Library, by its own account, and the chat gave the card no
+  address for them; told so, it passed the attachments' ids and the card played them (2026-12-07).
 - **A chat that drops fields of `source` sends the source as text** (#346). Gemini's web app
   showed a call whose source had its `type` and `title`, and the server got one with neither, the
   other fields there (2026-12-03); why is not known. `sourceJson` takes the whole source as JSON
