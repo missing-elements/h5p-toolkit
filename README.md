@@ -1,13 +1,13 @@
 # H5P Toolkit
 
-Play, build, check and package [H5P](https://h5p.org) content without an H5P server.
+Play, build, check and package H5P content right in your browser, no H5P server needed.
 
-![A course presentation playing in the h5p-player element: a question answered, then words dragged into a sentence, from one .h5p file on a static host](docs/media/player.webp)
-
-H5P is an open-source framework for interactive learning content (quizzes, interactive videos,
+[H5P](https://h5p.org) is an open-source framework for interactive learning content (quizzes, interactive videos,
 presentations), shipped as `.h5p` files. Playing one usually takes Moodle, WordPress or Drupal with
 the H5P plugin, an h5p.com account, or Lumi on a desktop. This toolkit does those jobs with static
-files on your own site, command-line tools on your computer, and skills for your AI agent.
+files on your own site, command-line tools on your computer, skills for your AI agent or MCP for your AI chat.
+
+![A course presentation playing in the h5p-player element: a question answered, then words dragged into a sentence, from one .h5p file on a static host](docs/media/player.webp)
 
 <!-- Each card is a table floated left: in a row on a wide screen, stacked on a phone. The 1 px
      image between two is the gap, as GitHub pads an image floated left 20 px on its right. -->
