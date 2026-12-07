@@ -301,6 +301,14 @@ results either: the player raises xAPI events, and your page decides where they 
   [Troubleshooting](docs/troubleshooting.md) ·
   [Single-worker hosts and upgrades](docs/single-worker.md) ·
   [Coming from h5p-standalone](docs/h5p-standalone.md)
+- **Frameworks:** [React](docs/frameworks/react.md) ·
+  [Next.js](docs/frameworks/nextjs.md) ·
+  [Vue](docs/frameworks/vue.md) ·
+  [Nuxt](docs/frameworks/nuxt.md) ·
+  [SvelteKit](docs/frameworks/sveltekit.md) ·
+  [Angular](docs/frameworks/angular.md) ·
+  [Astro](docs/frameworks/astro.md) ·
+  [WordPress](docs/frameworks/wordpress.md)
 - **`.h5p` packages:** [Libraries](docs/libraries.md) ·
   [Packages you did not make](docs/untrusted.md) ·
   [Video that cannot stream](docs/streaming-video.md) ·

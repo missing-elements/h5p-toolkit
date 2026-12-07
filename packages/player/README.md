@@ -91,6 +91,14 @@ A trusted package, and a library bundle, are read only from the origin their add
   [Troubleshooting](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/troubleshooting.md) ·
   [Single-worker hosts and upgrades](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/single-worker.md) ·
   [Coming from h5p-standalone](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/h5p-standalone.md)
+- **Frameworks:** [React](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/react.md) ·
+  [Next.js](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/nextjs.md) ·
+  [Vue](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/vue.md) ·
+  [Nuxt](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/nuxt.md) ·
+  [SvelteKit](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/sveltekit.md) ·
+  [Angular](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/angular.md) ·
+  [Astro](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/astro.md) ·
+  [WordPress](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/frameworks/wordpress.md)
 - **Packages:** [Libraries](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/libraries.md) ·
   [Packages you did not make](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/untrusted.md) ·
   [Video that cannot stream](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/streaming-video.md) ·
