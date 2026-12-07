@@ -37,6 +37,7 @@ const elsewhereCopy = $<HTMLButtonElement>('elsewhere-copy')
 const errorTitle = $('error-title')
 const errorText = $('error-text')
 const fix = $<HTMLAnchorElement>('fix')
+const chatAsk = $<HTMLButtonElement>('ask')
 const playerBox = $('player-box')
 const title = $('title')
 const meta = $('meta')
@@ -47,6 +48,7 @@ const keepLabel = $('keep-label')
 const keepProgress = $('keep-progress')
 const keepBar = $('keep-bar')
 const keepInstead = $<HTMLButtonElement>('keep-instead')
+const keepAsk = $<HTMLButtonElement>('keep-ask')
 const announcer = document.querySelector<HTMLElement>('[data-status="page"]')
 const edit = $<HTMLAnchorElement>('edit')
 const player = $('player') as HTMLElementTagNameMap['h5p-player']
@@ -94,6 +96,15 @@ let handedId = 0
 let handedTimer: ReturnType<typeof setTimeout> | undefined
 /** Whether the parent opens links itself, where a press on one of this page's opens nothing. */
 let hostOpens = false
+/** Whether the parent asks the chat to fix what a build with the files found, on a press here. */
+let hostAsks = false
+/** Those problems, in the build's words, or none; and the number of the last asking, which the parent's word on it carries. */
+let toFix = ''
+let askedId = 0
+/** The asking whose answer is awaited, or 0: a build begun since leaves an earlier one's answer unheard. */
+let awaited = 0
+/** The way on without the chat, said again where it took no asking. */
+let saidBefore = ''
 /** The address each file of the preview plays from, by its path in the source, and the sizes the parent gave, by address. */
 let shownFrom: Record<string, string> = {}
 const sizeAt = new Map<string, number>()
@@ -151,15 +162,59 @@ function busy(text: string): void {
   show('building', text)
 }
 
-/** A problem, in a heading and a line, with the build page to fix it in where that helps. */
-function fail(heading: string, text: string, fixable = false): void {
+/** A problem, in a heading and a line, with the build page to fix it in where that helps, and
+ * the chat to ask where the problems are the source's and the parent passes them on. */
+function fail(heading: string, text: string, fixable = false, problems = ''): void {
   errorTitle.textContent = heading
   errorText.textContent = text
   // Whatever was built does not play: files that come now are built from again.
   whole = false
   fix.hidden = !fixable
+  toFix = problems
+  saidBefore = 'Or open the build page to see and fix what is wrong.'
+  offerChat()
   // The headings above end in no full stop, and a message from elsewhere may be empty.
   show('error', text ? `${heading}. ${text}` : `${heading}.`)
+}
+
+/** The button that asks the chat, in the error's box or under the stage: there for a source's
+ * problems, where the parent asks. The build page's is the plain one beside it. */
+function offerChat(): void {
+  const there = hostAsks && toFix !== ''
+  chatAsk.hidden = keepAsk.hidden = !there
+  chatAsk.disabled = keepAsk.disabled = false
+  fix.classList.toggle('button-solid', !there)
+}
+
+/** What is said of the asking, where its button is: in the error's box, or in the row under the stage. */
+function ofChat(text: string): void {
+  if (main.dataset.state !== 'error') {
+    keepLabel.textContent = text
+    return announce(text)
+  }
+  errorText.textContent = text
+  show('error', `${errorTitle.textContent}. ${text}`)
+}
+
+/** The chat is asked to fix the problems, by the parent, which says how that went. */
+function askChat(): void {
+  if (!toFix || chatAsk.disabled) return
+  chatAsk.disabled = keepAsk.disabled = true
+  // Named for the chat, which may hold several activities.
+  const { title: named } = (source ?? {}) as { title?: unknown }
+  awaited = ++askedId
+  toParent({ type: 'ask', id: awaited, text: toFix, title: typeof named === 'string' ? named : '' })
+  ofChat('Asking the chat to fix it…')
+}
+
+/** How the asking went. Asked, the chat answers in a reply of its own, with the activity again; a
+ * chat still writing its reply may take no message, so a no leaves the button for another press. */
+function chatAsked(ok: boolean): void {
+  awaited = 0
+  chatAsk.hidden = keepAsk.hidden = ok
+  chatAsk.disabled = keepAsk.disabled = false
+  fix.classList.toggle('button-solid', ok)
+  ofChat(ok ? 'The chat was asked to fix it. The activity comes again in its reply.' : `The chat did not take the request: try again once its reply is done. ${saidBefore}`)
 }
 
 /**
@@ -346,6 +401,7 @@ const previewedAs = (): string => previewed.length === 1 ? called(previewed[0]!)
 function preparing(text: string, choice: boolean): void {
   keepBox.hidden = false
   keepInstead.hidden = !choice
+  keepAsk.hidden = true
   keepLabel.textContent = text
   keepProgress.hidden = false
   keepProgress.dataset.indeterminate = ''
@@ -358,6 +414,7 @@ function preparing(text: string, choice: boolean): void {
 function saying(text: string, { busy = false } = {}): void {
   keepBox.hidden = false
   keepInstead.hidden = true
+  keepAsk.hidden = true
   keepLabel.textContent = text
   keepProgress.hidden = !busy
   if (busy) {
@@ -630,6 +687,9 @@ async function keep(): Promise<void> {
   }
   packing = true
   bringing = false
+  // What an earlier build found is not this one's to ask of, nor is the answer to an asking about it.
+  toFix = ''
+  awaited = 0
   fetchStop?.abort()
   if (keeping) preparing(`Building the .h5p with your ${previewedAs()} in it…`, false)
   try {
@@ -665,6 +725,10 @@ async function keep(): Promise<void> {
     keepInstead.hidden = false
     keepProgress.hidden = true
     keepLabel.textContent = text
+    // Problems of the source's, which only this build, with the files, could find: the chat's to fix.
+    toFix = error instanceof SourceError ? error.message : ''
+    saidBefore = text
+    offerChat()
     download.removeAttribute('aria-disabled')
     downloadLabel.textContent = 'Try again'
     announce(text)
@@ -677,6 +741,8 @@ async function play(): Promise<void> {
   const build = ++builds
   clearTimeout(askTimer)
   askTimer = undefined
+  toFix = ''
+  awaited = 0
   const found = filesFor(wanted)
   const { linked, missing } = linksFor(found.missing)
   if (missing.length) return ask(missing)
@@ -719,7 +785,8 @@ async function play(): Promise<void> {
     if (build !== builds) return
     if (error instanceof SourceError) {
       const count = (error as SourceError & { problems: Problem[] }).problems.length
-      return fail(`The activity has ${count} problem${count === 1 ? '' : 's'}`, `Open it in the build page to see and fix ${count === 1 ? 'it' : 'them'}.`, true)
+      const them = count === 1 ? 'it' : 'them'
+      return fail(`The activity has ${count} problem${count === 1 ? '' : 's'}`, hostAsks ? `Ask the chat to fix ${them}, or open the build page to see ${them}.` : `Open it in the build page to see and fix ${them}.`, true, error.message)
     }
     // A pack that could not open is opened again at the next build.
     opened = null
@@ -798,6 +865,8 @@ savedPlay.addEventListener('click', () => {
 choose.addEventListener('click', () => filesInput.click())
 instead.addEventListener('click', () => filesInput.click())
 keepInstead.addEventListener('click', () => filesInput.click())
+chatAsk.addEventListener('click', askChat)
+keepAsk.addEventListener('click', askChat)
 // Download: of a preview, fetches the files first; of a package, a link, or the package handed to
 // a parent that saves files, where it is within what that parent saves.
 download.addEventListener('click', (event) => {
@@ -939,6 +1008,10 @@ window.addEventListener('message', (event) => {
   else if (message.type === 'failed') failed()
   else if (message.type === 'saves') hostSaves = amount(message.max) ?? Infinity
   else if (message.type === 'opens') hostOpens = true
+  else if (message.type === 'asks') {
+    hostAsks = true
+    if (toFix) offerChat()
+  } else if (message.type === 'asked' && awaited && message.id === awaited && typeof message.ok === 'boolean') chatAsked(message.ok)
   else if (message.type === 'saved' && handedId && message.id === handedId && typeof message.ok === 'boolean' && (handed || message.ok)) saveDone(message.ok)
   else if (message.type === 'progress' && amount(message.received) !== null) fetching(typeof message.name === 'string' ? message.name : '', amount(message.received)!, amount(message.total) ?? 0, amount(message.index) || 1, amount(message.count) || 1)
   else if (message.type === 'theme' && (message.theme === 'light' || message.theme === 'dark')) document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!.content = message.theme

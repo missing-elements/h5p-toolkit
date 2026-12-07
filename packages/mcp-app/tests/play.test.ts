@@ -17,6 +17,8 @@ const QUIZ = { ...META, type: 'H5P.TrueFalse', title: 'Boiling point', params: {
 const PICTURE = { ...META, type: 'H5P.Column', title: 'One picture', params: { content: [{ content: { library: 'H5P.Image', params: { file: { path: 'photo.png' }, alt: 'A dot' } } }] } }
 const VIDEO = { ...META, type: 'H5P.Column', title: 'One clip', params: { content: [{ content: { library: 'H5P.Video', params: { sources: { path: 'clip.mp4' } } } }] } }
 /** A picture of one pixel, which the build reads the size of. */
+/** A question 20 s into a video of 10 s, which only a build with the video in it can find. */
+const LATE = { ...META, type: 'H5P.InteractiveVideo', title: 'A question too late', params: { interactiveVideo: { video: { files: [{ path: 'clip.mp4' }] }, assets: { interactions: [{ duration: { from: 20, to: 30 }, pause: true, label: 'Question', action: { library: 'H5P.TrueFalse', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } } }] } } } }
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 /** The stand-in chat's store, readable from any site as ChatGPT's is: what it holds, and what it was asked. */
 const HELD: Record<string, Uint8Array> = { 'photo.png': Buffer.from(PNG, 'base64'), 'clip.mp4': mp4(true, { seconds: 10 }) }
@@ -243,6 +245,87 @@ describe('the play page', () => {
       await played.click('#download')
       await page.waitForFunction('window.heard.some((message) => message.type === "built")', undefined, { timeout: 90_000 })
       expect(asked.some((address) => address.includes('sized'))).toBe(false)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('framed, offers the chat for a problem its build finds with the file, and asks it on a press', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = `<!doctype html><iframe src="${link(LATE)}" style="width:800px;height:600px"></iframe><script>
+          window.heard = []
+          let said = false
+          addEventListener('message', async (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            window.heard.push({ type: event.data.type, state: event.data.state, text: event.data.text, title: event.data.title })
+            const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
+            if (!said) { said = true; tell({ type: 'asks' }) }
+            if (event.data.type === 'needs-files') tell({ type: 'files', files: [new File([await (await fetch('/store/clip.mp4')).blob()], 'clip.mp4', { type: 'video/mp4' })] })
+            if (event.data.type === 'ask') tell({ type: 'asked', id: event.data.id, ok: true })
+          })
+        </script>`
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "error")', undefined, { timeout: 90_000 })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      expect(await played.textContent('#error-title')).toBe('The activity has 1 problem')
+      expect(await played.textContent('#error-text')).toBe('Ask the chat to fix it, or open the build page to see it.')
+      await played.click('#ask')
+      await page.waitForFunction('window.heard.some((message) => message.type === "ask")')
+      const heard = await page.evaluate('window.heard') as { type: string, text?: string, title?: string }[]
+      expect(heard.find((message) => message.type === 'ask')!.title).toBe(LATE.title)
+      // The build's own words, as the server's check says a problem: the path, and what is wrong there.
+      expect(heard.find((message) => message.type === 'ask')!.text).toBe('The source has 1 problem:\n  params.interactiveVideo.assets.interactions[0].duration: runs from 20 to 30 s, and the video ends at 10 s: Interactive Video plays it from 0 to 10 s instead, so end it by 10 s')
+      await played.waitForSelector('#ask', { state: 'hidden' })
+      expect(await played.textContent('#error-text')).toBe('The chat was asked to fix it. The activity comes again in its reply.')
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('framed, offers the chat where Download\'s build finds the problem, asks again where the chat took none, and hears no answer to an asking from before another build', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = `<!doctype html><iframe src="${link(LATE)}" style="width:800px;height:600px"></iframe><script>
+          window.heard = []
+          let said = false
+          let times = 0
+          addEventListener('message', (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            window.heard.push({ type: event.data.type, state: event.data.state })
+            const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
+            if (!said) { said = true; tell({ type: 'asks' }) }
+            if (event.data.type === 'needs-files' || event.data.type === 'needs-bytes') tell({ type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4?asked=' + ++times }, types: { 'clip.mp4': 'video/mp4' } })
+            // A chat still writing its reply takes no message: the first asking is refused. The second is
+            // answered late, when the test says, and the third taken.
+            if (event.data.type === 'ask' && event.data.id === 2) window.late = () => tell({ type: 'asked', id: 2, ok: true })
+            else if (event.data.type === 'ask') tell({ type: 'asked', id: event.data.id, ok: event.data.id > 1 })
+          })
+        </script>`
+      await page.goto(CHAT)
+      // The video plays from its address, its length unread: the preview is built and plays.
+      await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.click('#download')
+      await played.waitForSelector('#keep-ask', { timeout: 90_000 })
+      const problem = 'The .h5p could not be built: The source has 1 problem:\n  params.interactiveVideo.assets.interactions[0].duration: runs from 20 to 30 s, and the video ends at 10 s: Interactive Video plays it from 0 to 10 s instead, so end it by 10 s'
+      expect(await played.textContent('#keep-label')).toBe(problem)
+      await played.click('#keep-ask')
+      // Polled from here: the page's policy refuses the eval a waitForFunction polls with.
+      await expect.poll(() => played.textContent('#keep-label')).toBe(`The chat did not take the request: try again once its reply is done. ${problem}`)
+      expect(await played.isEnabled('#keep-ask')).toBe(true)
+      await played.click('#keep-ask')
+      await page.waitForFunction('typeof window.late === "function"')
+      // Download again, before the chat answered: its build finds the problem again, and the answer to the asking before it changes nothing.
+      await played.click('#download')
+      await expect.poll(async () => [await played.textContent('#keep-label'), await played.isHidden('#keep-ask')], { timeout: 90_000 }).toEqual([problem, false])
+      await page.evaluate('window.late()')
+      await page.waitForTimeout(300)
+      expect(await played.textContent('#keep-label')).toBe(problem)
+      expect(await played.isEnabled('#keep-ask')).toBe(true)
+      await played.click('#keep-ask')
+      await played.waitForSelector('#keep-ask', { state: 'hidden' })
+      expect(await played.textContent('#keep-label')).toBe('The chat was asked to fix it. The activity comes again in its reply.')
     } finally {
       await page.close()
     }

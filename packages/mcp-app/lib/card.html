@@ -309,6 +309,8 @@ window.addEventListener('message', (event) => {
     void give(names.filter((name) => byName.has(name)).map((name) => [name, byName.get(name)]))
   } else if (message.type === 'save') {
     void save(message.file, message.id)
+  } else if (message.type === 'ask') {
+    ask(message.text, message.id, message.title)
   } else if (message.type === 'open') {
     open(message.href)
   }
@@ -320,6 +322,7 @@ const MOST = 8 * 1048576
 let capabilities = null
 let saidSaves = false
 let saidOpens = false
+let saidAsks = false
 function sayWhatTheChatDoes() {
   drawTab()
   if (!revealed) return
@@ -330,6 +333,10 @@ function sayWhatTheChatDoes() {
   if (!saidSaves && capabilities?.downloadFile) {
     saidSaves = true
     toPage({ type: 'saves', max: MOST })
+  }
+  if (!saidAsks && (typeof openai()?.sendFollowUpMessage === 'function' || capabilities?.message?.text)) {
+    saidAsks = true
+    toPage({ type: 'asks' })
   }
 }
 // A link of the page's, opened by the chat: an address of the site or of the build page's, and nothing else.
@@ -361,6 +368,25 @@ async function save(file, id) {
   } catch {
     toPage({ type: 'saved', id, ok: false })
   }
+}
+
+// What the page's build found with the person's files, which the server's check reads none of: the
+// chat is asked to fix it, in one message, on the person's press. The page is told how that went.
+const WORDS = 4000
+const asking = new Map()
+function ask(text, id, title) {
+  const told = (ok) => toPage({ type: 'asked', id, ok })
+  if (typeof text !== 'string' || !text.trim()) return told(false)
+  // Named, as a chat may hold several activities; a list cut short says so, or "each" would mean those shown.
+  const named = typeof title === 'string' && title.trim() ? `"${title.trim().slice(0, 120)}"` : 'the activity'
+  const found = text.length > WORDS ? `${text.slice(0, WORDS)}…\n(The list is cut here.)` : text
+  const words = `The card built ${named} in the browser, with its files, and it did not pass. ${found}\nFix each at its path and call h5p_play again. Answer in the language of this chat.`
+  try {
+    if (typeof openai()?.sendFollowUpMessage === 'function') return void Promise.resolve(openai().sendFollowUpMessage({ prompt: words })).then(() => told(true), () => told(false))
+    const request = ++asked
+    asking.set(request, id)
+    toHost({ id: request, method: 'ui/message', params: { role: 'user', content: [{ type: 'text', text: words }] } })
+  } catch { told(false) }
 }
 
 // Before the activity comes, what the chat is doing, not a loader that turns for good (#276): a
@@ -428,6 +454,10 @@ window.addEventListener('message', (event) => {
     const id = saving.get(message.id)
     saving.delete(message.id)
     toPage({ type: 'saved', id, ok: !message.error && message.result?.isError !== true })
+  } else if (asking.has(message.id) && !message.method) {
+    const id = asking.get(message.id)
+    asking.delete(message.id)
+    toPage({ type: 'asked', id, ok: !message.error && message.result?.isError !== true })
   } else if (message.method && message.id !== undefined) {
     // A question of the chat's is answered, with nothing: none is one the card has more to say to.
     toHost({ id: message.id, result: {} })
