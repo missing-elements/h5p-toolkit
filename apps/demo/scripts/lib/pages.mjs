@@ -8,6 +8,7 @@ export const PAGES = [
   { name: 'embed', file: 'embed.html', path: '/embed', indexed: false },
   { name: 'demo', file: 'demo/index.html', path: '/demo/' },
   { name: 'setup', file: 'demo/setup.html', path: '/demo/setup.html' },
+  { name: 'frameworks', file: 'demo/frameworks.html', path: '/demo/frameworks.html' },
   { name: 'compare', file: 'demo/compare.html', path: '/demo/compare.html' },
   { name: 'normalize', file: 'demo/normalize.html', path: '/demo/normalize.html' },
   { name: 'xapi', file: 'demo/xapi.html', path: '/demo/xapi.html' },

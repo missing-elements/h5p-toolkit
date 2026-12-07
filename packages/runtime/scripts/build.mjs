@@ -180,17 +180,26 @@ export async function buildRuntime({ quiet = false } = {}) {
 
   // `index.js`: one static `new URL` per file, the one shape Vite, Rollup and webpack 5 emit as an
   // asset. Generated, as the font list comes from the sheet.
-  const indexPath = resolve(rootDir, 'index.js')
-  const index = indexModule(packageJson.version, manifest.fonts)
-  const currentIndex = (await exists(indexPath)) ? await readFile(indexPath, 'utf8') : ''
-  if (currentIndex !== index) await writeFile(indexPath, index, 'utf8')
+  for (const [name, prefix] of INDEX_MODULES) {
+    const indexPath = resolve(rootDir, name)
+    const index = indexModule(packageJson.version, manifest.fonts, prefix)
+    const currentIndex = (await exists(indexPath)) ? await readFile(indexPath, 'utf8') : ''
+    if (currentIndex !== index) await writeFile(indexPath, index, 'utf8')
+  }
 
   if (!quiet) console.log(`[h5p-runtime] the H5P core from ${coreName}, core API ${core.coreApi}, and the boot script -> dist/`)
   return manifest
 }
 
-function indexModule(version, fonts) {
-  const url = (file) => `unbundled(new URL(${JSON.stringify(`./dist/${file}`)}, import.meta.url).href)`
+// The `webpack` condition's module asks with `-!`, which keeps a host's loaders off each file:
+// Next's CSS loaders emptied `h5p.css` and moved its rules to the host page, the content unstyled.
+const INDEX_MODULES = [
+  ['index.js', ''],
+  ['index.webpack.js', '-!']
+]
+
+function indexModule(version, fonts, prefix) {
+  const url = (file) => `unbundled(new URL(${JSON.stringify(`${prefix}./dist/${file}`)}, import.meta.url).href)`
   return `// Written by scripts/build.mjs. Do not edit; run \`pnpm build\` in packages/runtime.
 /*! @missing-elements/h5p-runtime ${version}. Copyright (c) 2026 missing-elements. GPL-3.0-only (LICENSE in this package). */
 
@@ -199,10 +208,11 @@ function indexModule(version, fonts) {
 const VITE_DEPS = '/node_modules/.vite/deps/'
 const PACKAGE_DIST = '/node_modules/@missing-elements/h5p-runtime/dist/'
 
+// Turbopack gives a path (\`/_next/static/media/…\`), not a URL: resolved, as the frame needs one.
 function unbundled(href) {
-  const url = new URL(href)
+  const url = new URL(href, globalThis.location?.href)
   const at = url.pathname.indexOf(VITE_DEPS)
-  if (at < 0) return href
+  if (at < 0) return url.href
   url.pathname = url.pathname.slice(0, at) + PACKAGE_DIST + url.pathname.slice(at + VITE_DEPS.length).replace(/^dist\\//, '')
   url.search = ''
   return url.href

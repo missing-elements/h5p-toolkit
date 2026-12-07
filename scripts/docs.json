@@ -65,6 +65,12 @@
     "package.json",
     "apps/*/package.json"
   ],
+  "docs/frameworks/": [
+    "packages/player/src/h5p-offline-player.ts",
+    "packages/player/package.json",
+    "packages/runtime/scripts/build.mjs",
+    "packages/runtime/package.json"
+  ],
   "docs/frame-csp.md": [
     "packages/player/src/sw/frame-document.ts"
   ],

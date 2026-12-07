@@ -8,6 +8,13 @@ import { createHighlighter } from 'shiki'
 const LANGUAGES = {
   sh: { shiki: 'shellscript', label: 'Terminal' },
   js: { shiki: 'javascript', label: 'JavaScript' },
+  ts: { shiki: 'typescript', label: 'TypeScript' },
+  tsx: { shiki: 'tsx', label: 'TSX' },
+  vue: { shiki: 'vue', label: 'Vue' },
+  svelte: { shiki: 'svelte', label: 'Svelte' },
+  astro: { shiki: 'astro', label: 'Astro' },
+  php: { shiki: 'php', label: 'PHP' },
+  json: { shiki: 'json', label: 'JSON' },
   html: { shiki: 'html', label: 'HTML' },
   xml: { shiki: 'xml', label: 'XML' },
   text: { shiki: 'text', label: '' }
@@ -17,7 +24,7 @@ const LANGUAGES = {
 const role = (name) => `var(--tk-${name})`
 
 /**
- * The scopes the four grammars give the parts a reader tells apart; a more specific scope wins, as
+ * The scopes the grammars give the parts a reader tells apart; a more specific scope wins, as
  * in any TextMate theme: `punctuation.definition.string` takes the string's colour.
  */
 const THEME = {
@@ -54,7 +61,7 @@ const GROUP = /<div class="code-tabs">([\s\S]*?)<\/div>/g
  */
 export async function highlightCodeBlocks(html) {
   if (!html.includes('<pre class="code"')) return html
-  highlighter ??= createHighlighter({ themes: [THEME], langs: ['shellscript', 'javascript', 'html', 'xml'] })
+  highlighter ??= createHighlighter({ themes: [THEME], langs: Object.values(LANGUAGES).map((language) => language.shiki).filter((name) => name !== 'text') })
   const shiki = await highlighter
   let count = 0
   const nextId = () => `code-${++count}`
