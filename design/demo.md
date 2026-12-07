@@ -29,7 +29,8 @@ file.
   not subject to it; the `<style>` element remains only as the fallback for a browser without
   `adoptedStyleSheets`.
 - **The pages' code is highlighted when they are served or built, with classes.** A page writes
-  `<pre class="code" data-lang="sh|js|html|xml|text">`, with `data-title` for a file name and
+  `<pre class="code" data-lang="…">` (`sh`, `js`, `ts`, `tsx`, `vue`, `svelte`, `astro`, `php`,
+  `json`, `html`, `xml` or `text`), with `data-title` for a file name and
   `<div class="code-tabs">` around blocks that each carry `data-tab` for alternatives (npm, pnpm,
   yarn); `scripts/lib/code-blocks.mjs`, a `transformIndexHtml` hook after the site URL's, turns
   each into a figure with a label, tabs and Copy, highlighted by Shiki. Shiki's own themes put a
