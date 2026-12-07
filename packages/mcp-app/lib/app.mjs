@@ -107,9 +107,6 @@ function drawsCards(capabilities) {
  */
 const handOver = (build, files) => `hand the activity over to be built in the person's browser: the whole source, once, in one json code block, and one line telling them to copy it, open ${build}, choose "Paste your chat's JSON", paste it into the box in place of the sample's, and press Build.${files ? ' Add that the page asks for the files the source names before it builds.' : ''} Give the page's address as it is, with nothing after it.`
 
-/** Where a chat keeps attached files, which the card asks from the person's browser: ChatGPT's, as seen in November 2026. */
-const FILE_HOSTS = ['https://*.blob.core.windows.net', 'https://files.oaiusercontent.com', 'https://*.oaiusercontent.com']
-
 /**
  * The card's own origin in Claude's form (#329): the first 32 hex of the SHA-256 of the connector's
  * address, as configured in Claude, which is the address Claude sends its requests to.
@@ -183,12 +180,12 @@ export async function createApp(options = {}) {
   function forSite(site, connector) {
     const build = fixedBuild ?? `${site}/h5p/build/`
     const card = cardText.replaceAll('__SITE__', site).replaceAll('__BUILD__', new URL(build).origin)
-    // The card's policy: the one site it frames, and the chat's file store, which it asks for the
-    // attached file. Written twice, as the MCP Apps specification places it and as ChatGPT reads it.
+    // The card's policy: the one site it frames, and nowhere to fetch from, as the page fetches
+    // the files. Written twice, as the MCP Apps specification places it and as ChatGPT reads it.
     const policy = {
-      ui: { csp: { frameDomains: [site], connectDomains: FILE_HOSTS, resourceDomains: FILE_HOSTS }, prefersBorder: true },
+      ui: { csp: { frameDomains: [site], connectDomains: [], resourceDomains: [] }, prefersBorder: true },
       ...(domain ? { 'openai/widgetDomain': domain } : {}),
-      'openai/widgetCSP': { frame_domains: [site], connect_domains: FILE_HOSTS, resource_domains: FILE_HOSTS, redirect_domains: [...new Set([site, new URL(build).origin])] },
+      'openai/widgetCSP': { frame_domains: [site], connect_domains: [], resource_domains: [], redirect_domains: [...new Set([site, new URL(build).origin])] },
       'openai/widgetDescription': 'Plays the H5P activity, built in the person\'s browser, with its download.'
     }
     // A chat keeps a card by its address, policy and all, so a card or a policy that changed has
@@ -220,7 +217,8 @@ export async function createApp(options = {}) {
           files: z.unknown().optional().meta(FILES),
           sourceJson: z.unknown().optional().meta(SOURCE_JSON)
         }),
-        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        // Open world: the activity it plays may show a picture or a video from any web address.
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
         _meta: {
           ui: { resourceUri: cardUri },
           'openai/outputTemplate': cardUri,

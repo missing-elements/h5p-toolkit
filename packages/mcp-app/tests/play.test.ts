@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import * as verify from '@missing-elements/h5p-verify'
 import type { Browser } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mp4 } from '../../author/tests/helpers/mp4'
 
 // The play page this package ships, served by its command, in Chromium: as a tab opens it, framed by
 // a page that stands in for the card, and in the card itself (#305).
@@ -14,8 +15,12 @@ const COMMAND = resolve(import.meta.dirname, '../bin/h5p-mcp-app.mjs')
 const META = { language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }] }
 const QUIZ = { ...META, type: 'H5P.TrueFalse', title: 'Boiling point', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } }
 const PICTURE = { ...META, type: 'H5P.Column', title: 'One picture', params: { content: [{ content: { library: 'H5P.Image', params: { file: { path: 'photo.png' }, alt: 'A dot' } } }] } }
+const VIDEO = { ...META, type: 'H5P.Column', title: 'One clip', params: { content: [{ content: { library: 'H5P.Video', params: { sources: { path: 'clip.mp4' } } } }] } }
 /** A picture of one pixel, which the build reads the size of. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+/** The stand-in chat's store, readable from any site as ChatGPT's is: what it holds, and what it was asked. */
+const HELD: Record<string, Uint8Array> = { 'photo.png': Buffer.from(PNG, 'base64'), 'clip.mp4': mp4(true, { seconds: 10 }) }
+const asked: string[] = []
 
 let command: ChildProcess
 let origin: string
@@ -44,7 +49,12 @@ beforeAll(async () => {
   })
   // Served, not routed: Chromium's local network check refuses a routed page's frame of 127.0.0.1.
   const card = (await readFile(resolve(import.meta.dirname, '../lib/card.html'), 'utf8')).replaceAll('__SITE__', origin).replaceAll('__BUILD__', origin)
-  chat = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(req.url === '/card' ? card : chatPage))
+  chat = createServer((req, res) => {
+    const name = /^\/store\/([^?]+)/.exec(req.url ?? '')?.[1]
+    if (!name) return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(req.url === '/card' ? card : chatPage)
+    asked.push(req.url!)
+    res.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' }).end(HELD[name])
+  })
   await new Promise<void>((done) => chat.listen(0, '127.0.0.1', done))
   CHAT = `http://localhost:${(chat.address() as AddressInfo).port}/`
   CARD = `http://127.0.0.1:${(chat.address() as AddressInfo).port}/card`
@@ -110,6 +120,64 @@ describe('the play page', () => {
       expect(heard.find((message) => message.type === 'needs-files')?.names).toEqual(['photo.png'])
       expect(heard.find((message) => message.type === 'built')?.title).toBe('One picture')
       expect(heard.some((message) => message.type === 'status' && message.state === 'ready')).toBe(true)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('framed, fetches a picture from the address its parent gives, and builds with it', async () => {
+    const page = await browser.newPage()
+    asked.length = 0
+    try {
+      chatPage = `<!doctype html><iframe src="${link(PICTURE)}" style="width:800px;height:600px"></iframe><script>
+          window.heard = []
+          addEventListener('message', (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            window.heard.push({ type: event.data.type, title: event.data.title, state: event.data.state })
+            if (event.data.type !== 'needs-files') return
+            event.source.postMessage({ source: 'h5p-play-host', type: 'links', links: { 'photo.png': location.origin + '/store/photo.png?asked=1' }, types: { 'photo.png': 'image/png' } }, '*')
+          })
+        </script>`
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.type === "built") && window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      const heard = await page.evaluate('window.heard') as { type: string, title?: string }[]
+      expect(heard.find((message) => message.type === 'built')?.title).toBe('One picture')
+      // The page asked the store itself, once: a card's policy then names no store.
+      expect(asked).toEqual(['/store/photo.png?asked=1'])
+      expect(heard.some((message) => message.type === 'needs-bytes')).toBe(false)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('framed, plays a video from its address, and for Download fetches it from the new one its parent gives', async () => {
+    const page = await browser.newPage()
+    asked.length = 0
+    try {
+      chatPage = `<!doctype html><iframe src="${link(VIDEO)}" style="width:800px;height:600px"></iframe><script>
+          window.heard = []
+          let times = 0
+          addEventListener('message', (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            window.heard.push({ type: event.data.type, names: event.data.names, state: event.data.state, size: event.data.file?.size })
+            if (event.data.type !== 'needs-files' && event.data.type !== 'needs-bytes') return
+            event.source.postMessage({ source: 'h5p-play-host', type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4?asked=' + ++times }, types: { 'clip.mp4': 'video/mp4' } }, '*')
+          })
+        </script>`
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      // It plays from the address: no package with the video in it is built, and its bytes are not asked for.
+      const before = await page.evaluate('window.heard') as { type: string }[]
+      expect(before.some((message) => message.type === 'built' || message.type === 'needs-bytes')).toBe(false)
+      expect(asked.every((address) => address === '/store/clip.mp4?asked=1')).toBe(true)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "built")', undefined, { timeout: 90_000 })
+      const heard = await page.evaluate('window.heard') as { type: string, names?: string[], size?: number }[]
+      expect(heard.find((message) => message.type === 'needs-bytes')?.names).toEqual(['clip.mp4'])
+      // The first address may have run out: the bytes come from the one given now, and are in the package.
+      expect(asked.filter((address) => address === '/store/clip.mp4?asked=2')).toHaveLength(1)
+      expect(heard.find((message) => message.type === 'built')!.size).toBeGreaterThan(HELD['clip.mp4']!.length)
     } finally {
       await page.close()
     }

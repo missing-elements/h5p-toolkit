@@ -22,7 +22,8 @@ no browser driver; it takes what both say from this package's `./answers`.
   answers with the type's file, or with `schemaOf` for a type with none. A build tries no title;
   here the list has read them, and the answer names the type as a source writes it. Every tool
   says its three hints, `destructiveHint` too where it only reads: OpenAI's review of a server
-  asks for each one said. `h5p_build` builds a source, `h5p_preview` opens a package, and `h5p_read`
+  asks for each one said. The app server's `h5p_play` says `openWorldHint`: its activity may show
+  what is at any web address, and that review's scan refused it said closed (2026-12-07). `h5p_build` builds a source, `h5p_preview` opens a package, and `h5p_read`
   reads one back into its source. `h5p_media` says what a file is before a source names it, an
   mp4's or a Vimeo video's length first (`describeMedia`, author's #260): an app with no shell cannot read one
   another way. It reads as a build reads a source's files, a name alone from the first folder, a
@@ -118,10 +119,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
 - **No server of ours processes a person's file** (the owner's rule, 2026-11-24, and a goal of the
   whole toolkit). The chat sends the tool a reference to each attached file, an address and an id,
   never its bytes. The server never asks that address and never passes it on: it hands the id to
-  the card, which asks the chat for the file's address (`getFileDownloadUrl`), and only the
-  person's browser fetches from it. So an address that came in a call, which a model can be made
-  to write, is one nobody fetches: the card fetches what the chat itself gives for a file of the
-  person's. What
+  the card, which asks the chat for the file's address (`getFileDownloadUrl`) and gives it to the
+  page it frames, and only the person's browser fetches from it. So an address that came in a
+  call, which a model can be made to write, is one nobody fetches: the page fetches what the chat
+  itself gave the card for a file of the person's. What
   the server cannot avoid is receiving the call, with the activity's source in it; it checks the
   source and keeps nothing. Each request gets a fresh server and no session; nothing of a request
   is stored and nothing is logged, not its body, not its address, not how it was answered, and no
@@ -162,10 +163,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
   no attachment came, where a schema would refuse the call unread, and one given alone is taken.
   Each attachment goes to the card once, by its id. The card matches them to the names the page
   asks for, as the page matches files: by name, then one of a kind to one of that kind, and one
-  name to the one attachment whatever each is called. One the source does not name is not fetched.
-  The card hands the files over together, the videos' addresses first: the page, given one, asked
-  the person for the rest while they were on their way. A file that does not come is said by its
-  name, and the page asks the person for it. A file the chat made, of any kind a field takes, goes
+  name to the one attachment whatever each is called. One the source does not name gets no
+  address. The card gives the addresses together, with the type the chat said of each: the page,
+  given a video's alone, asked the person for the rest while they were on their way. A file the
+  chat gives no address for is said by its name, and the page asks the person for it. A file the chat made, of any kind a field takes, goes
   in `files` too. Told only of attachments, ChatGPT said it could not pass the pictures it drew.
   Told of its own, it passed two PNGs by their ids beside an upload, but had drawn them again with
   Python, crudely, and said so only when asked; asked again, it passed its image tool's picture
@@ -188,13 +189,15 @@ command is that handler on a port. Its endpoint is `/mcp`.
   its fragment; the page
   builds and plays in the person's browser, and its rules are below, under *The play page*. The card gives it
   what only the chat has, by the page's messages: each attached file's address, asked of the chat
-  by the file's id, and what it weighs, its bytes where the page needs them, counted one file after
-  another, or that they did not come, the chat's theme, a save (`ui/download-file`), and an open tab for a link of the site's or
+  by the file's id, and a new one where the page asks again, or that none came, the chat's theme, a save (`ui/download-file`), and an open tab for a link of the site's or
   of the build page's, and no other (`openExternal`). The answer carries the source for it in `_meta`, which a chat
   shows the card and not the model, so a card drawn from the result alone, with no input, plays
   all the same (#276). It sends nothing to the server it came from and calls no tool. Its policy
-  names the one site it frames, the build page's among the sites it may open, and the chat's file
-  store. A chat keeps a card by its address, so
+  names the one site it frames and the build page's among the sites it may open, and nowhere to
+  fetch from: the card fetches nothing. It fetched the attached files itself until OpenAI's scan
+  of the server called its policy too broad (2026-12-07): a chat's file store is the chat's to
+  move, so ChatGPT's could be named only by wildcards, an Azure one for any account among them.
+  The page fetches them now, under its own policy, as a tab of it always did. A chat keeps a card by its address, so
   the address carries the card's hash; and an earlier card's address gets this card, since a chat
   may ask one it kept from before the card changed (#278): Grok could not load the app after #277
   was deployed ("read-resource failed: 400", 2026-11-25), while ChatGPT's old replies played on.
@@ -299,12 +302,17 @@ and another site's were the same file, so a change to the card's protocol took t
   told too, and gives it the built file, which a parent that may not let the frame download can
   save its own way.
 - **A source that names the person's own files asks for them** (`needs-files`): chosen here,
-  dropped, or given by the parent, which holds what was attached in the chat. They are matched by
+  dropped, or fetched from the address the parent gives for what was attached in the chat. They are matched by
   name, then one of a kind to one of that kind, and built once all are here.
+- **The page fetches the person's files itself, from the addresses its parent gives** (`links`).
+  A picture, whose size the build reads, is fetched whole before the build, one file after
+  another, counted as it comes, and once more where it broke off; one that does not come is asked
+  of the person. The page weighs a video by its answer's head. A parent may still give the files
+  themselves (`files`), as the card did: a chat's old reply keeps the card it was drawn with.
 - **A video or a recording may come as its address** (#92): the activity is built with it left
   there and plays at once. Such a package is a preview, since the address expires, so Download asks
-  the parent for the bytes (`needs-bytes`), shows them coming while it plays on, and builds the
-  package to keep.
+  the parent for a new one (`needs-bytes`), fetches the bytes from it, shown coming while the
+  activity plays on, and builds the package to keep.
 - **A frame may be let save nothing.** ChatGPT's card dropped the page's own download with nothing
   said (2026-11-23), and in Grok a press did nothing (2026-11-25, #114). So a parent that saves
   files says so (#98) and is handed the package; one that opens links is handed a link to a tab
