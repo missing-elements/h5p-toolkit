@@ -1,6 +1,6 @@
 {
   "name": "@missing-elements/h5p-mcp-app",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "The app server of H5P Author MCP by Missing Elements: an MCP server over HTTP for a chat app that shows a card in its reply, with the play page the card frames and the build page beside it, on one domain. The activity is built and played in the person's browser; nothing is stored.",
   "license": "MIT",
   "repository": {
