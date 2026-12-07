@@ -122,8 +122,6 @@ let given: Promise<void> = Promise.resolve()
 let givenLeft = 0
 /** Whether the parent said meanwhile that a file has no address: said once those fetches are done. */
 let failedMeanwhile = false
-/** Whether a download's files are being fetched by this page: addresses that come again start no second fetch. */
-let fetchingToKeep = false
 
 const framed = window.parent !== window
 if (!framed) document.documentElement.dataset.standalone = ''
@@ -509,17 +507,15 @@ async function givenFiles(from: [string, string][]): Promise<{ files: File[], mi
 
 /** The files of a preview fetched by this page, where no parent holds them: from the addresses it plays from. */
 async function fetchFiles(): Promise<void> {
-  if (fetchingToKeep) return
-  fetchingToKeep = true
+  // Addresses given since, as for Try again, replace a fetch still on its way, which then says nothing.
+  fetchStop?.abort()
   const stop = fetchStop = new AbortController()
   try {
     const files = await fetched(Object.fromEntries(previewed.map((path) => [path, shownFrom[path] ?? ''])), stop.signal, keepCount)
-    fetchingToKeep = false
     if (stop.signal.aborted) return
     take(files)
   } catch (error) {
-    fetchingToKeep = false
-    // Stopped for a file the person chose: that one is built from.
+    // Stopped for a file the person chose, or for newer addresses: those are built from.
     if (stop.signal.aborted) return
     notBrought(error instanceof Error ? error.message : String(error))
   }
@@ -907,13 +903,16 @@ function fromParent(addresses: Record<string, unknown>, sizes: Record<string, un
   const valid = Object.entries(addresses).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && /^https?:\/\//i.test(entry[1]) && URL.canParse(entry[1]))
   for (const [name] of valid) if (typeof types[name] === 'string') typeAt.set(baseName(name), types[name])
   const plays = valid.filter(([name]) => playable(name))
-  // Download asked for the bytes of what plays from an address: fetched from the new one.
+  // Download asked for the bytes of what plays from an address: fetched from the new one. An earlier
+  // card's report of sizes is no new address: that card brings the bytes, as its files.
   if (bringing && previewed.length) {
+    const report = Object.keys(sizes).length > 0
     for (const [name, address] of plays) {
-      const size = sizeAt.get(links.get(baseName(name)) ?? '')
+      const size = amount(sizes[name]) ?? sizeAt.get(links.get(baseName(name)) ?? '')
       if (size !== undefined) sizeAt.set(address, size)
-      links.set(baseName(name), address)
+      if (!report) links.set(baseName(name), address)
     }
+    if (report) return
     shownFrom = { ...shownFrom, ...linksFor(previewed).linked }
     return void fetchFiles()
   }
