@@ -311,14 +311,14 @@ describe('the play page', () => {
       const problem = 'The .h5p could not be built: The source has 1 problem:\n  params.interactiveVideo.assets.interactions[0].duration: runs from 20 to 30 s, and the video ends at 10 s: Interactive Video plays it from 0 to 10 s instead, so end it by 10 s'
       expect(await played.textContent('#keep-label')).toBe(problem)
       await played.click('#keep-ask')
-      await played.waitForFunction('document.querySelector("#keep-label").textContent.startsWith("The chat did not")')
-      expect(await played.textContent('#keep-label')).toBe(`The chat did not take the request: try again once its reply is done. ${problem}`)
+      // Polled from here: the page's policy refuses the eval a waitForFunction polls with.
+      await expect.poll(() => played.textContent('#keep-label')).toBe(`The chat did not take the request: try again once its reply is done. ${problem}`)
       expect(await played.isEnabled('#keep-ask')).toBe(true)
       await played.click('#keep-ask')
       await page.waitForFunction('typeof window.late === "function"')
       // Download again, before the chat answered: its build finds the problem again, and the answer to the asking before it changes nothing.
       await played.click('#download')
-      await played.waitForFunction(`document.querySelector('#keep-label').textContent.startsWith('The .h5p could not be built') && !document.querySelector('#keep-ask').hidden`, undefined, { timeout: 90_000 })
+      await expect.poll(async () => [await played.textContent('#keep-label'), await played.isHidden('#keep-ask')], { timeout: 90_000 }).toEqual([problem, false])
       await page.evaluate('window.late()')
       await page.waitForTimeout(300)
       expect(await played.textContent('#keep-label')).toBe(problem)
