@@ -240,7 +240,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
   person's browser: a time past a video's end, a file that is not what its name says, a picture
   whose size cannot be read. The model never heard of it: the page said the activity has a
   problem and named the build page. ChatGPT set an Interactive Video's questions at 20 and 45 s
-  of a 19 s YouTube video, having read no length (2026-12-07). So where a chat takes a message from a
+  of a 19 s YouTube video, having read no length, and said it had missed the tool `h5p_media`,
+  which the type's note named and this app has not (2026-12-07): the note now names it where a chat has it. So where a chat takes a message from a
   card, the card says so (`asks`), the page offers "Ask the chat to fix it" beside the problem,
   in the error's box and in Download's row, and a press sends one message (`ask`): the activity
   by its title, as a chat may hold several, the build's own words, each problem by its path, as
@@ -255,7 +256,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
   context (`ui/update-model-context`): an earlier reply's card would say its problems after the
   activity was fixed. The message is the person's in the chat, and they press without reading
   it: its words are the build's, of which a file's name, an address the model wrote and the
-  type a web address answered with are another's. Not run in ChatGPT yet. Not built: the length of a video that plays from
+  type a web address answered with are another's. In ChatGPT (0.5.4, 2026-12-07) it was pressed
+  from the error's box, at Download, while the reply was still written, and in a chat in
+  Ukrainian: each time the model called `h5p_play` again with the problem fixed. Not built: the length of a video that plays from
   its address is unread until Download, so its preview plays and the problem comes late; a
   YouTube video's length, which only its player says; and a tab that saves has no chat to ask.
 - **Until the activity comes, the card says what the chat is doing** (#276). A chat may draw the
