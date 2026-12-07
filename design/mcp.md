@@ -17,8 +17,12 @@ no browser driver; it takes what both say from this package's `./answers`.
   something new of theirs.
 - **Five tools, and the skill's flow as the instructions.** `h5p_types` lists the pack's content
   types, those with a type file marked, and the skill's brief; given a type, read as a build reads
-  one (`sourceType`, so "true false" works), it answers with the type's file, or with `schemaOf` for
-  a type with none. `h5p_build` builds a source, `h5p_preview` opens a package, and `h5p_read`
+  one (`sourceType`, so "true false" works) and then by its title, the one title of the same
+  letters ("multiple choice", which the tool's own schema names and a build's rule refused), it
+  answers with the type's file, or with `schemaOf` for a type with none. A build tries no title;
+  here the list has read them, and the answer names the type as a source writes it. Every tool
+  says its three hints, `destructiveHint` too where it only reads: OpenAI's review of a server
+  asks for each one said. `h5p_build` builds a source, `h5p_preview` opens a package, and `h5p_read`
   reads one back into its source. `h5p_media` says what a file is before a source names it, an
   mp4's or a Vimeo video's length first (`describeMedia`, author's #260): an app with no shell cannot read one
   another way. It reads as a build reads a source's files, a name alone from the first folder, a

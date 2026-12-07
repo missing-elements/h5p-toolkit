@@ -134,7 +134,7 @@ export async function createServer(options = {}) {
     title: 'H5P content types',
     description: TYPES,
     inputSchema: z.object({ type: z.string().optional().describe('A content type, as H5P.MultiChoice or "multiple choice"') }),
-    annotations: { readOnlyHint: true, openWorldHint: false }
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }, async ({ type }) => {
     // Said with every answer, before a source is written: a model cannot know the folders, and a
     // path it guesses is refused.
@@ -212,7 +212,7 @@ export async function createServer(options = {}) {
     title: 'Look at media files',
     description: MEDIA,
     inputSchema: z.object({ files: z.array(z.string().regex(/\S/, 'a file name or an address, not blank')).min(1).max(20).describe('Each by its file name alone, its path in a folder this server may use, or its web address') }),
-    annotations: { readOnlyHint: true, openWorldHint: true }
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
   }, async ({ files }) => {
     const allowed = await folders()
     if (!allowed.length) return refusal('This server has no folder to read in: start it with --allow <folder>, or give it a folder from the app.')
@@ -256,7 +256,7 @@ export async function createServer(options = {}) {
     title: 'Preview an H5P package',
     description: PREVIEW,
     inputSchema: z.object({ package: z.string().describe('The .h5p to open, in a folder this server may use') }),
-    annotations: { readOnlyHint: true, openWorldHint: false }
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }, async ({ package: file }) => {
     const allowed = await folders()
     const path = resolve(allowed[0] ?? '.', file)

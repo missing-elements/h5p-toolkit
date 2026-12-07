@@ -44,6 +44,21 @@ export function heldLines(result) {
   return lines
 }
 
+/** A title's letters and digits, lower case, as a name's are compared. @param {string} text */
+const lettersOf = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * The type whose title was written, of a sentence's length at most: the one title of the same
+ * letters and digits, so "true/false question" and "Fill in the blanks" are theirs.
+ * @param {string} written
+ * @param {{ name: string, title: string }[]} list
+ */
+function titled(written, list) {
+  const key = written.length <= 64 ? lettersOf(written) : ''
+  const same = key ? list.filter((each) => lettersOf(each.title) === key) : []
+  return same.length === 1 ? same[0].name : null
+}
+
 /**
  * What `h5p_types` answers, for a server: the list with the skill's brief, and a type's file, or
  * its fields where it has none.
@@ -99,12 +114,12 @@ export function typeAnswers(options = {}) {
     },
     /**
      * A type's file, or its fields; `null` for a type the pack has not. Read as a build reads one,
-     * so "true false" works.
+     * so "true false" works, and then by its title, which the list has read: "multiple choice".
      * @param {string} type
      */
     async about(type) {
       const [list, files] = await Promise.all([types(), filed()])
-      const name = sourceType({ type }, list.map((each) => each.name))
+      const name = sourceType({ type }, list.map((each) => each.name)) ?? titled(type, list)
       if (!name) return null
       const text = files.has(name) ? await readFile(join(typeFiles, `${name}.md`), 'utf8') : await schemaOf(name, { markdown: true, libraries: options.libraries })
       return text.trimEnd()
