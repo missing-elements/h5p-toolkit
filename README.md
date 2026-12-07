@@ -244,6 +244,7 @@ is [`h5p-cmi5`](packages/cmi5/README.md).
 <br clear="all">
 
 ## The tools
+The toolkit provides a set of tools, with the player as a key one among them.
 
 ![Six packages build on h5p-offline-player; mcp and mcp-app build on author and verify.](docs/media/toolchain.svg)
 
@@ -275,10 +276,9 @@ says where it goes in each app.
 
 ## Why this one
 
-- **Safe by default.** Every package plays as data: none of its own code runs on your site, and its
-  content is checked as an H5P plugin checks an upload. [`trusted`](docs/untrusted.md) is the
-  exception, for packages you made.
-- **No H5P server anywhere.** A `.h5p` plays from a URL on static hosting, with nothing unzipped
+- **Safe by default.** Every package plays as data by default: none of its own code runs on your site, and its
+  content is checked as an H5P plugin checks an upload. Adding [`trusted`](docs/untrusted.md) plays package with its own libs, use it carefully.
+- **No H5P server.** A `.h5p` plays from a URL on static hosting, with nothing unzipped
   and no backend. [The comparison](https://h5p-offline-player.vercel.app/demo/compare.html) goes
   through h5p-standalone, Lumi, h5p.com and the H5P plugins.
 - **It plays the files people actually have:** exports without their libraries, against the
