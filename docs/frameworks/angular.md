@@ -17,11 +17,12 @@ copies both packages' `dist/` into the build, beside each other:
 ]
 ```
 
-The element then names where they are, with `sw` and `assets-base`:
+The element then names where they are, with `sw` and `assets-base`. It is a browser class, so it
+is imported in `afterNextRender`, which never runs during server rendering; the tag plays once
+it has loaded:
 
 ```ts
-import { CUSTOM_ELEMENTS_SCHEMA, Component } from '@angular/core'
-import '@missing-elements/h5p-offline-player'
+import { CUSTOM_ELEMENTS_SCHEMA, Component, afterNextRender } from '@angular/core'
 
 @Component({
   selector: 'app-course',
@@ -35,6 +36,10 @@ import '@missing-elements/h5p-offline-player'
     ></h5p-player>`,
 })
 export class Course {
+  constructor() {
+    afterNextRender(() => import('@missing-elements/h5p-offline-player'))
+  }
+
   onFinished(event: Event) {
     console.log(event)
   }
@@ -44,4 +49,5 @@ export class Course {
 `(xapi)` and `(statechange)` listen the same way ([API](../api.md)). After upgrading the packages,
 build again: the copies are taken from `node_modules` on every build.
 
-Checked with Angular 22.3, in `ng serve` and in `ng build` served as static files.
+Checked with Angular 22.3, in `ng serve` and in `ng build`, served as static files and, with
+server rendering, by its Node server.

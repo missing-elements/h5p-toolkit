@@ -19,6 +19,7 @@ rendering. The runtime is set before the package:
   onMount(async () => {
     await import('@missing-elements/h5p-offline-player')
     const { runtime } = await import('@missing-elements/h5p-runtime')
+    if (!player) return // the page was left while the imports loaded
     player.runtime = runtime
     player.src = '/course.h5p'
   })

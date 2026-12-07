@@ -209,6 +209,7 @@ defineProps&lt;{ src: string }&gt;()
   onMount(async () =&gt; {
     await import('@missing-elements/h5p-offline-player')
     const { runtime } = await import('@missing-elements/h5p-runtime')
+    if (!player) return // the page was left while the imports loaded
     player.runtime = runtime
     player.src = '/course.h5p'
   })
@@ -232,9 +233,12 @@ defineProps&lt;{ src: string }&gt;()
   { "glob": "**/*", "input": "node_modules/@missing-elements/h5p-offline-player/dist", "output": "h5p-player" },
   { "glob": "**/*", "input": "node_modules/@missing-elements/h5p-runtime/dist", "output": "h5p-player/frame-assets" }
 ]</pre>
-      <p>The element then names where they are, with <code>sw</code> and <code>assets-base</code>:</p>
-      <pre class="code" data-lang="ts" data-title="src/app/course.ts">import { CUSTOM_ELEMENTS_SCHEMA, Component } from '@angular/core'
-import '@missing-elements/h5p-offline-player'
+      <p>
+        The element then names where they are, with <code>sw</code> and <code>assets-base</code>.
+        It is a browser class, so it is imported in <code>afterNextRender</code>, which never runs
+        during server rendering:
+      </p>
+      <pre class="code" data-lang="ts" data-title="src/app/course.ts">import { CUSTOM_ELEMENTS_SCHEMA, Component, afterNextRender } from '@angular/core'
 
 @Component({
   selector: 'app-course',
@@ -248,6 +252,10 @@ import '@missing-elements/h5p-offline-player'
     &gt;&lt;/h5p-player&gt;`,
 })
 export class Course {
+  constructor() {
+    afterNextRender(() =&gt; import('@missing-elements/h5p-offline-player'))
+  }
+
   onFinished(event: Event) {
     console.log(event)
   }
@@ -255,7 +263,8 @@ export class Course {
       <p>
         <code>(xapi)</code> and <code>(statechange)</code> listen the same way. The copies are taken
         from <code>node_modules</code> on every build, so an upgrade needs nothing more. Checked
-        with Angular 22.3, in <code>ng serve</code> and in <code>ng build</code>.
+        with Angular 22.3, with and without server rendering, in <code>ng serve</code> and in
+        <code>ng build</code>.
       </p>
 
       <h2 id="astro">Astro</h2>
@@ -272,12 +281,15 @@ export class Course {
 
   for (const player of document.querySelectorAll('h5p-player')) {
     player.runtime = runtime
-    player.src = player.dataset.src
+    player.src = player.dataset.src ?? null
   }
 &lt;/script&gt;</pre>
       <p>
         Put the two in a component to use it on many pages; the script runs once per page whatever
-        the number of players. Astro emits the files under <code>/_astro/</code>. Checked with
+        the number of players. With <code>&lt;ClientRouter /&gt;</code> it runs once per visit
+        instead: put the loop in
+        <code>document.addEventListener('astro:page-load', () =&gt; { … })</code>, which the router
+        fires on every page. Astro emits the files under <code>/_astro/</code>. Checked with
         Astro 7.4.
       </p>
 
@@ -326,7 +338,7 @@ add_shortcode('h5p', function ($atts) {
         Any bundler that emits <code>new URL('./file', import.meta.url)</code> assets needs only the
         two imports: Vite, webpack 5 and Turbopack do. Where one does not, as with esbuild, serve
         both packages' <code>dist/</code> folders and name them with <code>sw</code> and
-        <code>assets-base</code>, as <a href="#angular">Angular</a> does.
+        <code>assets-base</code>, with no <code>runtime</code>, as <a href="#angular">Angular</a> does.
         <a href="/demo/setup.html">The setup page</a> has that, the install without a build step,
         and when to frame the player from a domain of your own instead. Every attribute and event is
         in the element's <a href="https://github.com/missing-elements/h5p-toolkit/blob/main/docs/api.md" rel="noopener">API</a>:

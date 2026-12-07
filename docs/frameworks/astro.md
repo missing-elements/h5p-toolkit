@@ -19,14 +19,17 @@ is set before it:
 
   for (const player of document.querySelectorAll('h5p-player')) {
     player.runtime = runtime
-    player.src = player.dataset.src
+    player.src = player.dataset.src ?? null
   }
 </script>
 ```
 
 Put the two in a component to use it on many pages; the script runs once per page whatever the
-number of players. Astro emits the Service Worker, the runtime and its fonts under `/_astro/`;
-there is nothing to copy. Listen for `finished` and `xapi` on each player for the results
-([API](../api.md)).
+number of players. With `<ClientRouter />` it runs once per visit instead, so a page reached by
+the router stays blank: put the loop in
+`document.addEventListener('astro:page-load', () => { … })`, which the router fires on every
+page. Astro emits the Service Worker, the runtime and its fonts under `/_astro/`; there is nothing
+to copy. Listen for `finished` and `xapi` on each player for the results ([API](../api.md)).
 
-Checked with Astro 7.4, in `astro dev` and in `astro build` served by `astro preview`.
+Checked with Astro 7.4, in `astro dev` and in `astro build` served by `astro preview`, the build
+also with `<ClientRouter />` across two pages; `astro check` passes in strict mode.

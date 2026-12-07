@@ -54,7 +54,8 @@ framework, step by step: [React](frameworks/react.md), [Next.js](frameworks/next
 (see the README's [Licence](../README.md#licence)). A bundler that does not emit
 `new URL(…, import.meta.url)` assets, esbuild and Rollup among them, leaves the worker and runtime
 files behind: serve both packages' `dist/` as under *Install without a build step*, and set `sw`
-and `assets-base`. Rollup emits them with `@web/rollup-plugin-import-meta-assets`.
+and `assets-base` with no `runtime`, which would win over `assets-base`. Rollup emits them with
+`@web/rollup-plugin-import-meta-assets`.
 
 For [the library pack](libraries.md) served from your own site rather than jsDelivr, install
 `@missing-elements/h5p-libraries` too and hand over its `pack` export, which the bundler emits as

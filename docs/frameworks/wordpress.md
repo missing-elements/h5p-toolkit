@@ -42,7 +42,9 @@ Copy the folder to `wp-content/plugins/` and activate it. The filter lets the Me
 The element finds its Service Worker and the runtime beside its script, so it needs no other
 attribute. Packages play as data, none of their own code running on your site, whoever uploaded
 them: keep it that way on a site with signed-in users, and never add `trusted` here
-([Packages you did not make](../untrusted.md)). To upgrade, copy the two `dist/` folders again.
+([Packages you did not make](../untrusted.md)). To upgrade, delete the plugin's `h5p-player`
+folder and copy the two `dist/` folders again: `cp -r` into a folder that exists puts the copy
+inside it.
 `wp_enqueue_script_module` needs WordPress 6.5 or later.
 
 Checked with WordPress 7.1 on PHP 8.3 in WordPress Playground, uploading through the Media
