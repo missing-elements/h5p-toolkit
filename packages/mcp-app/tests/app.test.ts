@@ -115,7 +115,8 @@ describe('the app server', () => {
     expect(play._meta).toMatchObject({ 'openai/fileParams': ['files'], 'openai/outputTemplate': expect.stringMatching(/^ui:\/\/h5p-play\/card-[0-9a-f]{12}\.html$/) })
     expect((play._meta as any).ui.resourceUri).toBe(play._meta!['openai/outputTemplate'])
     // Neither tool keeps or changes anything.
-    for (const tool of tools) expect(tool.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false })
+    // Each hint is said: a directory's review asks for all three on every tool.
+    for (const tool of tools) expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false })
   })
 
   it('serves one card, which frames the site and nothing else, and calls no tool', async () => {
@@ -177,6 +178,8 @@ describe('the app server', () => {
     const one = await call('h5p_types', { type: 'true false' })
     expect(textOf(one)).toMatch(/^# .*\(H5P\.TrueFalse\)/)
     expect(textOf(one)).not.toMatch(/This server reads files/)
+    // By its title too, as the tool's schema says: a build's rule alone refused it.
+    expect(textOf(await call('h5p_types', { type: 'multiple choice' }))).toMatch(/^# .*\(H5P\.MultiChoice\)/)
     const none = await call('h5p_types', { type: 'no such type' })
     expect(none.isError).toBe(true)
   })

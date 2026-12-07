@@ -205,7 +205,7 @@ export async function createApp(options = {}) {
         title: 'H5P content types',
         description: TYPES,
         inputSchema: z.object({ type: z.string().optional().describe('A content type, as H5P.MultiChoice or "multiple choice"') }),
-        annotations: { readOnlyHint: true, openWorldHint: false }
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
       }, async ({ type }) => {
         if (!type) return answer(await about.list())
         const text = await about.about(type)

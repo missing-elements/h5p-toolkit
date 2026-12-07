@@ -552,7 +552,8 @@ plays every example untrusted.
   is still generated and checked in the same build, with a stand-in for what is missing. A name
   that is no type has the nearest offered: those its letters are part of, and those they end
   with, not those they begin with. A title ("Multiple Choice") is not tried, since the pack's
-  index has none and reading them means fetching every part. Sub-content that names its library
+  index has none and reading them means fetching every part; `h5p_types`, whose list has read
+  them, takes one ([mcp.md](mcp.md)). Sub-content that names its library
   under `type` or `contentType` is taken the same way, and the loader loads that library, so what
   is written for it is checked against its fields. A title beside the parameters that is no field
   of the library is the sub-content's `metadata.title`. `readSource` keeps its contract.

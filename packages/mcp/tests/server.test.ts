@@ -95,6 +95,22 @@ describe('h5p_types', () => {
     expect(text).toContain(`This server reads files and writes packages only in ${folder}.`)
   })
 
+  it('answers a type named by its title, as its schema says one may be', async () => {
+    for (const [type, name] of [['multiple choice', 'H5P.MultiChoice'], ['Fill in the Blanks', 'H5P.Blanks'], ['True/False Question', 'H5P.TrueFalse']]) {
+      const answer = await call('h5p_types', { type })
+      expect(answer.isError, type).toBeFalsy()
+      expect(textOf(answer), type).toContain(`(${name})`)
+    }
+    // A type with no file answers with its fields; a title's part, or a sentence, is no type.
+    expect(textOf(await call('h5p_types', { type: 'complex fill the blanks' }))).toContain('H5P.AdvancedBlanks')
+    for (const type of ['choice', 'a multiple choice question about the water cycle']) expect((await call('h5p_types', { type })).isError, type).toBe(true)
+  })
+
+  it('says every hint of every tool', async () => {
+    const { tools } = await client.listTools()
+    for (const tool of tools) expect(Object.keys(tool.annotations ?? {}).sort(), tool.name).toEqual(['destructiveHint', 'openWorldHint', 'readOnlyHint'])
+  })
+
   it('answers a type with no file with its fields', async () => {
     const answer = await call('h5p_types', { type: 'H5P.AdvancedBlanks' })
     expect(answer.isError).toBeFalsy()
