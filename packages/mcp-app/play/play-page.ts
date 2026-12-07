@@ -101,7 +101,7 @@ let hostAsks = false
 /** Those problems, in the build's words, or none; and the number of the last asking, which the parent's word on it carries. */
 let toFix = ''
 let askedId = 0
-/** The way on without the chat, said where it takes no asking. */
+/** The way on without the chat, said again where it took no asking. */
 let saidBefore = ''
 /** The address each file of the preview plays from, by its path in the source, and the sizes the parent gave, by address. */
 let shownFrom: Record<string, string> = {}
@@ -169,6 +169,7 @@ function fail(heading: string, text: string, fixable = false, problems = ''): vo
   whole = false
   fix.hidden = !fixable
   toFix = problems
+  saidBefore = 'Or open the build page to see and fix what is wrong.'
   offerChat()
   // The headings above end in no full stop, and a message from elsewhere may be empty.
   show('error', text ? `${heading}. ${text}` : `${heading}.`)
@@ -197,17 +198,21 @@ function ofChat(text: string): void {
 function askChat(): void {
   if (!toFix || chatAsk.disabled) return
   chatAsk.disabled = keepAsk.disabled = true
-  // The row under the stage holds the problems themselves, which a chat that takes no asking leaves to the person.
-  saidBefore = main.dataset.state === 'error' ? 'Open the build page to see and fix what is wrong.' : keepLabel.textContent ?? ''
-  toParent({ type: 'ask', id: ++askedId, text: toFix })
+  // Named for the chat, which may hold several activities.
+  const { title: named } = (source ?? {}) as { title?: unknown }
+  toParent({ type: 'ask', id: ++askedId, text: toFix, title: typeof named === 'string' ? named : '' })
   ofChat('Asking the chat to fix it…')
 }
 
-/** How the asking went. Asked, the chat answers in a reply of its own, with the activity again. */
+/** How the asking went. Asked, the chat answers in a reply of its own, with the activity again; a
+ * chat still writing its reply may take no message, so a no leaves the button for another press. */
 function chatAsked(ok: boolean): void {
-  chatAsk.hidden = keepAsk.hidden = true
-  fix.classList.add('button-solid')
-  ofChat(ok ? 'The chat was asked to fix it. The activity comes again in its reply.' : `The chat did not take the request. ${saidBefore}`)
+  // A build begun since has nothing left to ask of.
+  if (!toFix) return
+  chatAsk.hidden = keepAsk.hidden = ok
+  chatAsk.disabled = keepAsk.disabled = false
+  fix.classList.toggle('button-solid', ok)
+  ofChat(ok ? 'The chat was asked to fix it. The activity comes again in its reply.' : `The chat did not take the request: try again once its reply is done. ${saidBefore}`)
 }
 
 /**
@@ -680,6 +685,8 @@ async function keep(): Promise<void> {
   }
   packing = true
   bringing = false
+  // What an earlier build found is not this one's to ask of.
+  toFix = ''
   fetchStop?.abort()
   if (keeping) preparing(`Building the .h5p with your ${previewedAs()} in it…`, false)
   try {
@@ -717,6 +724,7 @@ async function keep(): Promise<void> {
     keepLabel.textContent = text
     // Problems of the source's, which only this build, with the files, could find: the chat's to fix.
     toFix = error instanceof SourceError ? error.message : ''
+    saidBefore = text
     offerChat()
     download.removeAttribute('aria-disabled')
     downloadLabel.textContent = 'Try again'
@@ -730,6 +738,7 @@ async function play(): Promise<void> {
   const build = ++builds
   clearTimeout(askTimer)
   askTimer = undefined
+  toFix = ''
   const found = filesFor(wanted)
   const { linked, missing } = linksFor(found.missing)
   if (missing.length) return ask(missing)

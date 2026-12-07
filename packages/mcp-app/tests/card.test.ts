@@ -44,6 +44,7 @@ let needsAgain: string[] = []
 let needsBytes: string[] = []
 /** What the stand-in play page asks the chat to fix, once the card says the chat is asked. */
 let asks = ''
+let asksOf = ''
 /** The attachments the stand-in chat hands the card. */
 let attachedNow: { file_id: string, file_name: string, mime_type: string }[] = []
 let store: Server
@@ -83,7 +84,7 @@ addEventListener('message', (event) => {
   const m = event.data
   if (m?.source !== 'h5p-play-host' || m.type === 'theme') return
   window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name, id: m.id, ok: m.ok })
-  if (m.type === 'asks' && ${inScript(asks)}) parent.postMessage({ source: 'h5p-play', type: 'ask', id: 7, text: ${inScript(asks)} }, '*')
+  if (m.type === 'asks' && ${inScript(asks)}) parent.postMessage({ source: 'h5p-play', type: 'ask', id: 7, text: ${inScript(asks)}, title: ${inScript(asksOf)} }, '*')
   if (m.type !== 'links' || again) return
   again = true
   if (${inScript(needsAgain)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needsAgain)} }, '*')
@@ -371,7 +372,7 @@ describe('the card, asked again for what no attachment matched', () => {
 
 describe('the card, asked to have the chat fix what the page\'s build found', () => {
   const PROBLEMS = 'The source has 1 problem:\n  params.interactiveVideo.assets.interactions[0].duration: runs from 20 to 30 s, and the video ends at 10 s'
-  const WORDS = `The card built the activity in the browser, with its files, and it did not pass. ${PROBLEMS}\nFix each at its path and call h5p_play again.`
+  const words = (named: string, found = PROBLEMS) => `The card built ${named} in the browser, with its files, and it did not pass. ${found}\nFix each at its path and call h5p_play again. Answer in the language of this chat.`
   /** What the stand-in play page was told of the asking, and whether the card said the chat is asked at all. */
   const told = async (page: Page, card: Frame) => {
     const got = await page.frames().find((frame) => frame.parentFrame() === card)!.evaluate<Got[]>('window.got')
@@ -380,11 +381,13 @@ describe('the card, asked to have the chat fix what the page\'s build found', ()
 
   it('asks a chat that takes messages, in one message of the protocol\'s, and says how the chat answered', async () => {
     asks = PROBLEMS
+    asksOf = 'At the zoo'
     try {
       const { page, card } = await open('kind=framed&asks=yes')
       await card.waitForSelector('#page.on')
       await expect.poll(async () => (await told(page, card)).asked).toEqual([{ id: 7, ok: true }])
-      expect(await page.evaluate('window.messages')).toEqual([{ role: 'user', content: [{ type: 'text', text: WORDS }] }])
+      // Named by its title, as a chat may hold several activities.
+      expect(await page.evaluate('window.messages')).toEqual([{ role: 'user', content: [{ type: 'text', text: words('"At the zoo"') }] }])
       await page.close()
       const refused = await open('kind=framed&asks=yes&answer=no')
       await refused.card.waitForSelector('#page.on')
@@ -392,16 +395,18 @@ describe('the card, asked to have the chat fix what the page\'s build found', ()
       await refused.page.close()
     } finally {
       asks = ''
+      asksOf = ''
     }
   })
 
   it('asks ChatGPT its own way, and says nothing of asking in a chat that takes no message', async () => {
-    asks = PROBLEMS
+    // More than a message holds: cut, and said to be, so "each" is not read as those shown.
+    asks = 'p'.repeat(4001)
     try {
       const { page, card } = await open('kind=framed&followup')
       await card.waitForSelector('#page.on')
       await expect.poll(async () => (await told(page, card)).asked).toEqual([{ id: 7, ok: true }])
-      expect(await card.evaluate('window.prompts')).toEqual([WORDS])
+      expect(await card.evaluate('window.prompts')).toEqual([words('the activity', `${'p'.repeat(4000)}…\n(The list is cut here.)`)])
       expect(await page.evaluate('window.messages')).toEqual([])
       await page.close()
       const mute = await open('kind=framed')

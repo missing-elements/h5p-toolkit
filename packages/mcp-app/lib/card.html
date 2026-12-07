@@ -310,7 +310,7 @@ window.addEventListener('message', (event) => {
   } else if (message.type === 'save') {
     void save(message.file, message.id)
   } else if (message.type === 'ask') {
-    ask(message.text, message.id)
+    ask(message.text, message.id, message.title)
   } else if (message.type === 'open') {
     open(message.href)
   }
@@ -374,10 +374,13 @@ async function save(file, id) {
 // chat is asked to fix it, in one message, on the person's press. The page is told how that went.
 const WORDS = 4000
 const asking = new Map()
-function ask(text, id) {
+function ask(text, id, title) {
   const told = (ok) => toPage({ type: 'asked', id, ok })
   if (typeof text !== 'string' || !text.trim()) return told(false)
-  const words = `The card built the activity in the browser, with its files, and it did not pass. ${text.slice(0, WORDS)}\nFix each at its path and call h5p_play again.`
+  // Named, as a chat may hold several activities; a list cut short says so, or "each" would mean those shown.
+  const named = typeof title === 'string' && title.trim() ? `"${title.trim().slice(0, 120)}"` : 'the activity'
+  const found = text.length > WORDS ? `${text.slice(0, WORDS)}…\n(The list is cut here.)` : text
+  const words = `The card built ${named} in the browser, with its files, and it did not pass. ${found}\nFix each at its path and call h5p_play again. Answer in the language of this chat.`
   try {
     if (typeof openai()?.sendFollowUpMessage === 'function') return void Promise.resolve(openai().sendFollowUpMessage({ prompt: words })).then(() => told(true), () => told(false))
     const request = ++asked

@@ -258,7 +258,7 @@ describe('the play page', () => {
           let said = false
           addEventListener('message', async (event) => {
             if (event.data?.source !== 'h5p-play') return
-            window.heard.push({ type: event.data.type, state: event.data.state, text: event.data.text })
+            window.heard.push({ type: event.data.type, state: event.data.state, text: event.data.text, title: event.data.title })
             const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
             if (!said) { said = true; tell({ type: 'asks' }) }
             if (event.data.type === 'needs-files') tell({ type: 'files', files: [new File([await (await fetch('/store/clip.mp4')).blob()], 'clip.mp4', { type: 'video/mp4' })] })
@@ -272,7 +272,8 @@ describe('the play page', () => {
       expect(await played.textContent('#error-text')).toBe('Ask the chat to fix it, or open the build page to see it.')
       await played.click('#ask')
       await page.waitForFunction('window.heard.some((message) => message.type === "ask")')
-      const heard = await page.evaluate('window.heard') as { type: string, text?: string }[]
+      const heard = await page.evaluate('window.heard') as { type: string, text?: string, title?: string }[]
+      expect(heard.find((message) => message.type === 'ask')!.title).toBe(LATE.title)
       // The build's own words, as the server's check says a problem: the path, and what is wrong there.
       expect(heard.find((message) => message.type === 'ask')!.text).toBe('The source has 1 problem:\n  params.interactiveVideo.assets.interactions[0].duration: runs from 20 to 30 s, and the video ends at 10 s: Interactive Video plays it from 0 to 10 s instead, so end it by 10 s')
       await played.waitForSelector('#ask', { state: 'hidden' })
@@ -282,7 +283,7 @@ describe('the play page', () => {
     }
   })
 
-  it('framed, offers the chat where Download\'s build finds the problem, and says so where the chat takes no asking', async () => {
+  it('framed, offers the chat where Download\'s build finds the problem, and leaves the asking for another press where the chat took none', async () => {
     const page = await browser.newPage()
     try {
       chatPage = `<!doctype html><iframe src="${link(LATE)}" style="width:800px;height:600px"></iframe><script>
@@ -295,7 +296,8 @@ describe('the play page', () => {
             const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
             if (!said) { said = true; tell({ type: 'asks' }) }
             if (event.data.type === 'needs-files' || event.data.type === 'needs-bytes') tell({ type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4?asked=' + ++times }, types: { 'clip.mp4': 'video/mp4' } })
-            if (event.data.type === 'ask') tell({ type: 'asked', id: event.data.id, ok: false })
+            // A chat still writing its reply takes no message: the first asking is refused, the second taken.
+            if (event.data.type === 'ask') tell({ type: 'asked', id: event.data.id, ok: event.data.id > 1 })
           })
         </script>`
       await page.goto(CHAT)
@@ -307,8 +309,12 @@ describe('the play page', () => {
       const problem = 'The .h5p could not be built: The source has 1 problem:\n  params.interactiveVideo.assets.interactions[0].duration: runs from 20 to 30 s, and the video ends at 10 s: Interactive Video plays it from 0 to 10 s instead, so end it by 10 s'
       expect(await played.textContent('#keep-label')).toBe(problem)
       await played.click('#keep-ask')
+      await played.waitForFunction('document.querySelector("#keep-label").textContent.startsWith("The chat did not")')
+      expect(await played.textContent('#keep-label')).toBe(`The chat did not take the request: try again once its reply is done. ${problem}`)
+      expect(await played.isEnabled('#keep-ask')).toBe(true)
+      await played.click('#keep-ask')
       await played.waitForSelector('#keep-ask', { state: 'hidden' })
-      expect(await played.textContent('#keep-label')).toBe(`The chat did not take the request. ${problem}`)
+      expect(await played.textContent('#keep-label')).toBe('The chat was asked to fix it. The activity comes again in its reply.')
     } finally {
       await page.close()
     }

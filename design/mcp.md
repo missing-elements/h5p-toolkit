@@ -242,15 +242,20 @@ command is that handler on a port. Its endpoint is `/mcp`.
   problem and named the build page. ChatGPT set an Interactive Video's questions at 20 and 45 s
   of a 19 s YouTube video, having read no length (2026-12-07). So where a chat takes a message from a
   card, the card says so (`asks`), the page offers "Ask the chat to fix it" beside the problem,
-  in the error's box and in Download's row, and a press sends one message (`ask`): the build's
-  own words, each problem by its path, as the server's refusal says them, 4,000 characters at
-  most, and to call `h5p_play` again. The card says how the chat answered (`asked`). ChatGPT is
+  in the error's box and in Download's row, and a press sends one message (`ask`): the activity
+  by its title, as a chat may hold several, the build's own words, each problem by its path, as
+  the server's refusal says them, 4,000 characters at most and said to be cut where they were
+  more, to call `h5p_play` again, and to answer in the chat's language, since the message is in
+  English whatever the person writes in. The card says how the chat answered (`asked`): a no
+  leaves the button for another press, as a chat still writing its reply may take no message. ChatGPT is
   asked its own way (`sendFollowUpMessage`), another chat by `ui/message` where its capabilities
   name `message`; its `content` is a list, as the SDK's types have it, where the specification's
   example shows one block (2026-01-26). On a press, never by itself: a reply shown again draws
   its card again, which would ask again. For the same reason nothing is left in the model's
   context (`ui/update-model-context`): an earlier reply's card would say its problems after the
-  activity was fixed. Not run in ChatGPT yet. Not built: the length of a video that plays from
+  activity was fixed. The message is the person's in the chat, and they press without reading
+  it: its words are the build's, of which a file's name, an address the model wrote and the
+  type a web address answered with are another's. Not run in ChatGPT yet. Not built: the length of a video that plays from
   its address is unread until Download, so its preview plays and the problem comes late; a
   YouTube video's length, which only its player says; and a tab that saves has no chat to ask.
 - **Until the activity comes, the card says what the chat is doing** (#276). A chat may draw the
