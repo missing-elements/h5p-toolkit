@@ -49,6 +49,7 @@
           <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
           <h1 class="play-heading" id="error-title"></h1>
           <p class="play-text" id="error-text"></p>
+          <button type="button" class="button button-solid button-large" id="ask" hidden>Ask the chat to fix it</button>
           <a class="button button-solid button-large" id="fix" target="_blank" rel="noopener" hidden>Open in the build page</a>
         </div>
         <!-- Where the player cannot start in this frame or this browser (#116): the way on, a tab of
@@ -92,6 +93,7 @@
         <p class="play-keep-label" id="keep-label"></p>
         <div class="play-progress" id="keep-progress" role="progressbar" aria-label="Getting the file for the download" aria-valuemin="0" aria-valuemax="100" data-indeterminate><span id="keep-bar"></span></div>
       </div>
+      <button type="button" class="button" id="keep-ask" hidden>Ask the chat to fix it</button>
       <button type="button" class="button" id="keep-instead">Choose it from your computer instead</button>
     </div>
   </main>

@@ -42,6 +42,8 @@ let needs: string[] = []
 let needsAgain: string[] = []
 /** The files the page then asks the bytes of, as Download does for those that play from an address. */
 let needsBytes: string[] = []
+/** What the stand-in play page asks the chat to fix, once the card says the chat is asked. */
+let asks = ''
 /** The attachments the stand-in chat hands the card. */
 let attachedNow: { file_id: string, file_name: string, mime_type: string }[] = []
 let store: Server
@@ -80,7 +82,8 @@ let again = false
 addEventListener('message', (event) => {
   const m = event.data
   if (m?.source !== 'h5p-play-host' || m.type === 'theme') return
-  window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name })
+  window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name, id: m.id, ok: m.ok })
+  if (m.type === 'asks' && ${inScript(asks)}) parent.postMessage({ source: 'h5p-play', type: 'ask', id: 7, text: ${inScript(asks)} }, '*')
   if (m.type !== 'links' || again) return
   again = true
   if (${inScript(needsAgain)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needsAgain)} }, '*')
@@ -114,14 +117,14 @@ addEventListener('message', (event) => {
     response.end(`<!doctype html><meta charset="utf-8"><body style="margin:0;background:${url.searchParams.get('theme') === 'dark' ? '#212121' : '#fff'}">
 <iframe id="card" style="display:block;width:100%;height:300px;border:0"${sandboxed ? ' sandbox="allow-scripts allow-downloads allow-popups" referrerpolicy="no-referrer"' : ''}></iframe>
 <script>
-window.asked = []; window.heights = []
+window.asked = []; window.heights = []; window.messages = []
 const card = document.getElementById('card')
 addEventListener('message', (event) => {
   const message = event.data
   if (event.source !== card.contentWindow || !message || message.jsonrpc !== '2.0') return
   const answer = (body) => card.contentWindow.postMessage({ jsonrpc: '2.0', id: message.id, ...body }, '*')
   const say = (method, params) => card.contentWindow.postMessage({ jsonrpc: '2.0', method, params }, '*')
-  if (message.method === 'ui/initialize') answer({ result: { protocolVersion: message.params.protocolVersion, hostInfo: { name: 'stand-in', version: '0' }, hostCapabilities: ${url.searchParams.get('opens') === 'no' ? '{}' : '{ openLinks: {} }'}, hostContext: { theme: ${inScript(url.searchParams.get('theme') ?? 'light')} } } })
+  if (message.method === 'ui/initialize') answer({ result: { protocolVersion: message.params.protocolVersion, hostInfo: { name: 'stand-in', version: '0' }, hostCapabilities: ${inScript({ ...(url.searchParams.get('opens') === 'no' ? {} : { openLinks: {} }), ...(url.searchParams.get('asks') === 'yes' ? { message: { text: {} } } : {}) })}, hostContext: { theme: ${inScript(url.searchParams.get('theme') ?? 'light')} } } })
   else if (message.method === 'ui/notifications/initialized') {
     const input = ${inScript(url.searchParams.get('input') ?? 'whole')}
     const whole = () => say('ui/notifications/tool-input', { arguments: { source: ${inScript(SOURCE)} } })
@@ -136,6 +139,7 @@ addEventListener('message', (event) => {
     else if (input === 'attached') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/files': ${inScript(attachedNow)} } }) }
   }
   else if (message.method === 'ui/open-link') { window.asked.push(message.params.url); answer(${url.searchParams.get('answer') === 'no' ? "{ error: { code: -32000, message: 'no' } }" : '{ result: {} }'}) }
+  else if (message.method === 'ui/message') { window.messages.push(message.params); answer(${url.searchParams.get('answer') === 'no' ? "{ error: { code: -32000, message: 'Message sending denied' } }" : '{ result: {} }'}) }
   else if (message.method === 'ui/notifications/size-changed') { window.heights.push(message.params.height); card.style.height = message.params.height + 'px' }
 })
 ${sandboxed ? `card.srcdoc = ${inScript(srcdoc)}` : `card.src = ${inScript(`${CARD}/card?kind=${kind}`)}`}
@@ -163,6 +167,8 @@ async function open(query: string, late = 0): Promise<{ page: Page, card: Frame 
   const page = await browser.newPage({ viewport: { width: 760, height: 700 } })
   // The chat's way to a file's address by its id, which ChatGPT gives the card: a new one each time it is asked.
   if (query.includes('attached')) await page.addInitScript(`if (location.pathname === '/card') { let asks = 0; window.openai = { getFileDownloadUrl: async ({ fileId }) => ({ downloadUrl: ${inScript(STORE_AT)} + '/' + fileId + '?asked=' + ++asks }) } }`)
+  // ChatGPT's own way to a message in the chat, which the card takes before the protocol's.
+  if (query.includes('followup')) await page.addInitScript("if (location.pathname === '/card') { window.prompts = []; window.openai = { sendFollowUpMessage: async ({ prompt }) => { window.prompts.push(prompt) } } }")
   await page.goto(`${CHAT}/?${query}`)
   const card = page.frames().find((frame) => frame.parentFrame() === page.mainFrame())!
   return { page, card }
@@ -286,7 +292,7 @@ describe('the card, where a chat lets the play page be framed', () => {
 })
 
 /** What the stand-in play page got from the card, and the id in the store each address is of. */
-type Got = { type: string, links: Record<string, string>, types: Record<string, string>, name?: string }
+type Got = { type: string, links: Record<string, string>, types: Record<string, string>, name?: string, id?: number, ok?: boolean }
 const idsOf = (links: Record<string, string>) => Object.fromEntries(Object.entries(links).map(([name, address]) => [name, new URL(address).pathname.slice(1)]))
 
 describe('the card, with the files a person attached', () => {
@@ -359,6 +365,53 @@ describe('the card, asked again for what no attachment matched', () => {
     } finally {
       needs = []
       needsAgain = []
+    }
+  })
+})
+
+describe('the card, asked to have the chat fix what the page\'s build found', () => {
+  const PROBLEMS = 'The source has 1 problem:\n  params.interactiveVideo.assets.interactions[0].duration: runs from 20 to 30 s, and the video ends at 10 s'
+  const WORDS = `The card built the activity in the browser, with its files, and it did not pass. ${PROBLEMS}\nFix each at its path and call h5p_play again.`
+  /** What the stand-in play page was told of the asking, and whether the card said the chat is asked at all. */
+  const told = async (page: Page, card: Frame) => {
+    const got = await page.frames().find((frame) => frame.parentFrame() === card)!.evaluate<Got[]>('window.got')
+    return { asks: got.some((message) => message.type === 'asks'), asked: got.filter((message) => message.type === 'asked').map(({ id, ok }) => ({ id, ok })) }
+  }
+
+  it('asks a chat that takes messages, in one message of the protocol\'s, and says how the chat answered', async () => {
+    asks = PROBLEMS
+    try {
+      const { page, card } = await open('kind=framed&asks=yes')
+      await card.waitForSelector('#page.on')
+      await expect.poll(async () => (await told(page, card)).asked).toEqual([{ id: 7, ok: true }])
+      expect(await page.evaluate('window.messages')).toEqual([{ role: 'user', content: [{ type: 'text', text: WORDS }] }])
+      await page.close()
+      const refused = await open('kind=framed&asks=yes&answer=no')
+      await refused.card.waitForSelector('#page.on')
+      await expect.poll(async () => (await told(refused.page, refused.card)).asked).toEqual([{ id: 7, ok: false }])
+      await refused.page.close()
+    } finally {
+      asks = ''
+    }
+  })
+
+  it('asks ChatGPT its own way, and says nothing of asking in a chat that takes no message', async () => {
+    asks = PROBLEMS
+    try {
+      const { page, card } = await open('kind=framed&followup')
+      await card.waitForSelector('#page.on')
+      await expect.poll(async () => (await told(page, card)).asked).toEqual([{ id: 7, ok: true }])
+      expect(await card.evaluate('window.prompts')).toEqual([WORDS])
+      expect(await page.evaluate('window.messages')).toEqual([])
+      await page.close()
+      const mute = await open('kind=framed')
+      await mute.card.waitForSelector('#page.on')
+      await mute.page.waitForTimeout(500)
+      expect(await told(mute.page, mute.card)).toEqual({ asks: false, asked: [] })
+      expect(await mute.page.evaluate('window.messages')).toEqual([])
+      await mute.page.close()
+    } finally {
+      asks = ''
     }
   })
 })

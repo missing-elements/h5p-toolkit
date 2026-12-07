@@ -191,8 +191,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
   its fragment; the page
   builds and plays in the person's browser, and its rules are below, under *The play page*. The card gives it
   what only the chat has, by the page's messages: each attached file's address, asked of the chat
-  by the file's id, and a new one where the page asks again, or that none came, the chat's theme, a save (`ui/download-file`), and an open tab for a link of the site's or
-  of the build page's, and no other (`openExternal`). The answer carries the source for it in `_meta`, which a chat
+  by the file's id, and a new one where the page asks again, or that none came, the chat's theme, a save (`ui/download-file`), an open tab for a link of the site's or
+  of the build page's, and no other (`openExternal`), and a message to the chat where the page's build found problems (below). The answer carries the source for it in `_meta`, which a chat
   shows the card and not the model, so a card drawn from the result alone, with no input, plays
   all the same (#276). It sends nothing to the server it came from and calls no tool. Its policy
   names the one site it frames and the build page's among the sites it may open, and nowhere to
@@ -235,6 +235,24 @@ command is that handler on a port. Its endpoint is `/mcp`.
   documentation, that day). Not
   known: Open WebUI itself, which the card met only as a stand-in. A player without the Service
   Worker is not built for such a chat ([scope.md](scope.md)).
+- **What only the browser's build finds, the chat is asked to fix, on the person's press.** The
+  server's check reads no file, so a problem that needs one is found by the page's build, in the
+  person's browser: a time past a video's end, a file that is not what its name says, a picture
+  whose size cannot be read. The model never heard of it: the page said the activity has a
+  problem and named the build page. ChatGPT set an Interactive Video's questions at 20 and 45 s
+  of a 19 s YouTube video, having read no length (2026-12-07). So where a chat takes a message from a
+  card, the card says so (`asks`), the page offers "Ask the chat to fix it" beside the problem,
+  in the error's box and in Download's row, and a press sends one message (`ask`): the build's
+  own words, each problem by its path, as the server's refusal says them, 4,000 characters at
+  most, and to call `h5p_play` again. The card says how the chat answered (`asked`). ChatGPT is
+  asked its own way (`sendFollowUpMessage`), another chat by `ui/message` where its capabilities
+  name `message`; its `content` is a list, as the SDK's types have it, where the specification's
+  example shows one block (2026-01-26). On a press, never by itself: a reply shown again draws
+  its card again, which would ask again. For the same reason nothing is left in the model's
+  context (`ui/update-model-context`): an earlier reply's card would say its problems after the
+  activity was fixed. Not run in ChatGPT yet. Not built: the length of a video that plays from
+  its address is unread until Download, so its preview plays and the problem comes late; a
+  YouTube video's length, which only its player says; and a tab that saves has no chat to ask.
 - **Until the activity comes, the card says what the chat is doing** (#276). A chat may draw the
   card while its model still writes the source, which takes longer than a moment for a long one:
   where it says so as it goes (`tool-input-partial`), the card says the chat is writing it, and
@@ -259,11 +277,13 @@ command is that handler on a port. Its endpoint is `/mcp`.
   Open WebUI writes from the card's domains; one that refuses the frame; one that lets the page
   be framed. Each speaks MCP Apps to it, and the play page there says its height and no more:
   the source streamed, a stopped call, a result with no input, a source that came as text, nothing for a while, a page
-  that never speaks, and attached files the page asks for, matched and handed over together with
-  the one it does not name left unfetched. `app.test.ts` asks as a chat on protocol 2026-07-28 too, with and without
+  that never speaks, attached files the page asks for, matched and handed over together with
+  the one it does not name left unfetched, and the chat asked to fix what the page's build found:
+  by the protocol, ChatGPT's way, refused, and not offered where a chat takes no message. `app.test.ts` asks as a chat on protocol 2026-07-28 too, with and without
   cards.
   `tests/play.test.ts` serves the real play page from the command and plays it in a tab, framed
-  by a stand-in card that hands it a file, and in the card itself; in ChatGPT itself ran the
+  by a stand-in card that hands it a file, one whose video is shorter than its question's time,
+  as a file and at Download, and in the card itself; in ChatGPT itself ran the
   probe's card, which this one is without its test parts.
 
 - **The card names an origin of its own in each chat's form** (#307, #329). MCP Apps leaves the
@@ -320,6 +340,10 @@ and another site's were the same file, so a change to the card's protocol took t
   files says so (#98) and is handed the package; one that opens links is handed a link to a tab
   of this page with `&links=` and `&save=1`, which fetches the files, builds the package and saves
   it with no press (#102). Elsewhere the browser is left to try, and the way by hand is said.
+- **A parent may ask the chat for the page** (`asks`). Where a build with the files finds
+  problems of the source's, the page offers the asking beside them, hands the parent the build's
+  words (`ask`) and says how it went (`asked`); with no such parent the build page is the way,
+  as before. The card's side and the reasons are above, under *The app server*.
 - **A tab that only saves draws no player** (#104), and closes itself a few seconds after the save,
   counted only while it is seen and focused, since a question of the browser's may be over it.
   "Keep this tab open" stops it. It builds from files only, never from an address.
