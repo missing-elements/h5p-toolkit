@@ -249,7 +249,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
   English whatever the person writes in. The card says how the chat answered (`asked`): a no
   leaves the button for another press, as a chat still writing its reply may take no message. ChatGPT is
   asked its own way (`sendFollowUpMessage`), another chat by `ui/message` where its capabilities
-  name `message`; its `content` is a list, as the SDK's types have it, where the specification's
+  name text in `message`; its `content` is a list, as the SDK's types have it, where the specification's
   example shows one block (2026-01-26). On a press, never by itself: a reply shown again draws
   its card again, which would ask again. For the same reason nothing is left in the model's
   context (`ui/update-model-context`): an earlier reply's card would say its problems after the
@@ -347,7 +347,8 @@ and another site's were the same file, so a change to the card's protocol took t
   it with no press (#102). Elsewhere the browser is left to try, and the way by hand is said.
 - **A parent may ask the chat for the page** (`asks`). Where a build with the files finds
   problems of the source's, the page offers the asking beside them, hands the parent the build's
-  words (`ask`) and says how it went (`asked`); with no such parent the build page is the way,
+  words (`ask`) and says how it went (`asked`), an answer to an asking from before another build
+  left unheard; with no such parent the build page is the way,
   as before. The card's side and the reasons are above, under *The app server*.
 - **A tab that only saves draws no player** (#104), and closes itself a few seconds after the save,
   counted only while it is seen and focused, since a question of the browser's may be over it.

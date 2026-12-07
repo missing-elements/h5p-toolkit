@@ -334,7 +334,7 @@ function sayWhatTheChatDoes() {
     saidSaves = true
     toPage({ type: 'saves', max: MOST })
   }
-  if (!saidAsks && (typeof openai()?.sendFollowUpMessage === 'function' || capabilities?.message)) {
+  if (!saidAsks && (typeof openai()?.sendFollowUpMessage === 'function' || capabilities?.message?.text)) {
     saidAsks = true
     toPage({ type: 'asks' })
   }

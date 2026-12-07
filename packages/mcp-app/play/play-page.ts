@@ -101,6 +101,8 @@ let hostAsks = false
 /** Those problems, in the build's words, or none; and the number of the last asking, which the parent's word on it carries. */
 let toFix = ''
 let askedId = 0
+/** The asking whose answer is awaited, or 0: a build begun since leaves an earlier one's answer unheard. */
+let awaited = 0
 /** The way on without the chat, said again where it took no asking. */
 let saidBefore = ''
 /** The address each file of the preview plays from, by its path in the source, and the sizes the parent gave, by address. */
@@ -200,15 +202,15 @@ function askChat(): void {
   chatAsk.disabled = keepAsk.disabled = true
   // Named for the chat, which may hold several activities.
   const { title: named } = (source ?? {}) as { title?: unknown }
-  toParent({ type: 'ask', id: ++askedId, text: toFix, title: typeof named === 'string' ? named : '' })
+  awaited = ++askedId
+  toParent({ type: 'ask', id: awaited, text: toFix, title: typeof named === 'string' ? named : '' })
   ofChat('Asking the chat to fix it…')
 }
 
 /** How the asking went. Asked, the chat answers in a reply of its own, with the activity again; a
  * chat still writing its reply may take no message, so a no leaves the button for another press. */
 function chatAsked(ok: boolean): void {
-  // A build begun since has nothing left to ask of.
-  if (!toFix) return
+  awaited = 0
   chatAsk.hidden = keepAsk.hidden = ok
   chatAsk.disabled = keepAsk.disabled = false
   fix.classList.toggle('button-solid', ok)
@@ -685,8 +687,9 @@ async function keep(): Promise<void> {
   }
   packing = true
   bringing = false
-  // What an earlier build found is not this one's to ask of.
+  // What an earlier build found is not this one's to ask of, nor is the answer to an asking about it.
   toFix = ''
+  awaited = 0
   fetchStop?.abort()
   if (keeping) preparing(`Building the .h5p with your ${previewedAs()} in it…`, false)
   try {
@@ -739,6 +742,7 @@ async function play(): Promise<void> {
   clearTimeout(askTimer)
   askTimer = undefined
   toFix = ''
+  awaited = 0
   const found = filesFor(wanted)
   const { linked, missing } = linksFor(found.missing)
   if (missing.length) return ask(missing)
@@ -1007,7 +1011,7 @@ window.addEventListener('message', (event) => {
   else if (message.type === 'asks') {
     hostAsks = true
     if (toFix) offerChat()
-  } else if (message.type === 'asked' && askedId && message.id === askedId && typeof message.ok === 'boolean') chatAsked(message.ok)
+  } else if (message.type === 'asked' && awaited && message.id === awaited && typeof message.ok === 'boolean') chatAsked(message.ok)
   else if (message.type === 'saved' && handedId && message.id === handedId && typeof message.ok === 'boolean' && (handed || message.ok)) saveDone(message.ok)
   else if (message.type === 'progress' && amount(message.received) !== null) fetching(typeof message.name === 'string' ? message.name : '', amount(message.received)!, amount(message.total) ?? 0, amount(message.index) || 1, amount(message.count) || 1)
   else if (message.type === 'theme' && (message.theme === 'light' || message.theme === 'dark')) document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!.content = message.theme

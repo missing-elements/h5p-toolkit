@@ -125,7 +125,7 @@ addEventListener('message', (event) => {
   if (event.source !== card.contentWindow || !message || message.jsonrpc !== '2.0') return
   const answer = (body) => card.contentWindow.postMessage({ jsonrpc: '2.0', id: message.id, ...body }, '*')
   const say = (method, params) => card.contentWindow.postMessage({ jsonrpc: '2.0', method, params }, '*')
-  if (message.method === 'ui/initialize') answer({ result: { protocolVersion: message.params.protocolVersion, hostInfo: { name: 'stand-in', version: '0' }, hostCapabilities: ${inScript({ ...(url.searchParams.get('opens') === 'no' ? {} : { openLinks: {} }), ...(url.searchParams.get('asks') === 'yes' ? { message: { text: {} } } : {}) })}, hostContext: { theme: ${inScript(url.searchParams.get('theme') ?? 'light')} } } })
+  if (message.method === 'ui/initialize') answer({ result: { protocolVersion: message.params.protocolVersion, hostInfo: { name: 'stand-in', version: '0' }, hostCapabilities: ${inScript({ ...(url.searchParams.get('opens') === 'no' ? {} : { openLinks: {} }), ...(url.searchParams.get('asks') === 'yes' ? { message: { text: {} } } : url.searchParams.get('asks') === 'pictures' ? { message: { image: {} } } : {}) })}, hostContext: { theme: ${inScript(url.searchParams.get('theme') ?? 'light')} } } })
   else if (message.method === 'ui/notifications/initialized') {
     const input = ${inScript(url.searchParams.get('input') ?? 'whole')}
     const whole = () => say('ui/notifications/tool-input', { arguments: { source: ${inScript(SOURCE)} } })
@@ -415,6 +415,12 @@ describe('the card, asked to have the chat fix what the page\'s build found', ()
       expect(await told(mute.page, mute.card)).toEqual({ asks: false, asked: [] })
       expect(await mute.page.evaluate('window.messages')).toEqual([])
       await mute.page.close()
+      // A chat that takes messages, and none of text, is not asked either.
+      const pictures = await open('kind=framed&asks=pictures')
+      await pictures.card.waitForSelector('#page.on')
+      await pictures.page.waitForTimeout(500)
+      expect(await told(pictures.page, pictures.card)).toEqual({ asks: false, asked: [] })
+      await pictures.page.close()
     } finally {
       asks = ''
     }

@@ -283,7 +283,7 @@ describe('the play page', () => {
     }
   })
 
-  it('framed, offers the chat where Download\'s build finds the problem, and leaves the asking for another press where the chat took none', async () => {
+  it('framed, offers the chat where Download\'s build finds the problem, asks again where the chat took none, and hears no answer to an asking from before another build', async () => {
     const page = await browser.newPage()
     try {
       chatPage = `<!doctype html><iframe src="${link(LATE)}" style="width:800px;height:600px"></iframe><script>
@@ -296,8 +296,10 @@ describe('the play page', () => {
             const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
             if (!said) { said = true; tell({ type: 'asks' }) }
             if (event.data.type === 'needs-files' || event.data.type === 'needs-bytes') tell({ type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4?asked=' + ++times }, types: { 'clip.mp4': 'video/mp4' } })
-            // A chat still writing its reply takes no message: the first asking is refused, the second taken.
-            if (event.data.type === 'ask') tell({ type: 'asked', id: event.data.id, ok: event.data.id > 1 })
+            // A chat still writing its reply takes no message: the first asking is refused. The second is
+            // answered late, when the test says, and the third taken.
+            if (event.data.type === 'ask' && event.data.id === 2) window.late = () => tell({ type: 'asked', id: 2, ok: true })
+            else if (event.data.type === 'ask') tell({ type: 'asked', id: event.data.id, ok: event.data.id > 1 })
           })
         </script>`
       await page.goto(CHAT)
@@ -311,6 +313,15 @@ describe('the play page', () => {
       await played.click('#keep-ask')
       await played.waitForFunction('document.querySelector("#keep-label").textContent.startsWith("The chat did not")')
       expect(await played.textContent('#keep-label')).toBe(`The chat did not take the request: try again once its reply is done. ${problem}`)
+      expect(await played.isEnabled('#keep-ask')).toBe(true)
+      await played.click('#keep-ask')
+      await page.waitForFunction('typeof window.late === "function"')
+      // Download again, before the chat answered: its build finds the problem again, and the answer to the asking before it changes nothing.
+      await played.click('#download')
+      await played.waitForFunction(`document.querySelector('#keep-label').textContent.startsWith('The .h5p could not be built') && !document.querySelector('#keep-ask').hidden`, undefined, { timeout: 90_000 })
+      await page.evaluate('window.late()')
+      await page.waitForTimeout(300)
+      expect(await played.textContent('#keep-label')).toBe(problem)
       expect(await played.isEnabled('#keep-ask')).toBe(true)
       await played.click('#keep-ask')
       await played.waitForSelector('#keep-ask', { state: 'hidden' })
