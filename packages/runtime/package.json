@@ -21,6 +21,7 @@
   "exports": {
     ".": {
       "types": "./index.d.ts",
+      "webpack": "./index.webpack.js",
       "default": "./index.js"
     },
     "./dist/*": "./dist/*",
@@ -29,6 +30,7 @@
   "files": [
     "dist",
     "index.js",
+    "index.webpack.js",
     "index.d.ts",
     "NOTICE.md"
   ],

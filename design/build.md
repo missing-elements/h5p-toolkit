@@ -66,20 +66,34 @@ are taken out, copied to `fonts/`, listed in `MANIFEST.json`, and declared by th
 names no runtime file statically**, since the runtime is not in its package: a bundled host hands
 the runtime's `runtime` export to the `runtime` property, a CDN host sets `assets-base`, and the
 default, `frame-assets/` beside the element's script (the layout of a served `dist/` with the
-runtime copied in, which the demo site and the verifier serve), is built from a variable so that no
-bundler resolves it. The player's `src/frame-fonts.ts` keeps the font *names* for the `assets-base`
+runtime copied in, which the demo site and the verifier serve), is resolved against the worker's
+URL, which is beside it too. Against `import.meta.url` it was a variable only in the source: esbuild
+folded the constant into the call, and webpack and Turbopack fail a host's build on a static URL
+they cannot resolve (`Can't resolve 'frame-assets/'`, in every Next.js and webpack 5 build of
+2.0.0). `build-workers.mjs` now refuses to write an element whose static URLs name anything but a
+file of `dist/`. The player's `src/frame-fonts.ts` keeps the font *names* for the `assets-base`
 and default cases, written by `sync-h5p-assets` from the runtime's manifest so the two cannot drift
 within one checkout. The fonts are not inlined because twelve faces made a 1.4 MB sheet, fetched
 whole for the one or two faces a page renders, and the runtime does not wait for its stylesheet, so
 the content would be at `ready` still unstyled. Declared in the frame, the browser fetches only the
 faces in use.
-Two consumer traps. Vite's dev server pre-bundles the element into `node_modules/.vite/deps/` and
+Four consumer traps. Vite's dev server pre-bundles the element into `node_modules/.vite/deps/` and
 rewrites the URLs to files that are not there; `unbundled()` points such a URL back at the
 package's own `dist/`, which Vite serves, and the runtime's `index.js` carries the same helper for
 its own package. And Vite runs every `.js` it serves through import analysis: zip.js's one
 `import(codecURI)` made it prepend `import … from "/@vite/client"` to `h5p-sw.js`, a syntax error
 in a classic worker. The worker build (`noCodecImport` in `scripts/lib/worker-bundle.mjs`) replaces
 that call, which a Service Worker may not make anyway and our `configure` never reaches.
+Turbopack rewrites a static URL to a path (`/_next/static/media/…`), not a URL: `new URL(path)`
+threw in the element, and the frame document left the fonts out, since `fontFaceRules` takes only
+an absolute one. `unbundled()` therefore resolves every address against the page. And webpack runs
+a host's loaders over a file named by `new URL`: under the usual `style-loader` and `css-loader`
+rule `h5p.css` was emitted as 1 kB of JavaScript, and Next's webpack emitted it empty with its
+rules on the host page, so the content played unstyled. The runtime's `exports` therefore has a
+`webpack` condition, `index.webpack.js`: the same generated module with `-!` before each path,
+which turns a host's loaders off and keeps the asset type (`!!` drops the type too, and webpack
+then parses a font as JavaScript). The element has no such condition: its two workers reached the
+browser byte for byte in `next dev --webpack`.
 
 **The element does not carry zip.js, and neither does the Jobs worker string inside it.** The
 element probes a source and never reads an archive, and zip.js has module-level side effects

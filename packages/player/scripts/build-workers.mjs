@@ -1,4 +1,4 @@
-import { copyFile, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { transform } from 'esbuild'
 import { buildJobsWorker, buildMountModule, buildPlanModule, buildServiceWorker, playerNotice } from './lib/worker-bundle.mjs'
@@ -21,6 +21,11 @@ await buildPlanModule(resolve(distDir, 'h5p-plan.js'))
 const elementPath = resolve(distDir, 'h5p-player.js')
 const element = await readFile(elementPath, 'utf8')
 const minified = await transform(element, { minify: true, format: 'esm', target: 'es2022', legalComments: 'none' })
+// webpack and Turbopack fail a host's build on a static URL they cannot resolve: a file of dist/ or none.
+for (const [url, , path] of minified.code.matchAll(/new URL\((["'`])([^"'`]*)\1,import\.meta\.url\)/g)) {
+  const file = await stat(resolve(distDir, path)).catch(() => undefined)
+  if (!file?.isFile()) throw new Error(`dist/h5p-player.js names no file of dist/ statically: ${url}`)
+}
 // With the package's notice in front, as the workers have: see `playerNotice`.
 await writeFile(elementPath, `${await playerNotice()}\n${minified.code}`)
 

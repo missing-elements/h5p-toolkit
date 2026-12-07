@@ -76,9 +76,10 @@ const VITE_DEPS = '/node_modules/.vite/deps/'
 const PACKAGE_DIST = '/node_modules/@missing-elements/h5p-offline-player/dist/'
 
 function unbundled(href: string): string {
-  const url = new URL(href)
+  // Turbopack gives a path (`/_next/static/media/…`), not a URL: resolved, as the frame needs one.
+  const url = new URL(href, location.href)
   const at = url.pathname.indexOf(VITE_DEPS)
-  if (at < 0) return href
+  if (at < 0) return url.href
   url.pathname = url.pathname.slice(0, at) + PACKAGE_DIST + url.pathname.slice(at + VITE_DEPS.length)
   url.search = ''
   return url.href
@@ -124,13 +125,13 @@ function l10nFile(url: unknown): { l10nJs?: string } {
   }
 }
 
-// The runtime is its own GPL-3.0 package: a static `new URL` would have a bundler emit files this
-// MIT package does not carry, so the directory is a variable.
+// The runtime is its own GPL-3.0 package, so no bundler may resolve this directory: resolved against
+// the worker beside this script, as against `import.meta.url` minifying folded it into a static URL.
 const DEFAULT_ASSETS_DIR = 'frame-assets/'
 
 const DEFAULT_ASSETS: FrameAssets = import.meta.env.DEV
   ? assetsIn(new URL(DEV_ASSETS_BASE, location.href).href)
-  : assetsIn(unbundled(new URL(DEFAULT_ASSETS_DIR, import.meta.url).href))
+  : assetsIn(new URL(DEFAULT_ASSETS_DIR, DEFAULT_SW_URL).href)
 
 /**
  * The language an element is in: its own `lang` or the nearest above it, across a shadow root to
