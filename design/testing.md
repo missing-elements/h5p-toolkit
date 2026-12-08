@@ -49,10 +49,12 @@ desktop port, not iOS Safari.
 
 CI installs Chromium and Firefox without their system packages. The runner image has what they
 link against, and `--with-deps` adds fonts, Xvfb and codecs that a headless suite does not use,
-from a mirror some runners reach at 40 kB/s. WebKit needs its 117 MB of packages, which the
-`engines` job keeps in the Actions cache, keyed by ISO week, running `apt-get autoclean` after the
-install. A pull request's cache is its own; main's runs, the weekly one among them, fill the one
-pull requests read.
+from a mirror some runners reach at 40 kB/s. They draw text in the runner's few fonts, wider than a
+laptop's, so H5P.Components shows a button's icon alone where its label would not fit, and the
+label reads as `''` (#357). WebKit needs its 117 MB of packages, which the `engines` job keeps in
+the Actions cache, keyed by ISO week, running `apt-get autoclean` after the install. A pull
+request's cache is its own; main's runs, the weekly one among them, fill the one pull requests
+read.
 
 **What is tested, by the owner's rule of 2026-10-17: the packages and their source, and of the
 demo app only the installable app.** The demo's pages (the player page, the examples, `/embed`,
@@ -177,9 +179,9 @@ below says that each of the pack's types starts; a journey says that one of them
   reports its own result only from Submit Report on its summary, which it offers only where the
   host takes reports (`reporting`); Image Hotspots lays a spot's words over the other spots, so
   one is open at a time; and Dialog Cards, in repetition, brings into the next round every card
-  got wrong and half of those got right once. What slides is waited for: a book's chapter, a
-  spot's words (300 ms, its spot deaf till then) and the card before the one in front, whose own
-  Turn is still on the page.
+  got wrong and half of those got right once. What slides is waited for: a book's chapter, its
+  summary too (#357), a spot's words (300 ms, its spot deaf till then) and the card before the one
+  in front, whose own Turn is still on the page.
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its
