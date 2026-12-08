@@ -11,7 +11,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # To start CI on the branch: it does not start on a pull request a workflow opened.
+  # To start CI on the branch: GitHub holds a workflow-opened pull request's CI for approval.
   actions: write
 
 concurrency:
@@ -104,7 +104,7 @@ jobs:
           # A workflow's token may start a run by hand: every package in Chromium, and the browser suites
           # in Firefox and WebKit.
           if gh workflow run ci.yml --ref "$branch"; then
-            ci="This workflow started CI on the branch, since a pull request a workflow opened does not start it: every package in Chromium, and the player's browser suite, the app's tests and the learner journeys in Firefox and WebKit."
+            ci="This workflow started CI on the branch: every package in Chromium, and the player's browser suite, the app's tests and the learner journeys in Firefox and WebKit. The pull request's own CI waits for a maintainer's approval, since a workflow opened it; the run started here tests everything it would, so it needs none."
           else
             ci="**CI could not be started.** Push to this branch, or close and reopen the pull request, to run it."
           fi
