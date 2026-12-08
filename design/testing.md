@@ -185,7 +185,9 @@ below says that each of the pack's types starts; a journey says that one of them
 - **The package is built in the test by h5p-author, from a short source**, so the test knows the
   right answers. It plays against the repository's copy of the pack, on a page the verifier's
   server serves (`tests/harness.ts`), with no network. Each play has a browser profile of its
-  own, and a learner who comes back reloads in it.
+  own, and a learner who comes back reloads in it, once the device holds what the element last
+  said it saved: it says so as the write starts, and a reload that beats the write comes back to
+  an empty task. A write held back 100 ms fails a case as CI's Firefox once did.
 - **The browser acts at a learner's pace**, 60 ms an action. A question rebuilds its buttons for
   150 ms after a press, and a click inside that, which no hand makes, was lost in Firefox. A drag
   waits until the word and the zone have stopped moving, as a frame that has just changed height
