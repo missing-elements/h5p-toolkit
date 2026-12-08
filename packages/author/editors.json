@@ -1,7 +1,7 @@
 {
   "editor": {
     "repository": "h5p/h5p-editor-php-library",
-    "commit": "3bec2594356cf1be4e6401f7e7e557650720aa9b",
+    "commit": "ae7fdd2f9d230ee4a47859a08f1de8641a26bdaa",
     "scripts": [
       "h5peditor.js",
       "h5peditor-boolean.js",
