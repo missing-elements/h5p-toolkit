@@ -101,11 +101,13 @@ player.addEventListener('xapi', (e) => console.log(e.detail.statement)) // resul
   users, keep `trusted` off, or embed the player from a separate domain with
   [`h5p-embed`](packages/embed/README.md).
 
-[Setting up the player](docs/setup.md) covers pages without a bundler, other bundlers, and the
-choice between installing and embedding.
+Guides:
 
-[The element's API](docs/api.md) lists every attribute,
-property and event.
+- [Setting up the player](docs/setup.md) covers pages without a bundler, other bundlers, and the
+  choice between installing and embedding.
+- [The element's API](docs/api.md) lists every attribute, property and event.
+- [Frameworks](docs/frameworks/README.md) shows each step in React, Next.js, Vue, Nuxt, SvelteKit,
+  Angular, Astro and WordPress.
 
 ## Build an activity with AI
 
