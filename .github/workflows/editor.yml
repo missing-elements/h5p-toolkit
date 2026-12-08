@@ -1,0 +1,81 @@
+name: H5P editor
+
+# Asks every week whether h5p-editor-php-library's scripts moved past the commit h5p-author's rules
+# were read from, and opens an issue with the diff of the scripts a rule names when they did.
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Open an issue if the editor's scripts moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # editors.json names the commit the rules follow and the scripts they name (design/author.md, *is pinned*).
+          pin=$(jq -r '.editor.commit' packages/author/editors.json)
+          named=$(jq -c '.editor.scripts' packages/author/editors.json)
+          if ! grep -qE '^[0-9a-f]{40}$' <<< "$pin"; then
+            echo "::error::packages/author/editors.json no longer names the h5p-editor-php-library commit the author follows."
+            exit 1
+          fi
+
+          compare=$(gh api "repos/h5p/h5p-editor-php-library/compare/$pin...master")
+          # A rule's script, or any other: a new script may be a new kind of field.
+          of() { jq -r --argjson named "$named" --argjson rule "$1" '.files[] | select(.filename | test("^scripts/[^/]+\\.js$")) | select((.filename | ltrimstr("scripts/")) as $name | ($named | any(. == $name)) == $rule) | '"$2" <<< "$compare"; }
+          ruled=$(of true '"\(.filename) +\(.additions) -\(.deletions)"')
+          others=$(of false '"\(.filename) \(.status) +\(.additions) -\(.deletions)"')
+          if [ -z "$ruled$others" ]; then
+            echo "No script of the editor has moved past ${pin:0:7}."
+            exit 0
+          fi
+          head=$(jq -r '.commits[-1].sha' <<< "$compare")
+          commits=$(jq -r '.commits[] | "\(.sha[0:7]) \(.commit.message | split("\n")[0])"' <<< "$compare")
+          link="https://github.com/h5p/h5p-editor-php-library/compare/$pin...$head"
+
+          if [ -z "$ruled" ]; then
+            read="No script a rule names changed, so moving the commit in \`packages/author/editors.json\` is all, unless a script below is a new kind of field."
+            diffs=""
+          else
+            read="These are the scripts a rule names, with what changed in each. Port what changes a rule into \`packages/author/lib/\`, then move the commit in \`packages/author/editors.json\` and run the author's tests and \`apps/skills\`'. Where nothing a rule follows changed, moving the commit is all."
+            diffs=$(of true '"<details><summary><code>\(.filename)</code> +\(.additions) -\(.deletions)</summary>\n\n````diff\n\(.patch // "(too long for the API: read it at the link above)")\n````\n\n</details>\n"')
+            # An issue holds 65536 characters.
+            if [ "${#diffs}" -gt 50000 ]; then diffs="The diffs are too long to show here: read them at the link above."; fi
+          fi
+
+          title="The H5P editor's scripts have moved past the commit h5p-author follows"
+          body=$(printf '%s\n' \
+            "h5p-editor-php-library is at \`${head:0:7}\`, past \`${pin:0:7}\`, the commit h5p-author's rules were read from ([the whole diff]($link)). $read" \
+            "" \
+            "$diffs" \
+            "" \
+            "<details><summary>The editor's other scripts that changed</summary>" \
+            "" \
+            '```' "${others:-(none)}" '```' \
+            "" \
+            "</details>" \
+            "" \
+            "<details><summary>The commits</summary>" \
+            "" \
+            '```' "$commits" '```' \
+            "" \
+            "</details>" \
+            "" \
+            "This issue is rewritten every Monday while it is open (design/author.md, *The editor is pinned*).")
+
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

@@ -430,18 +430,24 @@ plays every example untrusted.
   npm cannot install, `SKILL.md` names the one-file tool's command, `node h5p-author.mjs schema
   <Type> --libraries parts`: given only the `npx` form, Haiku ran the tool without `--libraries`
   and failed.
-- **The editor is pinned, and not watched** (the owner's choice, as for the content check).
-  Nothing the editor does decides whether a package plays: the libraries and the platforms'
-  validator do, both pinned here too. A change in a library reaches the author with the weekly
-  pack refresh, which runs the author's tests and `apps/skills`' against the new pack, so a renamed
-  field, a new required one or a new hidden one fails there by name. The rules were read from
-  h5p-editor-php-library at 3bec259 and H5PEditor.ShowWhen 1.0.9; the layouts' from the editors
-  the pack's types name in `editorDependencies`, at the newest release of the minor named:
-  H5PEditor.InteractiveVideo 1.26.3, H5PEditor.BranchingScenario 1.5.13 and H5PEditor.GameMap
-  1.2.5. `generator.mjs` and `types.mjs` name the commits, where they depart from the editor, and
+- **The editor is pinned, and watched** (the owner's call, 2026-12-08; before, it was not
+  watched). Nothing the editor does decides whether a package plays: the libraries and the
+  platforms' validator do, both refreshed here weekly. A change in a library reaches the author
+  with the weekly pack refresh, which runs the author's tests and `apps/skills`' against the new
+  pack, so a renamed field, a new required one or a new hidden one fails there by name. So do an
+  editor the pack carries newer than the one a rule or a layout follows, and a library asking for
+  a newer H5P core than the runtime vendors or than `CORE_RELEASES` names a release for
+  (`libraries.test.ts`). The editor itself is in no pack: `.github/workflows/editor.yml` asks
+  every Monday whether its scripts moved past the commit followed, and opens an issue with the
+  diff of the scripts a rule names, the other scripts that changed and upstream's commits.
+  `packages/author/editors.json` is what both read: the h5p-editor-php-library commit the rules
+  were read from, the scripts they name, and the version of each editor in the pack that a rule or
+  a layout follows (ShowWhen, and the editors of Interactive Video, Branching Scenario, Game Map
+  and Drag and Drop). A test holds it to the code: every editor and script the code names is in
+  it, and no other. `generator.mjs` and `types.mjs` say where they depart from the editor, and
   each rule's script. To move to a newer editor: diff those scripts between the pinned version and
-  the new one, port what changed, move the commits named in the two files, and run the author's
-  tests and `apps/skills`'. One departure (#162): a multiple of a fractional step is taken within a
+  the new one, port what changed, move the commit or the version in `editors.json`, and run the
+  author's tests and `apps/skills`'. One departure (#162): a multiple of a fractional step is taken within a
   rounding error, where the editor's `%` refuses 0.3 in steps of 0.1. Two more (#242), for what
   H5P.com's own editor writes, H5P's content check keeps and the library plays: H5P.Row's column
   widths take two decimals, and a row's column may be left empty, a spacer (a layout's `decimals`

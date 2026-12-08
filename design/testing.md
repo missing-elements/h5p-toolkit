@@ -260,8 +260,9 @@ minutes locally, five on CI.
   browser context, so the pack is downloaded once; four plays at a time.
 - **It runs in CI** (`.github/workflows/content-types.yml`) every Monday and by hand, with the
   report as the run's summary and the packages and screenshots as an artifact; and the pack's
-  weekly refresh runs it against the new pack and puts the report in its pull request, which CI
-  does not start on.
+  weekly refresh and the core's each run it against what they took and put the report in their
+  pull request. CI does not start on a pull request a workflow opened, so each starts it on its
+  branch itself (`gh workflow run ci.yml`), which tests every package in three browsers.
 
 Not covered: any content a type can hold beyond the one generated or written, every engine but
 Chromium, and whether a type's result is right, which the report shows and nothing checks.

@@ -3,6 +3,7 @@
   "commit": "cb64a1f3884408487c3178e31fc140f5d45ca165",
   "date": "2026-08-11T10:42:38Z",
   "coreApi": "1.28",
+  "validator": "596bea9f0d5f8441ce0172b3bf6dec535857a5da416be1c3c1db1b0c9c86ad6f",
   "scripts": [
     "js/jquery.js",
     "js/h5p.js",

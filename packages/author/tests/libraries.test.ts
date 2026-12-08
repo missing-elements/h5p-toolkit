@@ -1,5 +1,7 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { loadLibraries, openPack, SourceError, type LibrarySource } from '../lib/author.mjs'
+import { coreApiLine, coreApiOf, loadLibraries, openPack, SourceError, type LibrarySource } from '../lib/author.mjs'
 
 type Field = { name: string, type: string, optional?: boolean, default?: unknown, fields?: Field[], field?: Field }
 
@@ -137,5 +139,37 @@ describe('openPack', () => {
     expect(part.translations).toContain('de')
     expect(await pack.translation(part, 'de')).toBeInstanceOf(Array)
     expect(await pack.translation(part, 'xx')).toBeUndefined()
+  })
+})
+
+describe('the pack, against what the author was written to', () => {
+  const here = (path: string) => readFile(resolve(import.meta.dirname, path), 'utf8')
+
+  const editors = async () => JSON.parse(await here('../editors.json')) as { editor: { scripts: string[] }, libraries: Record<string, { version: string }> }
+
+  it('carries no editor newer than the one a rule or a layout follows', async () => {
+    for (const [name, { version }] of Object.entries((await editors()).libraries)) {
+      const [major, minor, patch] = version.split('.').map(Number)
+      const carried = pack.libraries.find((entry) => entry.machineName === name && entry.majorVersion === major && entry.minorVersion === minor)
+      // Fails on a pack refresh: diff the editor between the two versions, port what changed, then move the version in editors.json.
+      expect(carried?.patchVersion, `${name} ${major}.${minor}: the pack's patch, against the ${patch} followed`).toBeLessThanOrEqual(patch)
+    }
+  })
+
+  it('names in editors.json every editor the code says it follows, and every script of the editor', async () => {
+    const files = (await readdir(resolve(import.meta.dirname, '../lib'))).filter((file) => file.endsWith('.mjs'))
+    const code = (await Promise.all(files.map((file) => here(`../lib/${file}`)))).join('\n')
+    const { editor, libraries } = await editors()
+    // The weekly editor.yml shows the diff of these scripts only: a rule that names a new one adds it there.
+    expect([...new Set(code.match(/h5peditor[a-z-]*\.js/g))].sort()).toEqual([...editor.scripts].sort())
+    expect([...new Set(code.match(/H5PEditor\.[A-Z]\w+/g))].sort()).toEqual(Object.keys(libraries).sort())
+  })
+
+  it('asks for no newer H5P core than the runtime vendors, nor one the author names no release for', async () => {
+    const asked = coreApiOf((await Promise.all(pack.libraries.map((entry) => pack.open(entry)))).map((part) => part.library))
+    const [major, minor] = (JSON.parse(await here('../../runtime/vendor/h5p-core/SOURCE.json')) as { coreApi: string }).coreApi.split('.').map(Number)
+    // Fails on a pack refresh: merge the core's refresh first, then find which Moodle and WordPress have that core (CORE_RELEASES).
+    expect(asked.majorVersion < major || (asked.majorVersion === major && asked.minorVersion <= minor), `the pack asks for core ${asked.majorVersion}.${asked.minorVersion}, the runtime vendors ${major}.${minor}`).toBe(true)
+    expect(coreApiLine(asked)).toContain('uploaded to: ')
   })
 })

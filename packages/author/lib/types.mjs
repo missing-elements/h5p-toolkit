@@ -319,8 +319,8 @@ const coursePresentation = {
 
 /* ---------------------------------------------------------------- Interactive Video */
 
-// Follows H5PEditor.InteractiveVideo 1.26.3, h5p/h5p-editor-interactive-video at
-// 205abc173eece12046c4dedbe883ea5835e49151.
+// Follows H5PEditor.InteractiveVideo of h5p/h5p-editor-interactive-video, at the version and commit
+// ../editors.json names.
 /**
  * The video Interactive Video draws interactions over, in the units of their fields: `x`, `y` in
  * percent of the video, `width`, `height` in em at 16 px to a 640 px video (16:9 is 40 by 22.5 em).
@@ -572,8 +572,8 @@ export function byNumber(library, params) {
 
 /* ---------------------------------------------------------------- Branching Scenario */
 
-// Follows H5PEditor.BranchingScenario 1.5.13, h5p/h5p-editor-branching-scenario at
-// 8fcd92d0a5a5f6b855d9d03ce4d19ab31baa4b99.
+// Follows H5PEditor.BranchingScenario of h5p/h5p-editor-branching-scenario, at the version and commit
+// ../editors.json names.
 /**
  * The scenario as a graph: each node goes to the node `nextContentId` names, a negative id ends it;
  * all must be reachable and every path reach an end. No next is a problem, not an end.
@@ -651,8 +651,8 @@ const branchingScenario = {
 
 /* ---------------------------------------------------------------- Game Map */
 
-// Follows H5PEditor.GameMap 1.2.5, otacke/h5p-editor-game-map at
-// a1ad6b04abb00ef0c1fda5bd446e4f95b8434873.
+// Follows H5PEditor.GameMap of otacke/h5p-editor-game-map, at the version and commit
+// ../editors.json names.
 /**
  * Stages on a map as the editor's widget keeps them: `telemetry` in percent as text, `neighbors`
  * both ways, a UUID and `type` (hidden, required: it would be reported unset).

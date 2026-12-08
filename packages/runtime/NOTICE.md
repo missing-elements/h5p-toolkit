@@ -11,8 +11,7 @@ which is MIT, carries none of this: the player's element and workers exchange on
 `dist/` holds the runtime the player loads inside its frame: the H5P core from
 [h5p/h5p-php-library](https://github.com/h5p/h5p-php-library), licensed under the **GNU General
 Public License v3.0**, at the commit `vendor/h5p-core/SOURCE.json` in this package's source names
-(`cb64a1f3884408487c3178e31fc140f5d45ca165` of 2026-08-11 as of this writing; `dist/NOTICE.txt`
-and `dist/MANIFEST.json` name the one a build took). `frame.bundle.js` is the core's scripts —
+(`dist/NOTICE.txt` and `dist/MANIFEST.json` name the one a build took). `frame.bundle.js` is the core's scripts —
 `jquery.js`, `h5p.js`, `h5p-event-dispatcher.js`, `h5p-x-api-event.js`, `h5p-x-api.js`,
 `h5p-content-type.js`, `h5p-confirmation-dialog.js`, `h5p-action-bar.js`, `request-queue.js`,
 `h5p-tooltip.js`, the list and the order upstream's `H5PCore::$scripts` gives — joined into one

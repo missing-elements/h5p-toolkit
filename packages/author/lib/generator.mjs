@@ -41,8 +41,8 @@ const SUB_CONTENT = ['library', 'params', 'metadata', 'subContentId']
  * }} GeneratorOptions
  */
 
-// Follows h5p-editor-php-library at 3bec2594356cf1be4e6401f7e7e557650720aa9b (2026-10-08) and
-// ShowWhen 1.0.9 at 93678737300e084cb9390a691d3e1ad4e793fbaa (design/author.md, *is pinned*).
+// Follows h5p-editor-php-library and H5PEditor.ShowWhen at the commits ../editors.json names
+// (design/author.md, *is pinned*): a test and a weekly workflow read that file.
 export class ContentGenerator {
   /**
    * The library whose parameters are being made, while the content names another minor of it than

@@ -11,6 +11,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # To start CI on the branch: it does not start on a pull request a workflow opened.
+  actions: write
 
 concurrency:
   group: library-pack
@@ -106,6 +108,13 @@ jobs:
           git commit -m "chore(libraries): refresh from the H5P hub, $version"
           git push --force origin "$branch"
 
+          # A workflow's token may start a run by hand, which tests every package in three browsers.
+          if gh workflow run ci.yml --ref "$branch"; then
+            ci="This workflow started CI on the branch, every package in Chromium, Firefox and WebKit: a pull request a workflow opened does not start it."
+          else
+            ci="**CI could not be started.** Push to this branch, or close and reopen the pull request, to run it."
+          fi
+
           body=$(printf '%s\n' \
             "The weekly rebuild of the library pack found changes on the H5P hub." \
             "" \
@@ -113,8 +122,9 @@ jobs:
             "" \
             "\`pnpm verify <package> --libraries https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$branch/packages/libraries/libraries.h5p\`" \
             "" \
-            "Then push to this branch, or close and reopen the pull request, to run CI: it does not start on a pull" \
-            "request opened by a workflow. After merging, publish \`@missing-elements/h5p-libraries\`" \
+            "$ci" \
+            "" \
+            "After merging, publish \`@missing-elements/h5p-libraries\`" \
             "$version with pnpm, before the next player release: the player's \`libraries=\"pack\"\` now names it," \
             "and its prepublishOnly refuses a pack version that is not on npm." \
             "" \
