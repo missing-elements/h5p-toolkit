@@ -1,0 +1,148 @@
+name: H5P core
+
+# Vendors the H5P core from h5p-php-library's newest commit every week and opens a pull request
+# when it moved, saying what changed upstream and whether the content check's port still holds.
+
+on:
+  schedule:
+    - cron: '30 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  # To start CI on the branch: it does not start on a pull request a workflow opened.
+  actions: write
+
+concurrency:
+  group: h5p-core
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm core:sync master
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Open a pull request if the core moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=packages/runtime/vendor/h5p-core/SOURCE.json
+          if [ -z "$(git status --porcelain -- packages/runtime/vendor)" ]; then
+            echo "The core has not moved."
+            exit 0
+          fi
+          # A refresh starts from main: a maintainer's commits on the branch, a port or a fix, would go.
+          branch=core/refresh
+          theirs=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$branch" --jq '[.commits[] | select(.commit.author.email != "41898282+github-actions[bot]@users.noreply.github.com")] | length' 2> /dev/null) || theirs=0
+          if [ "$theirs" -gt 0 ]; then
+            echo "::warning::$branch holds $theirs commits this workflow did not make, so it is left as it is: merge or close its pull request, or run pnpm core:sync master on it."
+            exit 0
+          fi
+
+          field() { node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf8'))['$1'] ?? '')"; }
+          old=$(git show "HEAD:$source" | field commit)
+          new=$(field commit < "$source")
+          old_api=$(git show "HEAD:$source" | field coreApi)
+          new_api=$(field coreApi < "$source")
+          commits=$(gh api "repos/h5p/h5p-php-library/compare/$old...$new" --jq '.commits[] | "\(.sha[0:7]) \(.commit.message | split("\n")[0])"' || echo "(the comparison could not be read)")
+
+          if [ "$old_api" = "$new_api" ]; then
+            api="The core API stays $new_api."
+          else
+            api="**The core API moves from $old_api to $new_api.** Once a site has it, add its releases to \`CORE_RELEASES\` in \`packages/author/lib/install.mjs\`."
+          fi
+          if [ "$(git show "HEAD:$source" | field validator)" = "$(field validator < "$source")" ]; then
+            validator="\`H5PContentValidator\` and the two constants it reads are as the content check's port has them."
+          else
+            validator="**\`H5PContentValidator\` changed**, so the runtime's tests fail: port the change into \`packages/runtime/src/content-check.ts\` on this branch, as design/security.md says, then move the hash in its test."
+          fi
+
+          # The player's build takes the runtime's on the way and stamps the core's commit into src/.
+          # A failure is reported in the pull request, not by a run nobody reads.
+          tests_ok=true
+          if ! NO_COLOR=1 pnpm build > "$RUNNER_TEMP/runtime.log" 2>&1; then
+            tests_ok=false
+          else
+            NO_COLOR=1 pnpm --filter @missing-elements/h5p-runtime test > "$RUNNER_TEMP/runtime.log" 2>&1 || tests_ok=false
+          fi
+          if $tests_ok; then
+            tests="The runtime's tests pass on the new core."
+            tests_details=""
+          else
+            tests="**The build or the runtime's tests fail on the new core.** Their output is below."
+            tests_details=$(printf '%s\n' "<details><summary>The build or the runtime's tests</summary>" "" '```' "$(tail -n 80 "$RUNNER_TEMP/runtime.log" | sed -e 's/\x1b\[[0-9;]*m//g')" '```' "" "</details>")
+          fi
+
+          # Every content type played on the new core, for the review: CI does not run the sweep, so
+          # the result goes into the description.
+          if pnpm sweep --out "$RUNNER_TEMP/sweep" > "$RUNNER_TEMP/sweep.log" 2>&1; then
+            sweep="Every content type plays on the new core, untrusted and trusted (\`pnpm sweep\`)."
+          else
+            sweep="**Some content types fail on the new core** (\`pnpm sweep\`): see the report below."
+          fi
+          report=$(cat "$RUNNER_TEMP/sweep/report.md" 2>/dev/null || tail -n 30 "$RUNNER_TEMP/sweep.log")
+
+          title="H5P core at ${new:0:7}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$branch"
+          git add packages/runtime/vendor packages/player/src/frame-fonts.ts
+          git commit -m "chore(runtime): the H5P core at ${new:0:7}"
+          git push --force origin "$branch"
+
+          # A workflow's token may start a run by hand: every package in Chromium, and the browser suites
+          # in Firefox and WebKit.
+          if gh workflow run ci.yml --ref "$branch"; then
+            ci="This workflow started CI on the branch, since a pull request a workflow opened does not start it: every package in Chromium, and the player's browser suite, the app's tests and the learner journeys in Firefox and WebKit."
+          else
+            ci="**CI could not be started.** Push to this branch, or close and reopen the pull request, to run it."
+          fi
+
+          body=$(printf '%s\n' \
+            "The weekly \`pnpm core:sync master\` found h5p-php-library past the commit the runtime vendors: \`${old:0:7}\` to \`${new:0:7}\`." \
+            "" \
+            "$api" \
+            "" \
+            "$validator" \
+            "" \
+            "$tests" \
+            "" \
+            "$sweep" \
+            "" \
+            "$ci" \
+            "" \
+            "**Merge when** \`H5PContentValidator\` changed, a library in the pack asks for the newer core, or a" \
+            "commit below changes how content plays. Otherwise leave this open: it takes next week's commits, and" \
+            "each merge is a release of the runtime (design/frame.md). After merging, release" \
+            "\`@missing-elements/h5p-runtime\`: bump its version and the version the setup snippets pin, then" \
+            "publish it with pnpm, and name the commit in the release notes." \
+            "" \
+            '```' "$commits" '```' \
+            "" \
+            "$tests_details" \
+            "" \
+            "<details><summary>The sweep's report</summary>" \
+            "" \
+            "$report" \
+            "" \
+            "</details>")
+
+          if gh pr view "$branch" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$branch" --title "$title" --body "$body"
+          elif ! gh pr create --base main --head "$branch" --title "$title" --body "$body"; then
+            # Opening a pull request needs "Allow GitHub Actions to create and approve pull
+            # requests" in the repository's Actions settings; without it the branch is still pushed.
+            echo "::warning::Could not open the pull request. Open it from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch"
+            printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+          fi

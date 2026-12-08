@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, posix, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -58,6 +59,21 @@ export function coreApi(source) {
   const match = /public static \$coreApi = array\(\s*'majorVersion' => (\d+),\s*'minorVersion' => (\d+)/.exec(source)
   if (!match) fail('h5p.classes.php no longer declares H5PCore::$coreApi')
   return `${match[1]}.${match[2]}`
+}
+
+/**
+ * A SHA-256 of `H5PContentValidator` and the two constants it reads, which `content-check.ts`
+ * ports: a test holds the one the port was made from, so a sync that moved it fails by name.
+ */
+export function validatorHash(source) {
+  const start = source.indexOf('\nclass H5PContentValidator ')
+  const whitelist = /public static \$defaultContentWhitelist = .*;/.exec(source)
+  const paths = /\$this->relativePathRegExp = .*;/.exec(source)
+  // The class ends at the first brace in the first column: it is the file's last, so not at the next class.
+  const end = start < 0 ? -1 : source.slice(start).search(/\n}/)
+  if (end < 0 || !whitelist || !paths) fail('h5p.classes.php no longer has H5PContentValidator and the two constants it reads')
+  const body = source.slice(start + 1, start + end + 2)
+  return createHash('sha256').update([body, whitelist[0], paths[0]].join('\n')).digest('hex')
 }
 
 /** The player's English strings from `getLocalization()`, by key, in upstream's order. */
@@ -130,6 +146,7 @@ export async function syncCore(ref) {
     commit,
     date: details.committer.date,
     coreApi: coreApi(classes),
+    validator: validatorHash(classes),
     scripts,
     styles
   }

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   checkContent,
@@ -11,6 +13,14 @@ import {
 } from '../src/content-check'
 
 const UUID = '4f1b0c2e-8a7d-4e3b-9c1a-0d2e3f4a5b6c'
+
+describe('the port and the core the runtime vendors', () => {
+  it('is of the H5PContentValidator that core has', () => {
+    const source = JSON.parse(readFileSync(resolve(import.meta.dirname, '../vendor/h5p-core/SOURCE.json'), 'utf8')) as { validator: string }
+    // A core sync moved this: upstream changed the class. Port the change (design/security.md), then the hash.
+    expect(source.validator).toBe('b6497d8e6ebc118d12446c90b62e9ffa37280b1f31a18399a85705f37a21bad1')
+  })
+})
 
 describe('escapeHtml, as PHP htmlspecialchars with ENT_QUOTES and no double encoding', () => {
   it('writes the five characters as references', () => {

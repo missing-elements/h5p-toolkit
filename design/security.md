@@ -90,11 +90,14 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   allows — a form asking for a password, a frame, styles over the page, a tracking image — and the
   type of every field, which library code puts into class names and selectors unescaped.
 
-  Upstream is not watched: the class has changed about once a year since 2021, all in the port. To
-  update by hand, diff `H5PContentValidator` and the two constants (`$defaultContentWhitelist`,
-  which `CONTENT_FILE_TYPES` in the player copies, and `$relativePathRegExp`) between the pinned
-  commit and `master`, port what changed, move the commit named in `content-check.ts`, and run
-  upstream beside the port again.
+  Upstream is watched (the owner's call, 2026-12-08; before, it was not): the class has changed
+  about once a year since 2021, all in the port. `pnpm core:sync` records in `SOURCE.json` a hash
+  of `H5PContentValidator` and the two constants it reads (`$defaultContentWhitelist`, which
+  `CONTENT_FILE_TYPES` in the player copies, and `$relativePathRegExp`), and
+  `content-check.test.ts` holds the hash the port was made from, so the weekly core refresh
+  (`.github/workflows/core.yml`) fails that test by name when the class or either constant moved.
+  Then diff them between the two commits, port what changed, move the hash in the test and the port's commit in
+  `NOTICE.md`, and run upstream beside the port again.
 
   Fail closed across versions: the boot script asks for an untrusted package's `content.json` with
   `X-H5P-Content-Check: semantics` (`CONTENT_CHECK_HEADER`), and the worker answers anything else

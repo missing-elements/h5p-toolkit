@@ -34,7 +34,7 @@ packages/author/       a playable .h5p from a short source: lib/build.mjs both b
                        types.mjs the editor widgets' rules, mistakes.mjs the notes of what is
                        almost surely a mistake, read.mjs a package back to a source;
                        scripts/ the skill's sync and copy, and build-tool.mjs the command line
-                       as one file (dist/)
+                       as one file (dist/); editors.json the editors its rules follow
 packages/mcp/          the local MCP server: bin/h5p-mcp.mjs the command, lib/server.mjs its five
                        tools, lib/folders.mjs the folders it may use, lib/answers.mjs what
                        both servers say (`./answers`)

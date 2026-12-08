@@ -44,7 +44,8 @@ pnpm l10n              # take the core's translations from Moodle's language pac
                        # opens a PR when a translation changed
 pnpm core:sync master  # vendor the H5P core from h5p-php-library's newest commit, into
                        # packages/runtime/vendor/h5p-core/; with no argument, the recorded commit
-                       # again; then the sweep, and the release notes name the commit
+                       # again; then the sweep, and the release notes name the commit; every
+                       # Monday by .github/workflows/core.yml, which opens a PR when the core moved
 pnpm sweep             # play every content type in the pack, untrusted and trusted, and check
                        # each boots; after pnpm build
 pnpm preview:demo      # serves dist-demo/ with the production headers and the /no-range route

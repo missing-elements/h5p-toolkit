@@ -1,0 +1,21 @@
+{
+  "editor": {
+    "repository": "h5p/h5p-editor-php-library",
+    "commit": "3bec2594356cf1be4e6401f7e7e557650720aa9b",
+    "scripts": [
+      "h5peditor.js",
+      "h5peditor-boolean.js",
+      "h5peditor-group.js",
+      "h5peditor-html.js",
+      "h5peditor-library.js",
+      "h5peditor-number.js"
+    ]
+  },
+  "libraries": {
+    "H5PEditor.ShowWhen": { "version": "1.0.9", "commit": "93678737300e084cb9390a691d3e1ad4e793fbaa" },
+    "H5PEditor.InteractiveVideo": { "version": "1.26.3", "commit": "205abc173eece12046c4dedbe883ea5835e49151" },
+    "H5PEditor.BranchingScenario": { "version": "1.5.13", "commit": "8fcd92d0a5a5f6b855d9d03ce4d19ab31baa4b99" },
+    "H5PEditor.GameMap": { "version": "1.2.5", "commit": "a1ad6b04abb00ef0c1fda5bd446e4f95b8434873" },
+    "H5PEditor.DragQuestion": { "version": "1.10.27" }
+  }
+}
