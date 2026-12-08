@@ -32,6 +32,7 @@ const next = async (learner: Learner) => {
 const summary = async (learner: Learner) => {
   await settled(learner)
   await bar(learner, 'Summary & submit').click()
+  await settled(learner)
 }
 /** Each `completed` a chapter or the book has sent, as its score. */
 const completed = (statements: Statement[]) =>
