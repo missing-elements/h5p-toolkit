@@ -104,7 +104,7 @@ jobs:
           # A workflow's token may start a run by hand: every package in Chromium, and the browser suites
           # in Firefox and WebKit.
           if gh workflow run ci.yml --ref "$branch"; then
-            ci="This workflow started CI on the branch: every package in Chromium, and the player's browser suite, the app's tests and the learner journeys in Firefox and WebKit. The pull request's own CI waits for a maintainer's approval, since a workflow opened it; it runs the same tests, so it needs none."
+            ci="This workflow started CI on the branch: every package in Chromium, and the player's browser suite, the app's tests and the learner journeys in Firefox and WebKit. The pull request's own CI waits for a maintainer's approval, since a workflow opened it; the run started here tests everything it would, so it needs none."
           else
             ci="**CI could not be started.** Push to this branch, or close and reopen the pull request, to run it."
           fi
