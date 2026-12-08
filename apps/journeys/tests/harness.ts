@@ -190,8 +190,10 @@ export function journeys() {
             page.evaluate(
               async ([name, store]) => {
                 if (document.querySelector('h5p-player')?.getAttribute('resume') !== 'device') return true
+                const { saved } = (window as JourneyWindow).journey
+                const heard = saved.length
                 const last = new Map<string, Heard['saved'][number]>()
-                for (const save of (window as JourneyWindow).journey.saved) last.set(`${save.dataType}/${save.subContentId}`, save)
+                for (const save of saved) last.set(`${save.dataType}/${save.subContentId}`, save)
                 if (!last.size) return true
                 const rows = await new Promise<Heard['saved']>((resolve) => {
                   const open = indexedDB.open(name)
@@ -203,6 +205,8 @@ export function journeys() {
                     all.onsuccess = () => (open.result.close(), resolve(all.result))
                   }
                 })
+                // A save said during the read may be queued behind it: asked again.
+                if (saved.length !== heard) return false
                 return [...last.values()].every((save) => {
                   const row = rows.find((row) => row.dataType === save.dataType && row.subContentId === save.subContentId)
                   return save.data === null ? !row : row?.data === save.data
