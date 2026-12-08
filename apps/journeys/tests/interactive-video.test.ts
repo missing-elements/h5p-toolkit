@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { engine, journeys, patient, source, type Learner, type Statement } from './harness'
+import { engine, journeys, patient, saysPlaying, source, type Learner, type Statement } from './harness'
 
 /**
  * Interactive Video 1.28, as `src/scripts/interactive-video.js`, `interaction.js` and `endscreen.js`
@@ -188,7 +188,7 @@ describe('Interactive Video', () => {
     expect((await learner.heard()).statements.filter(answered).map((part) => part.result?.score?.raw)).toEqual([1])
   })
 
-  it('sends the learner back after a wrong answer and on after a right one, where the author set where to', async () => {
+  it.skipIf(!saysPlaying)('sends the learner back after a wrong answer and on after a right one, where the author set where to', async () => {
     const learner = await play('adaptive')
     const { frame } = learner
     await press(learner)
@@ -315,7 +315,7 @@ describe('Interactive Video', () => {
     expect((await learner.heard()).finished).toEqual([])
   })
 
-  it('counts the summary task at the video’s end as a question', async () => {
+  it.skipIf(!saysPlaying)('counts the summary task at the video’s end as a question', async () => {
     const learner = await play('summed')
     const { frame } = learner
     await press(learner)

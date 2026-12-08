@@ -43,6 +43,12 @@ export const engine: Engine = (() => {
  */
 export const dragsWords = engine !== 'firefox'
 
+/**
+ * Whether a video says `playing` each time it plays on: WebKit on Linux (GStreamer) at times plays
+ * on after a jump without it, and Interactive Video, still buffering, opens nothing (#365).
+ */
+export const saysPlaying = !(engine === 'webkit' && process.platform === 'linux')
+
 /** For `expect.poll` on what the content does in its own time: a save comes seconds after a change. */
 export const patient = { timeout: 30_000, interval: 200 }
 

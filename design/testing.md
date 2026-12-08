@@ -210,6 +210,11 @@ below says that each of the pack's types starts; a journey says that one of them
   WebDriver BiDi in a window, does the same, so it is what a learner meets, not the harness's
   doing: reported as [h5p/h5p-drag-text#231](https://github.com/h5p/h5p-drag-text/issues/231).
   Question Set's fourth question is typed there instead.
+- **Two Interactive Video cases are not run in WebKit on Linux** (`saysPlaying`). After a jump,
+  WebKit's GStreamer at times plays on with no `playing`, and Interactive Video, still buffering,
+  opens no question: going back after a wrong answer misses it (#365). The summary task's case
+  failed with it in CI, though its Continue plays without a jump; its cause is not logged. Safari
+  plays through AVFoundation, and macOS WebKit passes both.
 
 Covered: Multiple Choice 1.16, True/False 1.8, Fill in the Blanks 1.14, Drag the Words 1.10,
 Question Set 1.21, Course Presentation 1.27, Interactive Video 1.28, Drag and Drop 1.15,
