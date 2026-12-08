@@ -20,7 +20,7 @@ H5P.ArithmeticQuiz-1.1  1.1.25  MIT (library.json)  — Joubel, fabforge
 H5P.ARScavenger-1.4  1.4.1  MIT (library.json)  — Oliver Tacke
 H5P.Audio-1.2  1.2.14  MIT (README of github.com/h5p/h5p-audio)  — Joubel
 H5P.Audio-1.5  1.5.30  MIT (README of github.com/h5p/h5p-audio)  — Joubel
-H5P.AudioRecorder-1.0  1.0.54  MIT (library.json)  — Joubel
+H5P.AudioRecorder-1.0  1.0.55  MIT (library.json)  — Joubel
 H5P.Blanks-1.14  1.14.37  MIT (library.json)  — Joubel
 H5P.BranchingQuestion-1.0  1.0.20  MIT (library.json)  — Joubel AS
 H5P.BranchingScenario-1.11  1.11.2  MIT (library.json)  — Joubel AS
