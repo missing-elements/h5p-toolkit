@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/h5p/h5p-php-library",
-  "commit": "cb64a1f3884408487c3178e31fc140f5d45ca165",
-  "date": "2026-08-11T10:42:38Z",
-  "coreApi": "1.28",
+  "commit": "8cafe4ddb3c586014152b672908027a61197a6fc",
+  "date": "2026-12-04T13:33:13Z",
+  "coreApi": "1.29",
   "validator": "b6497d8e6ebc118d12446c90b62e9ffa37280b1f31a18399a85705f37a21bad1",
   "scripts": [
     "js/jquery.js",

@@ -1,5 +1,5 @@
 // Written by scripts/sync-h5p-assets.mjs from @missing-elements/h5p-runtime 1.0.5's
-// MANIFEST.json (the H5P core at cb64a1f388). Do not edit; run `pnpm sync:assets` in packages/player.
+// MANIFEST.json (the H5P core at 8cafe4ddb3). Do not edit; run `pnpm sync:assets` in packages/player.
 
 /**
  * The text faces the runtime's stylesheet declares, by file name under its `fonts/`, from its
