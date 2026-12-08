@@ -261,8 +261,8 @@ minutes locally, five on CI.
 - **It runs in CI** (`.github/workflows/content-types.yml`) every Monday and by hand, with the
   report as the run's summary and the packages and screenshots as an artifact; and the pack's
   weekly refresh and the core's each run it against the new pack or core and put the report in
-  their pull request. CI does not start on a pull request a workflow opened, so each starts CI on
-  its branch (`gh workflow run ci.yml`): every package in Chromium, and the player's browser
+  their pull request. GitHub holds the CI of a pull request a workflow opened until a maintainer
+  approves it, so each starts CI on its branch (`gh workflow run ci.yml`): every package in Chromium, and the player's browser
   suite, the app's tests and the learner journeys in Firefox and WebKit.
 
 Not covered: any content a type can hold beyond the one generated or written, every engine but
