@@ -8,6 +8,8 @@ import { buildPackage } from '@missing-elements/h5p-author'
 // Reached by path, as `apps/skills` reaches the preview: the verifier exports its check alone.
 import { sendArchive } from '../../../packages/verify/lib/preview.mjs'
 import { librarySources, playerDist, serve } from '../../../packages/verify/lib/serve.mjs'
+// The store's names, from the element's source: the built element exports none of them.
+import { USER_DATA_DB_NAME, USER_DATA_STORE } from '../../../packages/player/src/shared/constants.js'
 
 /**
  * A learner journey's stage: a real package built by h5p-author, played in the element on a page
@@ -85,7 +87,7 @@ export interface Learner {
   saved(): Promise<unknown>
   /** Drags with the mouse, in steps: jQuery UI, which the content types drag with, starts on movement. */
   drag(from: Locator, to: Locator): Promise<void>
-  /** Loads the page again in the same browser profile, as a learner coming back does. */
+  /** Loads the page again in the same browser profile, as a learner coming back does, once the device holds what was saved. */
   comeBack(): Promise<void>
   close(): Promise<void>
 }
@@ -177,6 +179,40 @@ export function journeys() {
       expect({ state, errors }).toEqual({ state: 'ready', errors: [] })
     }
     const heard = () => page.evaluate(() => (window as JourneyWindow).journey)
+    /**
+     * Waits until the device holds each value the element last said it saved: it says so as the
+     * write starts, and a reload that beats the write comes back to none of it.
+     */
+    const kept = () =>
+      expect
+        .poll(
+          () =>
+            page.evaluate(
+              async ([name, store]) => {
+                if (document.querySelector('h5p-player')?.getAttribute('resume') !== 'device') return true
+                const last = new Map<string, Heard['saved'][number]>()
+                for (const save of (window as JourneyWindow).journey.saved) last.set(`${save.dataType}/${save.subContentId}`, save)
+                if (!last.size) return true
+                const rows = await new Promise<Heard['saved']>((resolve) => {
+                  const open = indexedDB.open(name)
+                  // No database yet: left unmade, as the element makes the store with it.
+                  open.onupgradeneeded = () => open.transaction?.abort()
+                  open.onerror = () => resolve([])
+                  open.onsuccess = () => {
+                    const all = open.result.transaction(store).objectStore(store).getAll()
+                    all.onsuccess = () => (open.result.close(), resolve(all.result))
+                  }
+                })
+                return [...last.values()].every((save) => {
+                  const row = rows.find((row) => row.dataType === save.dataType && row.subContentId === save.subContentId)
+                  return save.data === null ? !row : row?.data === save.data
+                })
+              },
+              [USER_DATA_DB_NAME, USER_DATA_STORE] as const
+            ),
+          { timeout: 30_000, interval: 50 }
+        )
+        .toBe(true)
 
     await page.goto(address)
     await ready()
@@ -210,6 +246,7 @@ export function journeys() {
         await page.mouse.up()
       },
       async comeBack() {
+        await kept()
         await page.goto(address)
         await ready()
       },
