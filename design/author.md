@@ -432,7 +432,8 @@ plays every example untrusted.
   and failed.
 - **The editor is pinned, and watched** (the owner's call, 2026-12-08; before, it was not
   watched). Nothing the editor does decides whether a package plays: the libraries and the
-  platforms' validator do, both refreshed here weekly. A change in a library reaches the author
+  platforms' validator do. The pack is refreshed here weekly, and the content check's port of the
+  validator is checked against upstream weekly and ported by hand (design/security.md). A change in a library reaches the author
   with the weekly pack refresh, which runs the author's tests and `apps/skills`' against the new
   pack, so a renamed field, a new required one or a new hidden one fails there by name. So do an
   editor the pack carries newer than the one a rule or a layout follows, and a library asking for
@@ -446,8 +447,8 @@ plays every example untrusted.
   and Drag and Drop). A test holds it to the code: every editor and script the code names is in
   it, and no other. `generator.mjs` and `types.mjs` say where they depart from the editor, and
   each rule's script. To move to a newer editor: diff those scripts between the pinned version and
-  the new one, port what changed, move the commit or the version in `editors.json`, and run the
-  author's tests and `apps/skills`'. One departure (#162): a multiple of a fractional step is taken within a
+  the new one, port what changed, move its commit and version in `editors.json` together, and run
+  the author's tests and `apps/skills`'. One departure (#162): a multiple of a fractional step is taken within a
   rounding error, where the editor's `%` refuses 0.3 in steps of 0.1. Two more (#242), for what
   H5P.com's own editor writes, H5P's content check keeps and the library plays: H5P.Row's column
   widths take two decimals, and a row's column may be left empty, a spacer (a layout's `decimals`

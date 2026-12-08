@@ -95,8 +95,8 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   of `H5PContentValidator` and the two constants it reads (`$defaultContentWhitelist`, which
   `CONTENT_FILE_TYPES` in the player copies, and `$relativePathRegExp`), and
   `content-check.test.ts` holds the hash the port was made from, so the weekly core refresh
-  (`.github/workflows/core.yml`) fails that test by name when the class moved. Then diff the class
-  between the two commits, port what changed, move the hash in the test and the port's commit in
+  (`.github/workflows/core.yml`) fails that test by name when the class or either constant moved.
+  Then diff them between the two commits, port what changed, move the hash in the test and the port's commit in
   `NOTICE.md`, and run upstream beside the port again.
 
   Fail closed across versions: the boot script asks for an untrusted package's `content.json` with

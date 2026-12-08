@@ -97,7 +97,8 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   pull request with upstream's commits, the runtime's tests and the sweep on it. It is merged when
   `H5PContentValidator` changed, a library in the pack asks for the newer core, or a commit
   changes how content plays (the owner's call, 2026-12-08); otherwise it stays open and takes the
-  next week's commits, since each merge is a release of the runtime. The build joins the scripts
+  next week's commits, since each merge is a release of the runtime. A branch that holds a
+  maintainer's commit, a port, is left as it is. The build joins the scripts
   into `frame.bundle.js` and minifies them, top-level names kept: they are global scripts, as a
   site loads them, and jQuery's wrapper puts `jQuery` on `window` only where no CommonJS `module`
   is in scope, which H5P's own `jQuery.noConflict(true)` right after it relies on. The boot script

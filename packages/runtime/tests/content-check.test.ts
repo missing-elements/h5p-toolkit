@@ -18,7 +18,7 @@ describe('the port and the core the runtime vendors', () => {
   it('is of the H5PContentValidator that core has', () => {
     const source = JSON.parse(readFileSync(resolve(import.meta.dirname, '../vendor/h5p-core/SOURCE.json'), 'utf8')) as { validator: string }
     // A core sync moved this: upstream changed the class. Port the change (design/security.md), then the hash.
-    expect(source.validator).toBe('596bea9f0d5f8441ce0172b3bf6dec535857a5da416be1c3c1db1b0c9c86ad6f')
+    expect(source.validator).toBe('b6497d8e6ebc118d12446c90b62e9ffa37280b1f31a18399a85705f37a21bad1')
   })
 })
 

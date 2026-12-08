@@ -42,6 +42,13 @@ jobs:
             echo "The core has not moved."
             exit 0
           fi
+          # A refresh starts from main: a maintainer's commits on the branch, a port or a fix, would go.
+          branch=core/refresh
+          theirs=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$branch" --jq '[.commits[] | select(.commit.author.email != "41898282+github-actions[bot]@users.noreply.github.com")] | length' 2> /dev/null) || theirs=0
+          if [ "$theirs" -gt 0 ]; then
+            echo "::warning::$branch holds $theirs commits this workflow did not make, so it is left as it is: merge or close its pull request, or run pnpm core:sync master on it."
+            exit 0
+          fi
 
           field() { node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf8'))['$1'] ?? '')"; }
           old=$(git show "HEAD:$source" | field commit)
@@ -62,19 +69,23 @@ jobs:
           fi
 
           # The player's build takes the runtime's on the way and stamps the core's commit into src/.
-          pnpm build > /dev/null
+          # A failure is reported in the pull request, not by a run nobody reads.
           tests_ok=true
-          NO_COLOR=1 pnpm --filter @missing-elements/h5p-runtime test > "$RUNNER_TEMP/runtime.log" 2>&1 || tests_ok=false
+          if ! NO_COLOR=1 pnpm build > "$RUNNER_TEMP/runtime.log" 2>&1; then
+            tests_ok=false
+          else
+            NO_COLOR=1 pnpm --filter @missing-elements/h5p-runtime test > "$RUNNER_TEMP/runtime.log" 2>&1 || tests_ok=false
+          fi
           if $tests_ok; then
             tests="The runtime's tests pass on the new core."
             tests_details=""
           else
-            tests="**The runtime's tests fail on the new core.** Their output is below."
-            tests_details=$(printf '%s\n' "<details><summary>The runtime's tests</summary>" "" '```' "$(tail -n 80 "$RUNNER_TEMP/runtime.log" | sed -e 's/\x1b\[[0-9;]*m//g')" '```' "" "</details>")
+            tests="**The build or the runtime's tests fail on the new core.** Their output is below."
+            tests_details=$(printf '%s\n' "<details><summary>The build or the runtime's tests</summary>" "" '```' "$(tail -n 80 "$RUNNER_TEMP/runtime.log" | sed -e 's/\x1b\[[0-9;]*m//g')" '```' "" "</details>")
           fi
 
-          # Every content type played on the new core, for the review: CI does not start on a pull
-          # request a workflow opened, so the result goes into its description.
+          # Every content type played on the new core, for the review: CI does not run the sweep, so
+          # the result goes into the description.
           if pnpm sweep --out "$RUNNER_TEMP/sweep" > "$RUNNER_TEMP/sweep.log" 2>&1; then
             sweep="Every content type plays on the new core, untrusted and trusted (\`pnpm sweep\`)."
           else
@@ -82,7 +93,6 @@ jobs:
           fi
           report=$(cat "$RUNNER_TEMP/sweep/report.md" 2>/dev/null || tail -n 30 "$RUNNER_TEMP/sweep.log")
 
-          branch=core/refresh
           title="H5P core at ${new:0:7}"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -91,9 +101,10 @@ jobs:
           git commit -m "chore(runtime): the H5P core at ${new:0:7}"
           git push --force origin "$branch"
 
-          # A workflow's token may start a run by hand, which tests every package in three browsers.
+          # A workflow's token may start a run by hand: every package in Chromium, and the browser suites
+          # in Firefox and WebKit.
           if gh workflow run ci.yml --ref "$branch"; then
-            ci="This workflow started CI on the branch, every package in Chromium, Firefox and WebKit: a pull request a workflow opened does not start it."
+            ci="This workflow started CI on the branch, since a pull request a workflow opened does not start it: every package in Chromium, and the player's browser suite, the app's tests and the learner journeys in Firefox and WebKit."
           else
             ci="**CI could not be started.** Push to this branch, or close and reopen the pull request, to run it."
           fi

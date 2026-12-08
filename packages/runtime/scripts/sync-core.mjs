@@ -69,10 +69,10 @@ export function validatorHash(source) {
   const start = source.indexOf('\nclass H5PContentValidator ')
   const whitelist = /public static \$defaultContentWhitelist = .*;/.exec(source)
   const paths = /\$this->relativePathRegExp = .*;/.exec(source)
-  if (start < 0 || !whitelist || !paths) fail('h5p.classes.php no longer has H5PContentValidator and the two constants it reads')
-  const rest = source.slice(start + 1)
-  const next = rest.slice(1).search(/^(?:abstract |final )?(?:class|interface|trait) /m)
-  const body = next < 0 ? rest : rest.slice(0, next + 1)
+  // The class ends at the first brace in the first column: it is the file's last, so not at the next class.
+  const end = start < 0 ? -1 : source.slice(start).search(/\n}/)
+  if (end < 0 || !whitelist || !paths) fail('h5p.classes.php no longer has H5PContentValidator and the two constants it reads')
+  const body = source.slice(start + 1, start + end + 2)
   return createHash('sha256').update([body, whitelist[0], paths[0]].join('\n')).digest('hex')
 }
 

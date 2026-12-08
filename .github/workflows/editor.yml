@@ -12,6 +12,11 @@ permissions:
   contents: read
   issues: write
 
+# Two runs at once could each find no issue open and both open one.
+concurrency:
+  group: h5p-editor
+  cancel-in-progress: false
+
 jobs:
   watch:
     runs-on: ubuntu-latest
@@ -22,40 +27,56 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # editors.json names the commit the rules follow and the scripts they name (design/author.md, *is pinned*).
-          pin=$(jq -r '.editor.commit' packages/author/editors.json)
-          named=$(jq -c '.editor.scripts' packages/author/editors.json)
+          # editors.json names the repository, the commit the rules follow and the scripts they name
+          # (design/author.md, *is pinned*).
+          json=packages/author/editors.json
+          repo=$(jq -r '.editor.repository' "$json")
+          pin=$(jq -r '.editor.commit' "$json")
+          named=$(jq -c '.editor.scripts' "$json")
           if ! grep -qE '^[0-9a-f]{40}$' <<< "$pin"; then
-            echo "::error::packages/author/editors.json no longer names the h5p-editor-php-library commit the author follows."
+            echo "::error::$json no longer names the commit of the editor the author follows."
             exit 1
           fi
+          head=$(gh api "repos/$repo/commits/master" --jq .sha)
 
-          compare=$(gh api "repos/h5p/h5p-editor-php-library/compare/$pin...master")
-          # A rule's script, or any other: a new script may be a new kind of field.
-          of() { jq -r --argjson named "$named" --argjson rule "$1" '.files[] | select(.filename | test("^scripts/[^/]+\\.js$")) | select((.filename | ltrimstr("scripts/")) as $name | ($named | any(. == $name)) == $rule) | '"$2" <<< "$compare"; }
-          ruled=$(of true '"\(.filename) +\(.additions) -\(.deletions)"')
-          others=$(of false '"\(.filename) \(.status) +\(.additions) -\(.deletions)"')
-          if [ -z "$ruled$others" ]; then
+          # A named script by its blob: a comparison lists 300 files at most, and a rename moves it.
+          moved=()
+          for name in $(jq -r '.[]' <<< "$named"); do
+            was=$(gh api "repos/$repo/contents/scripts/$name?ref=$pin" --jq .sha)
+            now=$(gh api "repos/$repo/contents/scripts/$name?ref=$head" --jq .sha 2> /dev/null) || now=removed
+            if [ "$was" != "$now" ]; then moved+=("$name"); fi
+          done
+          moved=$(jq -cn '$ARGS.positional' --args "${moved[@]}")
+
+          compare=$(gh api "repos/$repo/compare/$pin...$head")
+          # Any other script, by its name now or before: a new one may be a new kind of field.
+          others=$(jq -r --argjson named "$named" '.files[]? | select(.filename | test("^scripts/[^/]+\\.js$")) | select([.filename, (.previous_filename // empty)] | map(ltrimstr("scripts/")) | any(IN($named[])) | not) | "\(.filename) \(.status) +\(.additions) -\(.deletions)"' <<< "$compare")
+          if [ "$(jq '.files | length' <<< "$compare")" -ge 300 ]; then
+            others=$(printf '%s\n' "$others" "(GitHub lists the first 300 files of a comparison: there may be more)")
+          fi
+          if [ "$moved" = "[]" ] && [ -z "$others" ]; then
             echo "No script of the editor has moved past ${pin:0:7}."
             exit 0
           fi
-          head=$(jq -r '.commits[-1].sha' <<< "$compare")
           commits=$(jq -r '.commits[] | "\(.sha[0:7]) \(.commit.message | split("\n")[0])"' <<< "$compare")
-          link="https://github.com/h5p/h5p-editor-php-library/compare/$pin...$head"
+          link="https://github.com/$repo/compare/$pin...$head"
 
-          if [ -z "$ruled" ]; then
-            read="No script a rule names changed, so moving the commit in \`packages/author/editors.json\` is all, unless a script below is a new kind of field."
+          if [ "$moved" = "[]" ]; then
+            read="No script a rule names changed, so moving the commit in \`$json\` is all, unless a script below is a new kind of field."
             diffs=""
           else
-            read="These are the scripts a rule names, with what changed in each. Port what changes a rule into \`packages/author/lib/\`, then move the commit in \`packages/author/editors.json\` and run the author's tests and \`apps/skills\`'. Where nothing a rule follows changed, moving the commit is all."
-            diffs=$(of true '"<details><summary><code>\(.filename)</code> +\(.additions) -\(.deletions)</summary>\n\n````diff\n\(.patch // "(too long for the API: read it at the link above)")\n````\n\n</details>\n"')
+            read="These are the scripts a rule names that changed, with what changed in each. Port what changes a rule into \`packages/author/lib/\`, then move the commit in \`$json\` (and a script's name, if it was renamed) and run the author's tests and \`apps/skills\`'. Where nothing a rule follows changed, moving the commit is all."
+            diffs=$(jq -r --argjson moved "$moved" '.files as $files | $moved[] as $name
+              | ([$files[]? | select(.filename == "scripts/\($name)" or .previous_filename == "scripts/\($name)")][0]) as $file
+              | if $file == null then "<details><summary><code>scripts/\($name)</code></summary>\n\nNot among the files the comparison lists: read it at the link above.\n\n</details>\n"
+                else "<details><summary><code>\($file.filename)</code> \($file.status) +\($file.additions) -\($file.deletions)</summary>\n\n````diff\n\($file.patch // "(too long for the API: read it at the link above)")\n````\n\n</details>\n" end' <<< "$compare")
             # An issue holds 65536 characters.
             if [ "${#diffs}" -gt 50000 ]; then diffs="The diffs are too long to show here: read them at the link above."; fi
           fi
 
           title="The H5P editor's scripts have moved past the commit h5p-author follows"
           body=$(printf '%s\n' \
-            "h5p-editor-php-library is at \`${head:0:7}\`, past \`${pin:0:7}\`, the commit h5p-author's rules were read from ([the whole diff]($link)). $read" \
+            "$repo is at \`${head:0:7}\`, past \`${pin:0:7}\`, the commit h5p-author's rules were read from ([the whole diff]($link)). $read" \
             "" \
             "$diffs" \
             "" \

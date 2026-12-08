@@ -148,11 +148,13 @@ describe('the pack, against what the author was written to', () => {
   const editors = async () => JSON.parse(await here('../editors.json')) as { editor: { scripts: string[] }, libraries: Record<string, { version: string }> }
 
   it('carries no editor newer than the one a rule or a layout follows', async () => {
+    const byVersion = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
     for (const [name, { version }] of Object.entries((await editors()).libraries)) {
-      const [major, minor, patch] = version.split('.').map(Number)
-      const carried = pack.libraries.find((entry) => entry.machineName === name && entry.majorVersion === major && entry.minorVersion === minor)
+      const newest = pack.libraries.filter((entry) => entry.machineName === name)
+        .map((entry) => [entry.majorVersion, entry.minorVersion, entry.patchVersion]).sort(byVersion).at(-1)
+      expect(newest, `${name} is not in the pack: take it out of editors.json`).toBeDefined()
       // Fails on a pack refresh: diff the editor between the two versions, port what changed, then move the version in editors.json.
-      expect(carried?.patchVersion, `${name} ${major}.${minor}: the pack's patch, against the ${patch} followed`).toBeLessThanOrEqual(patch)
+      expect(byVersion(newest!, version.split('.').map(Number)), `${name}: the pack carries ${newest!.join('.')}, the author follows ${version}`).toBeLessThanOrEqual(0)
     }
   })
 
