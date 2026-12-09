@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { dependenciesServed, served, stopUnlessAnswered } from '../../../scripts/published.mjs'
+import { bundleExports, dependenciesServed, exportsLacking, importedNames, served, stopUnlessAnswered } from '../../../scripts/published.mjs'
 
 /*
  * The check, before a package is published, that npm serves what it depends on (#253): in CI it
@@ -170,5 +170,42 @@ describe('the dependencies a package names by workspace:', () => {
       `https://registry.npmjs.org/@missing-elements%2fh5p-author/${await version('author')}`,
       `https://registry.npmjs.org/@missing-elements%2fh5p-verify/${await version('verify')}`
     ])
+  })
+})
+
+describe('the names a package imports from the player\'s ./plan (#382)', () => {
+  const plan = '@missing-elements/h5p-offline-player/plan'
+  const author = resolve(import.meta.dirname, '..')
+  const embed = resolve(import.meta.dirname, '../../embed')
+  const bundle = () => readFile(resolve(import.meta.dirname, '../../player/dist/h5p-plan.js'), 'utf8')
+
+  it('are read off the import lines of its lib, an alias by the name it imports', async () => {
+    expect(await importedNames(author, plan)).toEqual(expect.arrayContaining(['PARSED_MAX_SIZE', 'planPack', 'ownLibraries']))
+    expect(await importedNames(embed, plan)).toEqual(expect.arrayContaining(['PARSED_MAX_SIZE', 'walkDependencies']))
+    expect(await importedNames(author, '@missing-elements/none')).toEqual([])
+  })
+
+  it('are each exported by the plan built here', async () => {
+    const exported = bundleExports(await bundle())
+    expect(exported).toContain('PARSED_MAX_SIZE')
+    for (const folder of [author, embed]) expect((await importedNames(folder, plan)).filter((name) => !exported?.includes(name))).toEqual([])
+    expect(bundleExports('export {\n  a,\n  b as c\n};\n')).toEqual(['a', 'c'])
+    expect(bundleExports('export function a() {}')).toBeNull()
+  })
+
+  it('are held to the bundle jsDelivr serves for the version, which may lack one', async () => {
+    const asked: string[] = []
+    const serving = (text: string) => async (url: string) => {
+      asked.push(url)
+      return { ok: true, status: 200, json: async () => ({}), text: async () => text }
+    }
+    const player = await version('player')
+    const published = { name: '@missing-elements/h5p-offline-player', version: player, subpath: './plan', exports: { './plan': { types: './types/plan.d.ts', default: './dist/h5p-plan.js' } } }
+    const older = (await bundle()).replace(/^\s*PARSED_MAX_SIZE,\n/m, '')
+    expect(await exportsLacking(author, published, { minutes: 0, fetch: serving(older) })).toMatchObject({ response: { ok: true }, lacking: ['PARSED_MAX_SIZE'] })
+    expect(asked).toEqual([`https://cdn.jsdelivr.net/npm/@missing-elements/h5p-offline-player@${player}/dist/h5p-plan.js`])
+    expect((await exportsLacking(embed, published, { minutes: 0, fetch: serving(await bundle()) })).lacking).toEqual([])
+    // Not served: nothing said lacking, and the answer says why.
+    expect(await exportsLacking(author, published, { minutes: 0, fetch: answers(404).fetch })).toMatchObject({ response: { ok: false, status: 404 }, lacking: [] })
   })
 })

@@ -29,12 +29,18 @@ row there.
   `downgraded` lists those by the player's own `olderThanAsked`, and the command and the page's
   row say them before anything is built, since what the newer version added is left out. Embed
   pins the player exactly, as h5p-author does, and `scripts/check-published.mjs` refuses to publish
-  until the pinned version is on npm with `./plan`. The writer puts the parts into `libraries/`,
+  until the pinned version is on npm with a `./plan` that exports every name the writer imports
+  from it (#382). The writer puts the parts into `libraries/`,
   with an `index.json` that lists only them, and the page names the folder with `libraries="pack"`,
   `pack-base` and `refresh-libraries="off"`. The element then plans the same parts and finds each in
   the zip, and plays a package's own libraries as exported. Because the index lists only what the
   zip carries, a plan that came out different could only fall short: a gap the element refuses by
-  name, or an addon left out, never a request for a part the zip lacks. What neither the package
+  name, or an addon left out, never a request for a part the zip lacks. The JSON the writer
+  parses, `h5p.json`, `content/content.json` and, trusted, the package's own `library.json` files,
+  is held to the player's `PARSED_MAX_SIZE`, from `./plan` (#382): the first two over it refuse
+  the zip, and an own library's over it is dropped as one that does not parse, as the player drops
+  it, for the pack to supply. Untrusted, the package's own do not play, and are read, under the
+  same limit, only when the pack lacks a library, to say whether a trusted zip would play. What neither the package
   nor the pack supplies is refused when the zip is written, by the walk the player makes
   (`walkDependencies` over `reachableFolder`, the same functions `PackageReader.checkDependencies`
   runs), run over the package without the folders a part replaces, or none of its own untrusted,

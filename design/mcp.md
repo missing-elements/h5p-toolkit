@@ -328,7 +328,9 @@ and another site's were the same file, so a change to the card's protocol took t
   a Worker that serves no page does. The command takes the scheme from `X-Forwarded-Proto`, for a
   proxy that ends TLS, and a card per origin is held for 16 at most, since `Host` is the sender's.
 - **It builds a link's `#source=` in the browser, as the build page does, and nothing leaves the
-  browser.** Framed, it tells the parent its height and each state, in words a screen reader is
+  browser.** A source over the player's `PARSED_MAX_SIZE`, from `./plan`, is refused, its inflate
+  counted as it runs and read no further: a link's length does not bound what it inflates to
+  (#382, `source.test.ts`). Framed, it tells the parent its height and each state, in words a screen reader is
   told too, and gives it the built file, which a parent that may not let the frame download can
   save its own way.
 - **A source that names the person's own files asks for them** (`needs-files`): chosen here,

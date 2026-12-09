@@ -7,6 +7,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { Readable, Writable } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { BlobReader, ERR_UNSAFE_FILENAME, TextWriter, Uint8ArrayReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
+import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { normalizeArchive } from '@missing-elements/h5p-normalize'
 import { composePackage, sourceOf, typeNames, writePackage } from './build.mjs'
 import { bundleLibraries, contentTypes } from './bundle.mjs'
@@ -504,6 +505,9 @@ export async function readPackage(file, folder, options = {}) {
     const json = async (/** @type {string} */ name) => {
       const entry = entries.get(name)
       if (!entry) throw new Error(`${input} has no ${name}: it is not an H5P package`)
+      // Refused unread, as the player does (#382): parsing holds it whole, and a few kB inflate to gigabytes.
+      const bytes = Math.max(entry.uncompressedSize, entry.compressedSize)
+      if (bytes > PARSED_MAX_SIZE) throw new Error(`${name} in ${input} is ${bytes} bytes, and a read parses a JSON file of at most ${PARSED_MAX_SIZE}`)
       try {
         return JSON.parse(await entry.getData(new TextWriter()))
       } catch (error) {

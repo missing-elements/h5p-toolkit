@@ -1,6 +1,6 @@
 import { BlobReader, TextReader, TextWriter, ZipReader } from '@zip.js/zip.js'
 import { crc32 } from '@missing-elements/h5p-normalize/crc32'
-import { dependenciesIn, indexLibraryFolders, librariesNamedIn, olderThanAsked, ownLibraries, planPack, reachableFolder, walkDependencies } from '@missing-elements/h5p-offline-player/plan'
+import { PARSED_MAX_SIZE, dependenciesIn, indexLibraryFolders, librariesNamedIn, olderThanAsked, ownLibraries, planPack, reachableFolder, walkDependencies } from '@missing-elements/h5p-offline-player/plan'
 import { EmbedError, PLAYER_FILES } from './shared.mjs'
 
 /**
@@ -287,6 +287,9 @@ export async function readPackage(blob, name, pack, { trusted = false, useWebWor
     const readJson = async (entryName) => {
       const entry = byName.get(entryName)
       if (!entry?.getData) throw new EmbedError(`${name} has no ${entryName}: it is not an H5P package.`)
+      // Refused unread, as the player does (#382): parsing holds it whole, and a few kB inflate to gigabytes.
+      const bytes = Math.max(entry.uncompressedSize, entry.compressedSize)
+      if (bytes > PARSED_MAX_SIZE) throw new EmbedError(`${name}: ${entryName} is ${bytes} bytes, and a JSON file of at most ${PARSED_MAX_SIZE} is read.`)
       const text = await entry.getData(new TextWriter())
       try {
         return JSON.parse(text)

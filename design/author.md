@@ -301,8 +301,8 @@ plays every example untrusted.
   `h5p.json` and the zip's folders follow, because the runtime keeps that order between libraries
   that do not depend on each other and so decides whose stylesheet comes later (`build.test.ts`
   holds it). `./plan` is not covered by docs/compatibility.md, so the player is pinned exactly and
-  published first, and `check-pack-published.mjs` refuses to publish until it is on npm and exports
-  `./plan`. A tool beside the build takes what the build loads (`openPack`, `loadLibraries`), its
+  published first, and `check-pack-published.mjs` refuses to publish until it is on npm and its
+  `./plan`, read off jsDelivr, exports every name the package imports from it (#382). A tool beside the build takes what the build loads (`openPack`, `loadLibraries`), its
   text rules and `checkContent`. The runtime's library-name parser, content check and content
   upgrade stay out: they are GPL-3.0-only.
 - **Saved content is checked as the build checks what it writes** (#107). `checkContent` runs the
@@ -378,7 +378,10 @@ plays every example untrusted.
   - An archive is untrusted: only the media the content names are written, under the folder, each
     path checked before anything is made, so that a link in the folder leading out of it stops the
     read; a file named by a path that could lead out is left out of the source, which so names no
-    file outside its folder; one whose entry leads out of its folders is not read. Nothing is
+    file outside its folder; one whose entry leads out of its folders is not read. Its
+    `h5p.json` or `content/content.json`, the only JSON it parses, is refused unread where it
+    declares or carries more than the player's `PARSED_MAX_SIZE`, from `./plan`, since parsing
+    holds it whole (#382). Nothing is
     written over, and nothing at all where a name is taken; a read that fails takes away what it
     made. Every type file's example, built, read and built again, is the same content and media
     but for the ids, with no note (`read.test.ts`).

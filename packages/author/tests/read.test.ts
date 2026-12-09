@@ -3,6 +3,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeF
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { BlobReader, BlobWriter, TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, type FileEntry } from '@zip.js/zip.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildPackage, readPackage } from '../lib/author.mjs'
@@ -329,6 +330,36 @@ describe('a package read back', () => {
     const elsewhereFolder = await folder()
     await expect(readPackage(output, join(at, 'read-2'), { within: [elsewhereFolder] })).rejects.toThrow(/is outside the folders this read may use/)
     await expect(readPackage(output, join(elsewhereFolder, '..', 'read-3'), { within: [at] })).rejects.toThrow(/is outside the folders this read may write in/)
+  })
+
+  it('parses no JSON file over the player\'s limit, which it refuses unread (#382)', async () => {
+    const at = await folder()
+    const oversized = ' '.repeat(PARSED_MAX_SIZE) + '{}'
+    const zipOf = async (entries: Record<string, string>, level?: number) => {
+      const writer = new ZipWriter(new BlobWriter(), { level })
+      for (const [name, text] of Object.entries(entries)) await writer.add(name, new TextReader(text))
+      return new Uint8Array(await (await writer.close()).arrayBuffer())
+    }
+    const refused = `is ${PARSED_MAX_SIZE + 2} bytes, and a read parses a JSON file of at most ${PARSED_MAX_SIZE}`
+    // One that declares more: deflated, it is a few kB of the archive.
+    const declared = join(at, 'declared.h5p')
+    await writeFile(declared, await zipOf({ 'h5p.json': oversized, 'content/content.json': '{}' }))
+    expect((await lstat(declared)).size).toBeLessThan(PARSED_MAX_SIZE / 100)
+    await expect(readPackage(declared, join(at, 'read'))).rejects.toThrow(`h5p.json in ${declared} ${refused}`)
+    // One that carries more than it declares: stored, and said to be two bytes.
+    const bytes = await zipOf({ 'h5p.json': '{}', 'content/content.json': oversized }, 0)
+    const view = new DataView(bytes.buffer)
+    const name = new TextEncoder().encode('content/content.json')
+    // Its record in the central directory, the name's last place in the archive.
+    let central = bytes.length - name.length
+    while (!name.every((byte, j) => bytes[central + j] === byte)) central -= 1
+    central -= 46
+    expect(view.getUint32(central, true)).toBe(0x02014b50)
+    view.setUint32(central + 24, 2, true)
+    const carried = join(at, 'carried.h5p')
+    await writeFile(carried, bytes)
+    await expect(readPackage(carried, join(at, 'read'))).rejects.toThrow(`content/content.json in ${carried} ${refused}`)
+    expect(await exists(join(at, 'read'))).toBe(false)
   })
 
   it('takes away what it made where a write fails, and keeps what was there', async () => {

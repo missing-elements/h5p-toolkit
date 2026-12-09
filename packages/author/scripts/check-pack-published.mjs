@@ -1,10 +1,10 @@
 /**
- * Refuses to publish while what the package pins is not on npm (the library pack, the player's `./plan`, the
- * normalizer's `./crc32`: #108), else it fails to install; `./mp4` is only a version floor, `NORMALIZER_FLOOR` (#218).
+ * Refuses to publish while what the package pins is not on npm, else it fails to install or load: the pack, the player's
+ * `./plan` with each name imported from it (#108, #382), the normalizer's `./crc32`; `./mp4` is a floor (#218).
  */
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { served, stopUnlessAnswered, waitUntil } from '../../../scripts/published.mjs'
+import { exportsLacking, served, stopUnlessAnswered, waitUntil } from '../../../scripts/published.mjs'
 
 const packages = resolve(import.meta.dirname, '..', '..')
 /** @param {string} directory */
@@ -40,11 +40,22 @@ if (!published.ok) {
   console.error(`[player] @missing-elements/h5p-offline-player@${player} is not on npm (${published.status}). Publish it from packages/player first: the author package pins it, for its ./plan.`)
   process.exit(1)
 }
-if (!(await published.json()).exports?.['./plan']) {
+const { exports } = await published.json()
+if (!exports?.['./plan']) {
   console.error(`[player] @missing-elements/h5p-offline-player@${player} on npm does not export ./plan, which the build imports: bump the player's version, publish it, and publish the author package against that.`)
   process.exit(1)
 }
-console.log(`[player] @missing-elements/h5p-offline-player@${player} is published, and exports ./plan`)
+const plan = await exportsLacking(resolve(packages, 'author'), { name: '@missing-elements/h5p-offline-player', version: player, subpath: './plan', exports }, { until })
+stopUnlessAnswered(plan.response, `@missing-elements/h5p-offline-player@${player}'s ./plan on jsDelivr`)
+if (!plan.response.ok) {
+  console.error(`[player] jsDelivr does not serve @missing-elements/h5p-offline-player@${player}'s ./plan (${plan.response.status}), so what it exports cannot be checked: run the publish again once it does.`)
+  process.exit(1)
+}
+if (plan.lacking.length) {
+  console.error(`[player] @missing-elements/h5p-offline-player@${player}'s ./plan does not export ${plan.lacking.join(', ')}, which the author package imports: bump the player's version, publish it, and publish the author package against that.`)
+  process.exit(1)
+}
+console.log(`[player] @missing-elements/h5p-offline-player@${player} is published, and its ./plan exports what the author package imports`)
 
 const normalize = await versionOf('normalize')
 // The first with `faststartPlan` in `./mp4`. The range published is from packages/normalize's
