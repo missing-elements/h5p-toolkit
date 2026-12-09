@@ -62,6 +62,32 @@ const strippedQuiz = () =>
     if (entry.filename === 'h5p.json' || entry.filename.startsWith('content/')) await writer.add(entry.filename, new Uint8ArrayReader(bytes))
   })
 
+/** A 40 by 30 PNG of one colour. */
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAAK0lEQVR4nO3NMQ0AAAgDsClBJxKRhQw4mvRvqudExGKxWCwWi8VisVj8N15hL2j7ilTrLgAAAABJRU5ErkJggg==', 'base64')
+
+/**
+ * A Column of pictures with no libraries of its own, which the pack's parts supply: each picture
+ * by the path its `content.json` names and the bytes of its file, `null` for no file.
+ */
+async function columnOfPictures(name: string, pictures: { path: string; alt: string; file: string | null; bytes?: Uint8Array }[]): Promise<string> {
+  const library = (machineName: string, minorVersion: number) => ({ machineName, majorVersion: 1, minorVersion })
+  const writer = new ZipWriter(new BlobWriter('application/zip'))
+  const manifest = {
+    title: 'Pictures',
+    language: 'en',
+    mainLibrary: 'H5P.Column',
+    embedTypes: ['div'],
+    preloadedDependencies: [library('H5P.Column', 22), library('H5P.Image', 1), library('H5P.Components', 0), library('jQuery.ui', 10)]
+  }
+  await writer.add('h5p.json', new TextReader(JSON.stringify(manifest)))
+  const content = pictures.map(({ path, alt }) => ({ content: { library: 'H5P.Image 1.1', params: { file: { path, mime: 'image/png', width: 40, height: 30 }, alt, contentName: 'Image' } }, useSeparator: 'auto' }))
+  await writer.add('content/content.json', new TextReader(JSON.stringify({ content })))
+  for (const { file, bytes = png } of pictures) if (file) await writer.add(`content/${file}`, new Uint8ArrayReader(bytes))
+  const path = join(dir, name)
+  await writeFile(path, new Uint8Array(await (await writer.close()).arrayBuffer()))
+  return path
+}
+
 /** The quiz plus a dependency whose script throws as it loads: the content still comes up. */
 const quizWithBrokenLibrary = () =>
   rewrittenQuiz(
@@ -289,6 +315,22 @@ describe('h5p-verify', () => {
     })
     expect((await verifyPackage({ trusted: true, file: odd })).warnings).toContainEqual(expect.stringMatching(/^video (?:does not play|not checked): videos\/odd%zz\.mp4: /))
   })
+
+  it('warns of a picture that loaded nothing, as one whose path H5P gives no address (#375)', async () => {
+    const file = await columnOfPictures('pictures.h5p', [
+      { path: 'images/river.png', alt: 'A river', file: 'images/river.png' },
+      // As H5P's editor marks a file it has not moved into the content: the core gives it no address.
+      { path: 'images/lake.png#tmp', alt: 'A lake', file: 'images/lake.png' },
+      { path: 'images/page.png', alt: 'A page', file: 'images/page.png', bytes: new TextEncoder().encode('<!DOCTYPE html><title>File:page.png</title>') },
+      { path: 'images/page.png', alt: 'The same page', file: null }
+    ])
+    const report = await verifyPackage({ trusted: true, file, libraries: parts })
+    // The rest of the content plays, and no request failed: a warning, as for a video.
+    expect(report.verdict, summarize(report)).toBe('pass')
+    expect(report.failedRequests).toEqual([])
+    // The picture that shows is not named, and one file shown twice is one line.
+    expect(report.warnings.filter((warning) => warning.startsWith('image'))).toEqual(['image does not show: it has no address ("A lake")', 'image does not show: images/page.png (×2)'])
+  }, 240_000)
 
   it("warns of an Interactive Video's time past the end of its video, whose length its player says (#283)", async () => {
     const late = await rewritten(video, 'late-video.h5p', async (entry, bytes, writer) => {

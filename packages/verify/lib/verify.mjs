@@ -25,6 +25,8 @@ const CONSOLE_LINES_KEPT = 20
 const REVISION_SHOWN = 23
 /** How many of the content check's changes become warnings; `report.json` keeps them all. */
 const CHANGES_SHOWN = 20
+/** How much of a picture's address or text alternative a warning shows: a `data:` address holds the whole file. */
+const ADDRESS_SHOWN = 200
 /** What a media element's error says, by its code (`MediaError`). */
 const MEDIA_ERRORS = /** @type {Record<number, string>} */ ({
   1: 'its loading was stopped',
@@ -246,31 +248,34 @@ export async function verifyPackage(options) {
     // but where this browser has no H.264 or AAC, that says nothing of the file.
     const media = frame
       ? await frame
-          .evaluate(() => ({
-            plays: {
-              video: document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"') !== '',
-              audio: document.createElement('audio').canPlayType('audio/mp4; codecs="mp4a.40.2"') !== ''
-            },
-            failed: [...document.querySelectorAll('video, audio')].flatMap((element) => {
-              const played = /** @type {HTMLMediaElement} */ (element)
-              const src = played.currentSrc || played.src
-              // A file of the package's by its path there; any other by its address.
+          .evaluate(() => {
+            /** @param {string} src a file of the package's by its path there; any other by its address */
+            const named = (src) => {
               const own = URL.canParse(src) && new URL(src).origin === location.origin && src.includes('/content/')
+              if (!own) return src
               const path = src.replace(/^.*?\/content\//, '')
               // As written where an escape in it is not one, `%zz`, rather than losing every warning.
-              let name = src
-              if (own) {
-                try {
-                  name = decodeURIComponent(path)
-                } catch {
-                  name = path
-                }
+              try {
+                return decodeURIComponent(path)
+              } catch {
+                return path
               }
-              return played.error ? [{ kind: played.localName, name, code: played.error.code }] : []
-            })
-          }))
-          .catch(() => ({ plays: { video: true, audio: true }, failed: [] }))
-      : { plays: { video: true, audio: true }, failed: [] }
+            }
+            return {
+              plays: {
+                video: document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"') !== '',
+                audio: document.createElement('audio').canPlayType('audio/mp4; codecs="mp4a.40.2"') !== ''
+              },
+              failed: [...document.querySelectorAll('video, audio')].flatMap((element) => {
+                const played = /** @type {HTMLMediaElement} */ (element)
+                return played.error ? [{ kind: played.localName, name: named(played.currentSrc || played.src), code: played.error.code }] : []
+              }),
+              // A picture done loading with nothing to show (#375): one given no address fails no request.
+              empty: [...document.querySelectorAll('img')].flatMap((img) => (img.complete && img.naturalWidth === 0 ? [{ name: named(img.currentSrc || img.src), alt: img.alt }] : []))
+            }
+          })
+          .catch(() => ({ plays: { video: true, audio: true }, failed: [], empty: [] }))
+      : { plays: { video: true, audio: true }, failed: [], empty: [] }
     const timed = frame && collected.state === 'ready' ? await timedVideo(frame) : null
     /** @type {BlockedLoad[]} */
     const csp = frame ? await frame.evaluate(() => /** @type {PageWindow} */ (window).__csp ?? []).catch(() => []) : []
@@ -357,6 +362,10 @@ export async function verifyPackage(options) {
       if (!media.plays[audio ? 'audio' : 'video'] && /\.(?:mp4|m4v|m4a)$/i.test(name)) report.warnings.push(`${kind} not checked: ${name}: this browser plays no ${audio ? 'AAC' : 'H.264'}; Chrome or Edge does`)
       else report.warnings.push(`${kind} does not play: ${name}: ${MEDIA_ERRORS[code] ?? `media error ${code}`}`)
     }
+    /** @param {string} text */
+    const shown = (text) => (text.length > ADDRESS_SHOWN ? `${text.slice(0, ADDRESS_SHOWN)}…` : text)
+    const pictures = media.empty.map(({ name, alt }) => (name ? shown(name) : `it has no address${alt ? ` ("${shown(alt)}")` : ''}`))
+    for (const picture of dedupe(pictures)) report.warnings.push(`image does not show: ${picture}`)
     if (timed?.seconds) report.warnings.push(...lateTimes(timed.times, timed.seconds, timed.exact))
     else if (timed && !timed.failed) {
       // A video the browser gave up on is already named, and that says why its times were not held to it.
