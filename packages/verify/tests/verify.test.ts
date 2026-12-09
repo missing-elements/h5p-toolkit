@@ -355,6 +355,11 @@ describe('h5p-verify', () => {
     // Untrusted, the content check makes the same three, and says them as its changes.
     const untrusted = await verifyPackage({ file, libraries: parts })
     expect(untrusted.verdict, summarize(untrusted)).toBe('pass')
+    expect(untrusted.contentCheck?.changes).toEqual([
+      { path: 'content[0].content', change: 'removed' },
+      { path: 'content[1].content.params.file.path', change: '"images/lake.png#tmp" became "images/lake.png"' },
+      { path: 'content[2].content.params.file.path', change: '"../content/21078/images/river.png" became "images/river.png"' }
+    ])
     expect(untrusted.warnings.filter((warning) => warning.startsWith('content repair') || warning.startsWith('image'))).toEqual([])
   }, 240_000)
 

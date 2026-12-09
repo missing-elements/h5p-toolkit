@@ -762,7 +762,7 @@ export function checkContentMetadata(metadata: Json): { metadata: Fields; messag
   return { metadata: checkMetadata(copy, checker), messages: checker.messages }
 }
 
-/** What an empty slot may hold, its library unset: with anything else it is a group of the content's. */
+/** What an empty slot may hold, its library unset or empty: with anything else it is a group of the content's. */
 const SLOT_KEYS = ['library', 'params', 'subContentId', 'metadata']
 
 /**
@@ -772,7 +772,7 @@ const SLOT_KEYS = ['library', 'params', 'subContentId', 'metadata']
 export function repairContent(params: Json): CheckResult {
   const messages: string[] = []
   const emptySlot = (value: Json): boolean =>
-    isObject(value) && (value.library === undefined || value.library === null) && isObject(value.params) && Object.keys(value).every((key) => SLOT_KEYS.includes(key))
+    isObject(value) && (value.library === undefined || value.library === null || value.library === '') && isObject(value.params) && Object.keys(value).every((key) => SLOT_KEYS.includes(key))
   const walk = (value: Json, at: string): void => {
     if (Array.isArray(value)) {
       // `index` is the item's place as written, which a note names; `position`, its place now.

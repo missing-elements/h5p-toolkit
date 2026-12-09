@@ -346,13 +346,14 @@ describe('repairContent, the three repairs for a package played as its own (#376
   it('removes a slot left empty, from a group and from a list, named by its place as written', () => {
     const { params, messages } = repairContent({
       content: [{ content: image('images/a.png') }, { content: { params: {} }, useSeparator: 'auto' }],
-      questions: [{ params: {} }, image('images/b.png'), { library: null, params: {}, subContentId: UUID, metadata: {} }]
+      questions: [{ params: {} }, image('images/b.png'), { library: null, params: {}, subContentId: UUID, metadata: {} }, { library: '', params: {} }]
     })
     expect(params).toEqual({ content: [{ content: image('images/a.png') }, { useSeparator: 'auto' }], questions: [image('images/b.png')] })
     expect(messages).toEqual([
       'content[1].content: a slot left empty, with no library, removed',
       'questions[0]: a slot left empty, with no library, removed',
-      'questions[2]: a slot left empty, with no library, removed'
+      'questions[2]: a slot left empty, with no library, removed',
+      'questions[3]: a slot left empty, with no library, removed'
     ])
   })
 
