@@ -68,7 +68,7 @@ async function textUpTo(stream: ReadableStream<Uint8Array<ArrayBuffer>>, limit: 
     if (done) return new Blob(chunks).text()
     size += value.length
     if (size > limit) {
-      void reader.cancel()
+      void reader.cancel().catch(() => {})
       return null
     }
     chunks.push(value)
