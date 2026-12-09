@@ -95,6 +95,9 @@ not.
   `report.refreshed`, read from the element's `libraryBundle`, lists the libraries that played at
   the pack's version, and the summary prints them on a line of their own, not as a warning: the
   content was checked as the site will play it.
+- **Played trusted, what the runtime repaired is told, not measured.** The three repairs of a
+  trusted package's content (#376, [security.md](security.md)) are few and each is said whole in
+  the runtime's console line, so its notes become `content repair:` warnings, the first twenty.
 - **`--preview` is the person's half of the check.** The check says whether a package starts.
   Whether it is right, a person judges by playing it, the same way for every content type; an
   answer key or scripted screenshots would be one more thing to write per type. So `--preview`

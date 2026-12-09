@@ -42,17 +42,18 @@ By default it plays the package the way a site plays one it did not make,
 [untrusted](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/untrusted.md), as the
 H5P plugins treat an upload: none of the package's own code runs, its libraries come only from the
 site's pack, and its content is checked against each library's `semantics.json`. `--trusted` plays
-it with its own code instead, as a site plays a package it made. What the check removes from a
-package's fields is listed as warnings:
+it with its own code instead, as a site plays a package it made, and lists as `content repair:`
+warnings what the player repaired in its content, as H5P does: the first 20, then a count of the
+rest. What the check removes from a package's fields is listed as warnings:
 
 ```
 pass  course.h5p  ready in 0.83 s  revision sha256:c4fd49473b30cd97…
   warning: content check: content[2].content.params.text: markup removed: <form>, <label> ×2, <input> ×2, <button>
 ```
 
-Each warning is a field the content will lose on such a site, measured by comparing the package's
-`content.json` with what the runtime was handed. They stay warnings because the content still
-plays. The first 20 are listed; `report.json` keeps all.
+Each `content check:` warning is a field the content will lose on such a site, measured by
+comparing the package's `content.json` with what the runtime was handed. They stay warnings
+because the content still plays. The first 20 are listed; `report.json` keeps all.
 
 The libraries come from the pack on jsDelivr unless `--libraries` names another. Name a copy on
 disk, such as `node_modules/@missing-elements/h5p-libraries/parts`, to run the check offline.

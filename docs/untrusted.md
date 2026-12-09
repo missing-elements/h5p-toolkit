@@ -27,7 +27,7 @@ are gone: the attribute asks for the default, and `untrusted = false` no longer 
 | An address that redirects to another origin | Followed | Refused, as that origin would choose the code; a library bundle's too | No address: packages are uploaded |
 | Where the libraries come from | `libraries` only: the pack's libraries it needs, or a bundle you name | The package, at the pack's newer version where `libraries` names the pack, then `libraries` for what it lacks | The libraries installed on the site |
 | Files in `content/` | H5P's list of content file types | All of them | H5P's list of content file types |
-| The content's fields | Checked against each library's `semantics.json` | As written | Checked the same way, on upload |
+| The content's fields | Checked against each library's `semantics.json` | As written, but for three repairs H5P itself makes: an empty slot is removed, and a file path ending `#tmp` or leading into another content's folder is cut to its own | Checked the same way, on upload |
 | Scripts the frame allows | Exact paths only | Your origin, and the hosts the runtime needs | Whatever the site's own policy allows |
 | A package carrying a newer library than the site has | A newer minor plays at the site's older one. A newer major, or a newer minor with `downgrade-libraries="off"`, is refused with `missingLibraries.carried` set, so you can offer to play it as it is | Plays with its own copy | Refused, unless the uploader may update libraries |
 

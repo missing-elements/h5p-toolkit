@@ -8,6 +8,7 @@ import {
   escapeHtml,
   filterXss,
   librariesIn,
+  repairContent,
   type SemanticField,
   type SemanticsTable
 } from '../src/content-check'
@@ -336,5 +337,58 @@ describe('checkContentMetadata, as the platforms check content\'s own metadata',
     expect(checkContentMetadata({ title: 't' }).metadata).toEqual({ title: 't', license: 'U' })
     expect(checkContentMetadata('x').metadata).toEqual({ license: 'U' })
     expect(checkContentMetadata(undefined).metadata).toEqual({ license: 'U' })
+  })
+})
+
+describe('repairContent, the three repairs for a package played as its own (#376)', () => {
+  const image = (path: string) => ({ library: 'H5P.Image 1.1', params: { file: { path, mime: 'image/png' }, alt: 'A river' } })
+
+  it('removes a slot left empty, from a group and from a list, named by its place as written', () => {
+    const { params, messages } = repairContent({
+      content: [{ content: image('images/a.png') }, { content: { params: {} }, useSeparator: 'auto' }],
+      questions: [{ params: {} }, image('images/b.png'), { library: null, params: {}, subContentId: UUID, metadata: {} }, { library: '', params: {} }]
+    })
+    expect(params).toEqual({ content: [{ content: image('images/a.png') }, { useSeparator: 'auto' }], questions: [image('images/b.png')] })
+    expect(messages).toEqual([
+      'content[1].content: a slot left empty, with no library, removed',
+      'questions[0]: a slot left empty, with no library, removed',
+      'questions[2]: a slot left empty, with no library, removed',
+      'questions[3]: a slot left empty, with no library, removed'
+    ])
+  })
+
+  it('cuts a file\'s path ending #tmp, and one into another content\'s folder, to its own', () => {
+    const { params, messages } = repairContent({
+      a: image('images/a.png#tmp'),
+      b: image('../content/21078/images/b.png'),
+      c: image('../../editor/images/c.png#tmp'),
+      sources: [{ path: '../12/videos/d.mp4', mime: 'video/mp4' }]
+    })
+    expect(params).toEqual({ a: image('images/a.png'), b: image('images/b.png'), c: image('images/c.png'), sources: [{ path: 'videos/d.mp4', mime: 'video/mp4' }] })
+    expect(messages).toEqual([
+      'a.params.file.path: "images/a.png#tmp" became "images/a.png"',
+      'b.params.file.path: "../content/21078/images/b.png" became "images/b.png"',
+      'c.params.file.path: "../../editor/images/c.png#tmp" became "images/c.png"',
+      'sources[0].path: "../12/videos/d.mp4" became "videos/d.mp4"'
+    ])
+  })
+
+  it('leaves everything else as written, which the check would remove, and the object it was handed', () => {
+    const written = {
+      text: '<form><input name="password"></form><script>alert(1)</script>',
+      unknown: { field: true },
+      // No slot: a group of the content's own with more than a slot holds, and one with nothing.
+      group: { params: {}, title: 'kept' },
+      empty: {},
+      // No file: nothing says its type, so the path is some text of the content's.
+      link: { path: '../12/page#tmp' },
+      url: { path: 'https://example.com/a.png#tmp', mime: 'image/png' }
+    }
+    const copy = JSON.parse(JSON.stringify(written)) as typeof written
+    const repaired = repairContent(written)
+    expect(repaired.messages).toEqual(['url.path: "https://example.com/a.png#tmp" became "https://example.com/a.png"'])
+    expect(repaired.params).toEqual({ ...copy, url: { path: 'https://example.com/a.png', mime: 'image/png' } })
+    expect(written).toEqual(copy)
+    expect(repairContent('not an object')).toEqual({ params: {}, messages: [] })
   })
 })

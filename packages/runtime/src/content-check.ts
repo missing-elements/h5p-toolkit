@@ -762,6 +762,53 @@ export function checkContentMetadata(metadata: Json): { metadata: Fields; messag
   return { metadata: checkMetadata(copy, checker), messages: checker.messages }
 }
 
+/** What an empty slot may hold, its library unset or empty: with anything else it is a group of the content's. */
+const SLOT_KEYS = ['library', 'params', 'subContentId', 'metadata']
+
+/**
+ * The three repairs the check makes of content often saved with them, by shape and with no semantics, for
+ * a package played as its own: a slot with no library, a path ending `#tmp`, one into another content's folder.
+ */
+export function repairContent(params: Json): CheckResult {
+  const messages: string[] = []
+  const emptySlot = (value: Json): boolean =>
+    isObject(value) && (value.library === undefined || value.library === null || value.library === '') && isObject(value.params) && Object.keys(value).every((key) => SLOT_KEYS.includes(key))
+  const walk = (value: Json, at: string): void => {
+    if (Array.isArray(value)) {
+      // `index` is the item's place as written, which a note names; `position`, its place now.
+      for (let index = 0, position = 0; position < value.length; index++) {
+        const here = `${at}[${index}]`
+        if (emptySlot(value[position])) {
+          value.splice(position, 1)
+          messages.push(`${here}: a slot left empty, with no library, removed`)
+        } else walk(value[position++], here)
+      }
+      return
+    }
+    if (!isObject(value)) return
+    // A file as the editor saves one, with its type: no field of a library is named `mime`.
+    if (typeof value.path === 'string' && typeof value.mime === 'string') {
+      const relative = RELATIVE_PATH.exec(value.path)
+      let path = relative ? relative[5] : value.path
+      if (path.endsWith('#tmp')) path = path.slice(0, -4)
+      if (path !== value.path) {
+        messages.push(`${at}.path: ${JSON.stringify(value.path)} became ${JSON.stringify(path)}`)
+        value.path = path
+      }
+    }
+    for (const key of Object.keys(value)) {
+      const here = at ? `${at}.${key}` : key
+      if (emptySlot(value[key])) {
+        delete value[key]
+        messages.push(`${here}: a slot left empty, with no library, removed`)
+      } else walk(value[key], here)
+    }
+  }
+  const root = isObject(params) ? (JSON.parse(JSON.stringify(params)) as Fields) : {}
+  walk(root, '')
+  return { params: root, messages }
+}
+
 /**
  * The parameters checked against the semantics of `library` and of every library they name, as
  * platforms do: types put text in the page as HTML. Throws without the main semantics.
