@@ -29,10 +29,10 @@
     "@missing-elements/h5p-normalize": "workspace:*",
     "@types/node": "^26.6.11",
     "@zip.js/zip.js": "^2.25.1",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "shiki": "4.6.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }
 }
