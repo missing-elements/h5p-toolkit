@@ -3,7 +3,7 @@
  * the core, not in the MIT player; its config block and messages are the player's contract.
  */
 
-import { checkContent, checkContentMetadata, libraryKey, librariesIn, parseLibrary, type LibraryName, type SemanticField } from './content-check'
+import { checkContent, checkContentMetadata, libraryKey, librariesIn, parseLibrary, repairContent, type LibraryName, type SemanticField } from './content-check'
 import { upgradeContent, type ServedLibrary, type UpgradeSource, type UpgradeTable } from './content-upgrade'
 import { isResult } from './finished'
 import { coreTranslations } from './l10n'
@@ -537,6 +537,20 @@ var upgradeToServed = function (): Promise<void> {
 };
 
 /**
+ * For a trusted package: the three repairs H5P's core makes before it shows content (`repairContent`),
+ * and nothing else of the check, before the upgrade reads it. As saved, a slot left empty stops the boot (#376).
+ */
+var repairTrusted = function (): void {
+  if (config.untrusted) return;
+  var content = registeredContent();
+  if (!content) return;
+  var repaired = repairContent(JSON.parse(content.jsonContent));
+  if (!repaired.messages.length) return;
+  content.jsonContent = JSON.stringify(repaired.params);
+  console.warn("<h5p-player>: the content was repaired, as H5P's core repairs it before showing it:\n- " + repaired.messages.join('\n- '));
+};
+
+/**
  * For `untrusted` packages: the content checked against the served semantics (`content-check.ts`) after
  * the upgrade. It does not play without the main library's; a sub-content library without any is removed.
  */
@@ -610,6 +624,7 @@ askForUserData()
     });
   })
   // The scripts are in and the content's parameters are in `H5PIntegration`, not yet read.
+  .then(repairTrusted)
   .then(upgradeToServed)
   .then(checkUntrusted)
   .then(function (): Promise<void> {

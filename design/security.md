@@ -94,6 +94,20 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   allows — a form asking for a password, a frame, styles over the page, a tracking image — and the
   type of every field, which library code puts into class names and selectors unescaped.
 
+  A trusted package's content is not checked, but gets the three repairs the check makes of what
+  content is often saved with (`repairContent`, #376): a slot left empty, `{"params":{}}` with no
+  library, is removed; a file's path loses a `#tmp` at its end; a path into another content's
+  folder is cut to its own. H5P's core makes them each time it shows content, so a PHP site's
+  content never plays as saved, and one from Lumi or written by a tool does. As saved, the first
+  stopped the boot in H5P.Column (`library.split` of nothing) and the other two left a picture
+  out. They are found by shape, with no semantics, so a trusted boot fetches nothing more: a
+  slot is an object with `params` and at most `subContentId` and `metadata`, a file one with a
+  `path` and a `mime`. Of the 2 361 fields in the pack's 82 libraries with semantics, none is
+  named `params` that is not a library, `path` that is not a file, or `mime`. Nothing is removed
+  for the semantics' sake, and no markup is filtered. The boot makes them before the content
+  upgrade and writes each to the console, and h5p-verify lists them as `content repair:`. The
+  sweep's 55 content types, played trusted, get none.
+
   Upstream is watched (the owner's call, 2026-12-08; before, it was not): the class has changed
   about once a year since 2021, all in the port. `pnpm core:sync` records in `SOURCE.json` a hash
   of `H5PContentValidator` and the two constants it reads (`$defaultContentWhitelist`, which

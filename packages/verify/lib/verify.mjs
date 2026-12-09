@@ -38,6 +38,8 @@ const MEDIA_ERRORS = /** @type {Record<number, string>} */ ({
 const LENGTH_WAIT = 5_000
 /** How the runtime's boot script begins the notes it writes to the frame's console after the content check. */
 const CHECK_NOTES = "<h5p-player>: the content was checked against its libraries' semantics"
+/** How the runtime's console line begins that lists what it repaired in a trusted package's content. */
+const REPAIR_NOTES = '<h5p-player>: the content was repaired'
 /** The header the Service Worker wants before it hands an untrusted package's `content.json` over as written. */
 const CONTENT_CHECK_HEADER = 'X-H5P-Content-Check'
 
@@ -171,9 +173,13 @@ export async function verifyPackage(options) {
     const failedRequests = []
     /** @type {string[]} */
     const checkNotes = []
+    /** @type {string[]} */
+    const repairNotes = []
     page.on('console', (message) => {
       // The content check's own account of what it changed, one note to a line.
       if (message.type() === 'warning' && message.text().startsWith(CHECK_NOTES)) checkNotes.push(...message.text().split('\n- ').slice(1))
+      // Trusted, what the runtime repaired in the content before the libraries read it (#376).
+      if (message.type() === 'warning' && message.text().startsWith(REPAIR_NOTES)) repairNotes.push(...message.text().split('\n- ').slice(1))
       // A failed load is on the response listener, with the probe 404s filtered out; the
       // console's copy of it names no URL and would only repeat it.
       if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) consoleErrors.push(message.text())
@@ -374,6 +380,8 @@ export async function verifyPackage(options) {
     for (const { url, status, error } of failedRequests) report.warnings.push(`request failed: ${url} (${status ?? error})`)
     for (const { directive, blocked } of csp) report.warnings.push(`blocked by the frame's CSP: ${blocked} (${directive})`)
     for (const text of report.console) report.warnings.push(`console error: ${text.slice(0, 200)}`)
+    for (const note of repairNotes.slice(0, CHANGES_SHOWN)) report.warnings.push(`content repair: ${note}`)
+    if (repairNotes.length > CHANGES_SHOWN) report.warnings.push(`content repair: ${repairNotes.length - CHANGES_SHOWN} more repairs, in the browser's console`)
     // What the content lost is not a failure: it plays, as it would on the site. It is what a
     // publisher reads before handing the package over.
     if (report.contentCheck && report.state === 'ready') {

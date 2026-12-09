@@ -51,6 +51,10 @@ in [NOTICE.md](NOTICE.md)).
 Content whose main library has no `semantics.json` does not play. The player serves an untrusted
 package's `content.json` only to a boot script that checks it.
 
+A trusted package's content is not checked. It gets three repairs that check makes, as H5P's core
+makes them each time it shows content: an empty slot is removed, and a file path ending `#tmp` or
+leading into another content's folder is cut to its own. The console names each.
+
 ## Languages
 
 `l10n.js` has the core's own strings ("Fullscreen", "Rights of use", the licence names, the "this

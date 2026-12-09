@@ -42,7 +42,8 @@ By default it plays the package the way a site plays one it did not make,
 [untrusted](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/untrusted.md), as the
 H5P plugins treat an upload: none of the package's own code runs, its libraries come only from the
 site's pack, and its content is checked against each library's `semantics.json`. `--trusted` plays
-it with its own code instead, as a site plays a package it made. What the check removes from a
+it with its own code instead, as a site plays a package it made, and lists as `content repair:`
+warnings what the player repaired in its content, as H5P does. What the check removes from a
 package's fields is listed as warnings:
 
 ```
