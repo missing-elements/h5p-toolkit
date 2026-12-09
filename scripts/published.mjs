@@ -16,8 +16,8 @@ const POLL = 30_000
  */
 const REQUEST = 30_000
 
-/** @typedef {{ ok: boolean, status: number, json(): Promise<any>, body?: { cancel(): Promise<void> } | null }} Answer what a request gives */
-/** @typedef {{ ok: boolean, status: number | string, json(): Promise<any> }} Served a response, its body read */
+/** @typedef {{ ok: boolean, status: number, json(): Promise<any>, text?(): Promise<string>, body?: { cancel(): Promise<void> } | null }} Answer what a request gives */
+/** @typedef {{ ok: boolean, status: number | string, json(): Promise<any> }} Served a response, its body read: parsed, or the text where `text` was asked */
 
 /**
  * When the checks that begin now stop waiting. A script takes it once for all its checks, so it
@@ -31,8 +31,8 @@ export const waitUntil = (minutes = Number(process.env.H5P_PUBLISH_WAIT) || 0) =
  * that failed, timed out or could not be read, or the last one when the wait runs out.
  * @param {string} url
  * @param {string} label what is waited for, as the messages name it
- * @param {{ until?: number, minutes?: number, poll?: number, timeout?: number, fetch?: (url: string, init: { signal: AbortSignal }) => Promise<Answer> }} [options]
- *   `until`, when the wait runs out, by default `waitUntil(minutes)`; `timeout`, a request's, by default 30 s
+ * @param {{ until?: number, minutes?: number, poll?: number, timeout?: number, text?: boolean, fetch?: (url: string, init: { signal: AbortSignal }) => Promise<Answer> }} [options]
+ *   `until`, when the wait runs out, by default `waitUntil(minutes)`; `timeout`, a request's, 30 s by default; `text`, the body as text
  * @returns {Promise<Served>}
  */
 export async function served(url, label, options = {}) {
@@ -41,7 +41,7 @@ export async function served(url, label, options = {}) {
   const started = Date.now()
   const deadline = options.until ?? waitUntil(options.minutes)
   for (let attempt = 0; ; attempt++) {
-    const response = await get(url, { signal: AbortSignal.timeout(options.timeout ?? REQUEST) }).then(read).catch(failed)
+    const response = await get(url, { signal: AbortSignal.timeout(options.timeout ?? REQUEST) }).then((answer) => read(answer, options.text)).catch(failed)
     const retry = !response.ok && (typeof response.status !== 'number' || response.status === 404 || response.status >= 500)
     if (!retry || Date.now() + poll > deadline) return response
     if (attempt % 10 === 0) {
@@ -54,17 +54,18 @@ export async function served(url, label, options = {}) {
 }
 
 /**
- * A success with its body read as JSON, so a bad or stalled body is a failed request, asked again;
- * any other answer's body is let go, so its connection does not keep the process up.
+ * A success with its body read as JSON, or as text, so a bad or stalled body is a failed request,
+ * asked again; any other answer's body is let go, so its connection does not keep the process up.
  * @param {Answer} response
+ * @param {boolean} [text]
  * @returns {Promise<Served>}
  */
-async function read(response) {
+async function read(response, text = false) {
   if (!response.ok) {
     await response.body?.cancel().catch(() => {})
     return { ok: false, status: response.status, json: async () => undefined }
   }
-  const data = await response.json()
+  const data = text ? await response.text?.() : await response.json()
   return { ok: true, status: response.status, json: async () => data }
 }
 
@@ -125,6 +126,58 @@ export async function dependenciesServed(folder, options = {}) {
     results.push({ name, version, status: response.status, ok: response.ok })
   }
   return results
+}
+
+/**
+ * The names the modules in `folder`'s `lib` import from `specifier` by `import { … } from` lines,
+ * sorted: what a version published against must export, or the package fails as it loads (#382).
+ * @param {string} folder
+ * @param {string} specifier
+ * @returns {Promise<string[]>}
+ */
+export async function importedNames(folder, specifier) {
+  const quoted = specifier.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+  const line = new RegExp(String.raw`\bimport\s*\{([^}]*)\}\s*from\s*['"]${quoted}['"]`, 'g')
+  /** @type {Set<string>} */
+  const names = new Set()
+  for (const file of await readdir(join(folder, 'lib'), { recursive: true })) {
+    if (!/\.m?js$/.test(file)) continue
+    for (const [, list] of (await readFile(join(folder, 'lib', file), 'utf8')).matchAll(line)) {
+      for (const part of list.split(',')) {
+        const name = part.trim().split(/\s+as\s+/)[0]
+        if (name) names.add(name)
+      }
+    }
+  }
+  return [...names].sort()
+}
+
+/**
+ * The names an esbuild ESM bundle exports, from the `export { … }` it ends with; `null` where it ends
+ * with none, since only such a bundle is read so.
+ * @param {string} text
+ * @returns {string[] | null}
+ */
+export function bundleExports(text) {
+  const block = /\bexport\s*\{([^}]*)\};?\s*$/.exec(text)
+  return block ? block[1].split(',').map((part) => part.trim().split(/\s+as\s+/).pop() ?? '').filter(Boolean) : null
+}
+
+/**
+ * The names `folder`'s modules import from `name`'s `subpath` that `name@version` does not export,
+ * read off the bundle jsDelivr serves for it: npm's metadata says only that the subpath is there (#382).
+ * @param {string} folder the package about to be published
+ * @param {{ name: string, version: string, subpath: string, exports: any }} published `exports`, the version's, from npm
+ * @param {Parameters<typeof served>[2]} [options]
+ * @returns {Promise<{ response: Served, lacking: string[] }>}
+ */
+export async function exportsLacking(folder, { name, version, subpath, exports }, options = {}) {
+  const target = exports?.[subpath]
+  const file = String(typeof target === 'string' ? target : target?.default).replace(/^\.\//, '')
+  const response = await served(`https://cdn.jsdelivr.net/npm/${name}@${version}/${file}`, `${name}@${version}/${file} on jsDelivr`, { ...options, text: true })
+  if (!response.ok) return { response, lacking: [] }
+  const exported = new Set(bundleExports(await response.json()) ?? [])
+  return { response, lacking: (await importedNames(folder, `${name}/${subpath.slice(2)}`)).filter((each) => !exported.has(each)) }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
