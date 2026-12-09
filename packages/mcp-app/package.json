@@ -67,7 +67,7 @@
     "@missing-elements/h5p-verify": "workspace:^",
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^26.6.11",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
