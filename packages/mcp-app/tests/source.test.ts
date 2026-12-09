@@ -46,6 +46,14 @@ describe('a link\'s source', () => {
     await expect(sourceFromFragment(`#source=${source}`)).rejects.toThrow(refused)
   })
 
+  it('is refused for its length in base64 before it is decoded, and read at the limit', async () => {
+    const atLimit = padded(PARSED_MAX_SIZE)
+    expect(await sourceFromFragment(`#source=${Buffer.from(atLimit).toString('base64')}`)).toBe(atLimit)
+    // Not base64 at all: said to be too large, so it was never handed to the decoder.
+    await expect(sourceFromFragment(`#source=${'!'.repeat(Math.ceil(PARSED_MAX_SIZE / 3) * 4 + 1)}`)).rejects.toThrow(refused)
+    await expect(sourceFromFragment('#source=!!!!')).rejects.toThrow('not base64url')
+  })
+
   it('is counted in UTF-8 bytes, as the player counts a file, not in characters', async () => {
     // "é" is two bytes: at the limit in bytes, and a byte over it, with half as many characters.
     const atLimit = `{"a":"${'é'.repeat((PARSED_MAX_SIZE - 8) / 2)}"}`

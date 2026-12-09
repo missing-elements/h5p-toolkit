@@ -31,10 +31,12 @@ export async function sourceFromFragment(hash: string): Promise<string | null> {
   }
   const value = new URLSearchParams(fragment).get('source')
   if (!value) return null
+  // URLSearchParams reads a "+" as a space: in base64 that space was a "+" (#130).
+  const base64 = value.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '')
+  // Four characters are three bytes: refused before it is decoded, which holds it several times over.
+  if (base64.length > Math.ceil(PARSED_MAX_SIZE / 3) * 4) throw tooLarge()
   let bytes: Uint8Array<ArrayBuffer>
   try {
-    // URLSearchParams reads a "+" as a space: in base64 that space was a "+" (#130).
-    const base64 = value.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '')
     bytes = Uint8Array.from(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4)), (char) => char.charCodeAt(0))
   } catch {
     throw new Error('The link’s #source= is not base64url')
