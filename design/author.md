@@ -378,7 +378,9 @@ plays every example untrusted.
   - An archive is untrusted: only the media the content names are written, under the folder, each
     path checked before anything is made, so that a link in the folder leading out of it stops the
     read; a file named by a path that could lead out is left out of the source, which so names no
-    file outside its folder; one whose entry leads out of its folders is not read. Nothing is
+    file outside its folder; one whose entry leads out of its folders is not read. A JSON file
+    that declares or carries more than the player's `PARSED_MAX_SIZE`, taken from `./plan`, is
+    refused unread, since parsing holds it whole (#382). Nothing is
     written over, and nothing at all where a name is taken; a read that fails takes away what it
     made. Every type file's example, built, read and built again, is the same content and media
     but for the ids, with no note (`read.test.ts`).

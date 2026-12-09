@@ -12,7 +12,7 @@ Three artefacts, built three different ways, because they are consumed three dif
 | `dist/h5p-sw.js` | esbuild, IIFE | Registered by URL; has to run on a site with no build step |
 | `dist/h5p-sw-mount.js` | esbuild, ESM | For hosts that enforce one worker per origin |
 | `dist/h5p-jobs.js` | esbuild, IIFE | The Jobs worker as a file, for a page whose CSP refuses a `blob:` worker |
-| `dist/h5p-plan.js` | esbuild, ESM, not minified | The player's library rules, `./plan`, for the packages that write what it plays; the build fails if zip.js gets in |
+| `dist/h5p-plan.js` | esbuild, ESM, not minified | The player's library rules and its JSON limit, `./plan`, for the packages that write what it plays; the build fails if zip.js gets in |
 | `packages/embed/dist/scorm-page.js` | esbuild, ESM | The SCORM page's script for a written site, which has no bundler: zip.js and the player's `./plan` inside, zip.js's licence in its header |
 | `packages/mcp-app/dist/` | Vite, `vite build` in the package | The play page the card frames and the build page, with the player, runtime and pack as files in the `assets/` they share, for a host to serve as a folder |
 | `packages/runtime/dist/` | `packages/runtime/scripts/build.mjs` | The H5P core from `vendor/h5p-core/`, its scripts joined and minified under a licence header, its stylesheets rebuilt to stand alone, and the boot script; a package of its own, GPL |

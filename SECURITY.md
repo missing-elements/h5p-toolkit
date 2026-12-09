@@ -95,7 +95,8 @@ model may have written:
   its folder, with every path checked before anything is made, so a link in the
   folder that leads out of it stops the read; never over a file; and it leaves
   out of the source a file named by a path that could lead out of the folder.
-  An archive with an entry leading out of its folders is not read.
+  An archive with an entry leading out of its folders is not read, and no JSON
+  file of an archive over 16 MB is parsed, as in the player.
 
 Reports are particularly helpful for issues such as:
 

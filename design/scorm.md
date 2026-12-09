@@ -34,7 +34,9 @@ row there.
   `pack-base` and `refresh-libraries="off"`. The element then plans the same parts and finds each in
   the zip, and plays a package's own libraries as exported. Because the index lists only what the
   zip carries, a plan that came out different could only fall short: a gap the element refuses by
-  name, or an addon left out, never a request for a part the zip lacks. What neither the package
+  name, or an addon left out, never a request for a part the zip lacks. A JSON file of the
+  package over the player's `PARSED_MAX_SIZE`, from `./plan`, is refused unread when the zip is
+  written, as the player refuses it (#382). What neither the package
   nor the pack supplies is refused when the zip is written, by the walk the player makes
   (`walkDependencies` over `reachableFolder`, the same functions `PackageReader.checkDependencies`
   runs), run over the package without the folders a part replaces, or none of its own untrusted,

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, normalize, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { crc32 } from 'node:zlib'
+import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { BlobReader, ZipReader } from '@zip.js/zip.js'
 import { chromium, type Browser, type BrowserContext, type Frame, type Page } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -265,6 +266,11 @@ describe('the package', () => {
     const noManifest = join(dir, 'empty.h5p')
     await changedQuiz(noManifest, () => {}, (name) => name === 'h5p.json')
     await expect(buildScorm({ h5p: noManifest, out: join(dir, 'empty.zip') })).rejects.toThrow(/has no h5p\.json/)
+    // A JSON file over the player's limit is refused unread (#382): a few kB of the zip, gigabytes parsed.
+    const oversized = join(dir, 'oversized.h5p')
+    await changedQuiz(oversized, () => {}, (name) => name === 'h5p.json', { 'h5p.json': ' '.repeat(PARSED_MAX_SIZE) + '{}' })
+    await expect(buildScorm({ h5p: oversized, out: join(dir, 'oversized.zip') })).rejects.toThrow(`oversized.h5p: h5p.json is ${PARSED_MAX_SIZE + 2} bytes, and a JSON file of at most ${PARSED_MAX_SIZE} is read.`)
+    expect(existsSync(join(dir, 'oversized.zip'))).toBe(false)
 
     const out = join(dir, 'twice.zip')
     await buildScorm({ h5p: quiz, out })
