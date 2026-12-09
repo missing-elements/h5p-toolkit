@@ -27,7 +27,7 @@ Exit code 0: it plays (possibly with warnings); 1: it does not; 2: the check cou
 It checks that the archive indexes and that the libraries it declares are there (from the pack, or
 the package's own with `--trusted`), that the runtime reaches `ready`, that nothing throws while booting (an error after `ready` is a warning) and that the
 content drew something. It lists failed requests, CSP blocks, a video or audio the browser could
-not play, and the build's `revision`.
+not play, a picture that loaded nothing, and the build's `revision`.
 
 For an Interactive Video it reads the video's length from the player, a YouTube video's too. It
 warns of an interaction that runs past the end, which the player moves to end there and start

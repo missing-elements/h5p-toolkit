@@ -31,6 +31,16 @@ not.
   and only the screenshot showed it (#218); the rest of the content plays, so it is no fail. An
   MP4 in a browser with no H.264, or no AAC for a recording, as Playwright's Chromium, is "not
   checked" instead: its failing there says nothing about a learner's browser.
+- **A picture that loaded nothing is a warning, named by its path.** After the settle, every
+  `img` in the frame that is done loading with no width of its own is listed as "does not show",
+  by its path in the package, its address elsewhere, or as having no address, with its text
+  alternative. A path ending `#tmp`, as H5P's editor marks a file not yet moved into the content,
+  gets no address from the core's `getPath`, so no request fails, and a web page saved as
+  `river.png` answers 200: both passed with no warning (#375). Measured on the sweep's 55 content
+  types: 26 pictures at `ready`, none empty and none still loading. An SVG with no size of its own
+  is 300 by 150 to Chromium, so it is not taken for one. Every `img` in the document after the
+  settle is looked at, hidden ones too, as a quiz's later questions are: a picture broken there
+  is named. What a content type builds later, as a slide not yet opened, is not there to look at.
 - **The server goes by the name `localhost`, not by its address.** YouTube's player refuses a
   page opened at an IP address: at `http://127.0.0.1:<port>` it answered error 150, "This video is
   unavailable", for any video, in the check's screenshot and with no warning, where at
