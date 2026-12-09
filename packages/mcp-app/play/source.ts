@@ -1,6 +1,7 @@
 // What the play page does with a source before h5p-author sees it, with no DOM: the source a link
 // carries, the files it names, and a link back (design/mcp.md, *The play page*).
 
+import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { jsonProblem, unfence } from './json-scan'
 
 /** A problem or a note, as h5p-author reports them; `at` is an offset where the text is not JSON. */
@@ -12,13 +13,14 @@ export interface Problem {
 
 /**
  * The source in a fragment's `#source=`, as base64url (UTF-8 or raw deflate) or as JSON written into
- * the link; `null` for none, and throws for something else (design/mcp.md, *The play page*).
+ * the link; `null` for none, and throws for something else, or one over the player's JSON limit.
  */
 export async function sourceFromFragment(hash: string): Promise<string | null> {
   const fragment = hash.replace(/^#/, '')
   const readable = /(?:^|&)source=(?=\{|%7B)/i.exec(fragment)
   if (readable) {
     const text = percentDecoded(fragment.slice(readable.index + readable[0].length))
+    if (text.length > PARSED_MAX_SIZE) throw tooLarge()
     if (isJson(text)) return text
     // A link set in a sentence may end in what follows it, as `}.`: the JSON is up to its last brace.
     const upToBrace = text.slice(0, text.lastIndexOf('}') + 1)
@@ -36,16 +38,38 @@ export async function sourceFromFragment(hash: string): Promise<string | null> {
   } catch {
     throw new Error('The link’s #source= is not base64url')
   }
+  if (bytes.length > PARSED_MAX_SIZE) throw tooLarge()
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes)
   if (isJson(text)) return text
+  let inflated: string | null | undefined
   try {
-    const inflated = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    const inflatedText = await new Response(inflated).text()
-    if (isJson(inflatedText)) return inflatedText
+    inflated = await textUpTo(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')), PARSED_MAX_SIZE)
   } catch {
     // Not deflate either; said below.
   }
+  if (inflated === null) throw tooLarge()
+  if (inflated !== undefined && isJson(inflated)) return inflated
   throw new Error('The link’s #source= is neither JSON nor deflated JSON in base64url')
+}
+
+const tooLarge = (): Error => new Error(`The link’s #source= is a source of more than ${PARSED_MAX_SIZE} bytes, the most the page reads`)
+
+/** A stream's text, or `null` once it holds more than `limit` bytes, read no further: a link's
+ * length does not bound what it inflates to, and a few kB inflate to gigabytes (#382). */
+async function textUpTo(stream: ReadableStream<Uint8Array<ArrayBuffer>>, limit: number): Promise<string | null> {
+  const reader = stream.getReader()
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return new Blob(chunks).text()
+    size += value.length
+    if (size > limit) {
+      void reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
 }
 
 /** The JSON with up to three braces or brackets left open at its end closed, or `null`: a model

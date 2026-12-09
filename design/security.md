@@ -24,7 +24,8 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   few kB inflate to gigabytes; a `content.json` over it is treated as one that cannot be parsed,
   and the addon scan passes over such a `library.json`, as over one that does not parse. The
   largest `content.json` of 89 real packages is 150 kB. h5p-author's read and h5p-embed's
-  `readPackage` refuse the same, unread and by the same number, which `./plan` exports (#382).
+  `readPackage` refuse the same, unread and by the same number, which `./plan` exports (#382);
+  h5p-mcp-app's play and build pages hold a link's `#source=` to it as it inflates.
   Not bounded: the archive's index, which
   zip.js reads whole whatever its entry count, and an entry of an honest, enormous size, which is
   a large package like any other and evicts idle ones to fit. `tests/unit/declared-size.test.ts`
