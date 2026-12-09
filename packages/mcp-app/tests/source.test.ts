@@ -45,4 +45,16 @@ describe('a link\'s source', () => {
     await expect(sourceFromFragment(`#source=${base64url(source)}`)).rejects.toThrow(refused)
     await expect(sourceFromFragment(`#source=${source}`)).rejects.toThrow(refused)
   })
+
+  it('is counted in UTF-8 bytes, as the player counts a file, not in characters', async () => {
+    // "é" is two bytes: at the limit in bytes, and a byte over it, with half as many characters.
+    const atLimit = `{"a":"${'é'.repeat((PARSED_MAX_SIZE - 8) / 2)}"}`
+    expect(Buffer.byteLength(atLimit)).toBe(PARSED_MAX_SIZE)
+    expect(await sourceFromFragment(`#source=${atLimit}`)).toBe(atLimit)
+    const over = `{"a":"x${atLimit.slice(6)}`
+    expect(over.length).toBeLessThan(PARSED_MAX_SIZE / 2 + 8)
+    await expect(sourceFromFragment(`#source=${over}`)).rejects.toThrow(refused)
+    await expect(sourceFromFragment(`#source=${encodeURIComponent(over)}`)).rejects.toThrow(refused)
+    await expect(sourceFromFragment(`#source=${base64url(over)}`)).rejects.toThrow(refused)
+  })
 })

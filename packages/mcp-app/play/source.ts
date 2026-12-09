@@ -20,7 +20,8 @@ export async function sourceFromFragment(hash: string): Promise<string | null> {
   const readable = /(?:^|&)source=(?=\{|%7B)/i.exec(fragment)
   if (readable) {
     const text = percentDecoded(fragment.slice(readable.index + readable[0].length))
-    if (text.length > PARSED_MAX_SIZE) throw tooLarge()
+    // In UTF-8 bytes, as the player counts a file: text in other scripts is up to three times its length.
+    if (new TextEncoder().encode(text).length > PARSED_MAX_SIZE) throw tooLarge()
     if (isJson(text)) return text
     // A link set in a sentence may end in what follows it, as `}.`: the JSON is up to its last brace.
     const upToBrace = text.slice(0, text.lastIndexOf('}') + 1)
