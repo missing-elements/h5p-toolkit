@@ -270,7 +270,7 @@ export async function verifyPackage(options) {
                 const played = /** @type {HTMLMediaElement} */ (element)
                 return played.error ? [{ kind: played.localName, name: named(played.currentSrc || played.src), code: played.error.code }] : []
               }),
-              // A picture done loading with nothing to show (#375): one given no address fails no request.
+              // A picture done loading with nothing to show, hidden ones too (#375): with no address, no request fails.
               empty: [...document.querySelectorAll('img')].flatMap((img) => (img.complete && img.naturalWidth === 0 ? [{ name: named(img.currentSrc || img.src), alt: img.alt }] : []))
             }
           })
@@ -364,8 +364,8 @@ export async function verifyPackage(options) {
     }
     /** @param {string} text */
     const shown = (text) => (text.length > ADDRESS_SHOWN ? `${text.slice(0, ADDRESS_SHOWN)}…` : text)
-    const pictures = media.empty.map(({ name, alt }) => (name ? shown(name) : `it has no address${alt ? ` ("${shown(alt)}")` : ''}`))
-    for (const picture of dedupe(pictures)) report.warnings.push(`image does not show: ${picture}`)
+    const pictures = media.empty.map(({ name, alt }) => name || `it has no address${alt ? ` ("${alt}")` : ''}`)
+    for (const picture of dedupe(pictures, shown)) report.warnings.push(`image does not show: ${picture}`)
     if (timed?.seconds) report.warnings.push(...lateTimes(timed.times, timed.seconds, timed.exact))
     else if (timed && !timed.failed) {
       // A video the browser gave up on is already named, and that says why its times were not held to it.
@@ -629,12 +629,13 @@ function openingTags(html) {
 /**
  * The distinct messages, each with how often it occurred: `… (×4)`.
  * @param {string[]} messages
+ * @param {(message: string) => string} [show] how each is written, as cut short: they are told apart whole
  */
-function dedupe(messages) {
+function dedupe(messages, show = (message) => message) {
   /** @type {Map<string, number>} */
   const counts = new Map()
   for (const message of messages) counts.set(message, (counts.get(message) ?? 0) + 1)
-  return [...counts].map(([message, count]) => (count > 1 ? `${message} (×${count})` : message))
+  return [...counts].map(([message, count]) => (count > 1 ? `${show(message)} (×${count})` : show(message)))
 }
 
 /**

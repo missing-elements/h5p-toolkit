@@ -67,9 +67,9 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAAK0lEQVR
 
 /**
  * A Column of pictures with no libraries of its own, which the pack's parts supply: each picture
- * by the path its `content.json` names and the bytes of its file, `null` for no file.
+ * by the path its `content.json` names and the bytes of its file, `null` for no file; then a text of `html`.
  */
-async function columnOfPictures(name: string, pictures: { path: string; alt: string; file: string | null; bytes?: Uint8Array }[]): Promise<string> {
+async function columnOfPictures(name: string, pictures: { path: string; alt: string; file: string | null; bytes?: Uint8Array }[], html: string): Promise<string> {
   const library = (machineName: string, minorVersion: number) => ({ machineName, majorVersion: 1, minorVersion })
   const writer = new ZipWriter(new BlobWriter('application/zip'))
   const manifest = {
@@ -77,11 +77,12 @@ async function columnOfPictures(name: string, pictures: { path: string; alt: str
     language: 'en',
     mainLibrary: 'H5P.Column',
     embedTypes: ['div'],
-    preloadedDependencies: [library('H5P.Column', 22), library('H5P.Image', 1), library('H5P.Components', 0), library('jQuery.ui', 10)]
+    preloadedDependencies: [library('H5P.Column', 22), library('H5P.Image', 1), library('H5P.AdvancedText', 1), library('H5P.Components', 0), library('jQuery.ui', 10)]
   }
   await writer.add('h5p.json', new TextReader(JSON.stringify(manifest)))
   const content = pictures.map(({ path, alt }) => ({ content: { library: 'H5P.Image 1.1', params: { file: { path, mime: 'image/png', width: 40, height: 30 }, alt, contentName: 'Image' } }, useSeparator: 'auto' }))
-  await writer.add('content/content.json', new TextReader(JSON.stringify({ content })))
+  const text = { content: { library: 'H5P.AdvancedText 1.1', params: { text: html } }, useSeparator: 'auto' }
+  await writer.add('content/content.json', new TextReader(JSON.stringify({ content: [...content, text] })))
   for (const { file, bytes = png } of pictures) if (file) await writer.add(`content/${file}`, new Uint8ArrayReader(bytes))
   const path = join(dir, name)
   await writeFile(path, new Uint8Array(await (await writer.close()).arrayBuffer()))
@@ -317,19 +318,24 @@ describe('h5p-verify', () => {
   })
 
   it('warns of a picture that loaded nothing, as one whose path H5P gives no address (#375)', async () => {
-    const file = await columnOfPictures('pictures.h5p', [
+    // Two addresses alike for longer than a warning shows, in a paragraph that is not drawn.
+    const long = `data:image/png;base64,${'A'.repeat(300)}`
+    const pictures = [
       { path: 'images/river.png', alt: 'A river', file: 'images/river.png' },
       // As H5P's editor marks a file it has not moved into the content: the core gives it no address.
       { path: 'images/lake.png#tmp', alt: 'A lake', file: 'images/lake.png' },
       { path: 'images/page.png', alt: 'A page', file: 'images/page.png', bytes: new TextEncoder().encode('<!DOCTYPE html><title>File:page.png</title>') },
       { path: 'images/page.png', alt: 'The same page', file: null }
-    ])
+    ]
+    const file = await columnOfPictures('pictures.h5p', pictures, `<p hidden><img alt="One" src="${long}B"><img alt="Another" src="${long}C"></p>`)
     const report = await verifyPackage({ trusted: true, file, libraries: parts })
     // The rest of the content plays, and no request failed: a warning, as for a video.
     expect(report.verdict, summarize(report)).toBe('pass')
     expect(report.failedRequests).toEqual([])
-    // The picture that shows is not named, and one file shown twice is one line.
-    expect(report.warnings.filter((warning) => warning.startsWith('image'))).toEqual(['image does not show: it has no address ("A lake")', 'image does not show: images/page.png (×2)'])
+    // The picture that shows is not named, and one file shown twice is one line. A hidden one is
+    // named too, and two that differ past what is shown are two lines.
+    const cut = `image does not show: ${long.slice(0, 200)}…`
+    expect(report.warnings.filter((warning) => warning.startsWith('image'))).toEqual(['image does not show: it has no address ("A lake")', 'image does not show: images/page.png (×2)', cut, cut])
   }, 240_000)
 
   it("warns of an Interactive Video's time past the end of its video, whose length its player says (#283)", async () => {

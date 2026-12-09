@@ -38,8 +38,9 @@ not.
   gets no address from the core's `getPath`, so no request fails, and a web page saved as
   `river.png` answers 200: both passed with no warning (#375). Measured on the sweep's 55 content
   types: 26 pictures at `ready`, none empty and none still loading. An SVG with no size of its own
-  is 300 by 150 to Chromium, so it is not taken for one. Only what is drawn at `ready` is looked
-  at, not a later slide's.
+  is 300 by 150 to Chromium, so it is not taken for one. Every `img` in the document after the
+  settle is looked at, hidden ones too, as a quiz's later questions are: a picture broken there
+  is named. What a content type builds later, as a slide not yet opened, is not there to look at.
 - **The server goes by the name `localhost`, not by its address.** YouTube's player refuses a
   page opened at an IP address: at `http://127.0.0.1:<port>` it answered error 150, "This video is
   unavailable", for any video, in the check's screenshot and with no warning, where at
