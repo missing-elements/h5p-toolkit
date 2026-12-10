@@ -1,4 +1,4 @@
-// Written by scripts/sync-h5p-assets.mjs from @missing-elements/h5p-runtime 1.0.6's
+// Written by scripts/sync-h5p-assets.mjs from @missing-elements/h5p-runtime 1.0.7's
 // MANIFEST.json (the H5P core at 8cafe4ddb3). Do not edit; run `pnpm sync:assets` in packages/player.
 
 /**
