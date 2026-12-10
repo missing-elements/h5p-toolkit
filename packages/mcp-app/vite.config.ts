@@ -52,6 +52,17 @@ function licenceFiles(): Plugin {
   }
 }
 
+/** The host's word to the pages, beside them: the package's names nothing, and a host serves its own in its place. */
+function hostFile(): Plugin {
+  return {
+    name: 'h5p-mcp:host-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'host.json', source: '{}\n' })
+    }
+  }
+}
+
 /** The build page's files beside it: its first script, the sample's source, and the skill's type
  * files with their list, which it copies for the chat with a source's problems (#172). */
 function buildPageFiles(): Plugin {
@@ -79,7 +90,7 @@ export default defineConfig({
   base: './',
   publicDir: false,
   appType: 'mpa',
-  plugins: [inlineScriptHashes(), licenceFiles(), buildPageFiles()],
+  plugins: [inlineScriptHashes(), licenceFiles(), hostFile(), buildPageFiles()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

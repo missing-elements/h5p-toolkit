@@ -51,6 +51,7 @@ const keepInstead = $<HTMLButtonElement>('keep-instead')
 const keepAsk = $<HTMLButtonElement>('keep-ask')
 const announcer = document.querySelector<HTMLElement>('[data-status="page"]')
 const edit = $<HTMLAnchorElement>('edit')
+const feedback = $<HTMLAnchorElement>('feedback')
 const player = $('player') as HTMLElementTagNameMap['h5p-player']
 player.runtime = runtime
 // Untrusted, as every package plays, with its libraries from this page's own copy of the pack.
@@ -279,6 +280,18 @@ function about(name: unknown, type: unknown, size?: number | string): void {
 
 // The build page beside this one, with the same source: a host serves the two together.
 edit.href = fix.href = `../build/${location.hash}`
+
+// The host's word to its pages, the file beside them: where its feedback page is, on this site.
+const HOST = new URL('../host.json', location.href)
+void fetch(HOST).then((answer) => (answer.ok ? answer.json() : null)).then((host: unknown) => {
+  const named = host && typeof host === 'object' ? (host as { feedback?: unknown }).feedback : null
+  if (typeof named !== 'string' || !named) return
+  const address = new URL(named, HOST)
+  // Another site's is not linked: a card has the chat open its own site's links and no other's.
+  if (address.origin !== location.origin) return
+  feedback.href = address.href
+  feedback.hidden = false
+}).catch(() => { /* no word of the host's, or none that reads: no link */ })
 
 // The page's height for the parent, which sizes its frame to it.
 if (framed) new ResizeObserver(() => toParent({ type: 'height', height: Math.ceil(document.documentElement.getBoundingClientRect().height) })).observe(document.body)

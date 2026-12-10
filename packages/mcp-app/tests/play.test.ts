@@ -85,6 +85,8 @@ describe('the play page', () => {
     expect(html).toMatch(/script-src 'self' 'sha256-[\w+/=]+'/)
     const notice = await fetch(`${origin}/h5p/NOTICE.txt`)
     expect(await notice.text()).toContain('GPL-3.0-only')
+    // The host's word to the pages: the package's own names nothing.
+    expect(await (await fetch(`${origin}/h5p/host.json`)).json()).toEqual({})
     for (const away of ['%2e%2e/%2e%2e/package.json', '..%2F..%2Fpackage.json', 'missing.js']) {
       expect((await fetch(`${origin}/h5p/play/${away}`)).status).toBe(404)
     }
@@ -100,8 +102,32 @@ describe('the play page', () => {
       // The build page beside this one, with the same source.
       expect(await page.$eval('#edit', (edit) => (edit as unknown as { href: string }).href)).toBe(`${origin}/h5p/build/${new URL(link(QUIZ)).hash}`)
       expect(page.frames().length).toBeGreaterThan(1)
+      // No host named a feedback page: no link.
+      expect(await page.isHidden('#feedback')).toBe(true)
     } finally {
       await page.close()
+    }
+  })
+
+  it('links the feedback page its host names beside it, and none on another site', async () => {
+    for (const [named, linked] of [['/feedback/', `${origin}/feedback/`], ['../feedback/?from=play', `${origin}/feedback/?from=play`], ['https://forms.example/1', null], ['javascript:alert(1)', null], [7, null]] as const) {
+      const page = await browser.newPage()
+      try {
+        const asked = page.waitForResponse(`${origin}/h5p/host.json`)
+        await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { feedback: named } }))
+        await page.goto(link(QUIZ))
+        await asked
+        if (linked === null) {
+          await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+          expect(await page.isHidden('#feedback'), String(named)).toBe(true)
+          continue
+        }
+        await page.waitForSelector('#feedback:not([hidden])')
+        expect(await page.$eval('#feedback', (feedback) => (feedback as unknown as { href: string }).href)).toBe(linked)
+        expect(await page.getAttribute('#feedback', 'target')).toBe('_blank')
+      } finally {
+        await page.close()
+      }
     }
   })
 
