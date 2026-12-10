@@ -79,7 +79,12 @@
     <div class="play-bar">
       <div class="play-about">
         <p class="play-title" id="title"></p>
-        <p class="play-meta" id="meta"></p>
+        <!-- Beside what the activity is, the host's feedback page, where its host.json names one:
+            on that line it takes no row of a narrow card's. -->
+        <div class="play-sub">
+          <p class="play-meta" id="meta"></p>
+          <a class="play-feedback" id="feedback" target="_blank" rel="noopener" hidden><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>Feedback</a>
+        </div>
       </div>
       <p class="play-actions">
         <a class="button" id="edit" target="_blank" rel="noopener">Open in the build page</a>

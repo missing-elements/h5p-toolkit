@@ -324,6 +324,14 @@ and another site's were the same file, so a change to the card's protocol took t
 - **A host serves `dist/` as it is, at any path.** Its addresses are relative, the theme script
   is allowed by its hash, and `NOTICE.txt` says which file is under which licence: the runtime and
   the libraries are separate files beside the pages, as in the VS Code extension.
+- **A host names its feedback page in `host.json`, beside the pages, and the play page links it.**
+  `{ "feedback": "/feedback/" }`: an address of the pages' own origin, read against the file's. The
+  package's own file names nothing, so no link is drawn, and a host serves its own in its place.
+  Another site's address is not linked: a card has the chat open its site's links and the build
+  page's, no other's, so a press there would do nothing, and naming a third site would change the
+  card and its policy, which a chat that lists the app has reviewed. A form kept elsewhere is
+  reached from the host's page. The link stands on the line of the activity's type and size, where
+  it takes no row: the bar is as tall with it as without at 280 to 760px (2026-12-10).
 - **The card frames the page on the origin the request came to**, unless a host names `site`, as
   a Worker that serves no page does. The command takes the scheme from `X-Forwarded-Proto`, for a
   proxy that ends TLS, and a card per origin is held for 16 at most, since `Host` is the sender's.
