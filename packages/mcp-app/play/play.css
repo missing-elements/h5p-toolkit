@@ -185,7 +185,8 @@ html[data-standalone] .play { padding: 1rem; }
 /* The host's feedback page, on the line of what the activity is. */
 .play-sub { display: flex; align-items: center; gap: 0.75rem; }
 .play-sub .play-meta { min-width: 0; }
-.play-feedback { display: inline-flex; flex: none; align-items: center; gap: 0.3rem; font-size: 0.8125rem; line-height: 1.35; }
+/* Padding a finger can press, 24px tall, taken back as margin: the line stays as tall as its words. */
+.play-feedback { display: inline-flex; flex: none; align-items: center; gap: 0.3rem; padding-block: 0.25rem; margin-block: -0.25rem; font-size: 0.8125rem; line-height: 1.35; }
 .play-feedback[hidden] { display: none; }
 .play-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
 .play-actions [hidden] { display: none; }

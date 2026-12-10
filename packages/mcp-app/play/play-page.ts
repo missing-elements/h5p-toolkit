@@ -285,7 +285,8 @@ edit.href = fix.href = `../build/${location.hash}`
 const HOST = new URL('../host.json', location.href)
 void fetch(HOST).then((answer) => (answer.ok ? answer.json() : null)).then((host: unknown) => {
   const named = host && typeof host === 'object' ? (host as { feedback?: unknown }).feedback : null
-  if (typeof named !== 'string' || !named) return
+  // An empty one, spaces among them, would read as the file's own address.
+  if (typeof named !== 'string' || !named.trim()) return
   const address = new URL(named, HOST)
   // Another site's is not linked: a card has the chat open its own site's links and no other's.
   if (address.origin !== location.origin) return

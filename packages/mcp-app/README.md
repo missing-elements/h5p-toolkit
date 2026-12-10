@@ -45,8 +45,9 @@ It has two tools: `h5p_types`, which lists the content types and says how to wri
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.
 - **A host's feedback page** is linked from the play page, where the host serves a `host.json`
-  of its own in place of `dist/host.json`: `{ "feedback": "/feedback/" }`, an address on the
-  same site. The package's own file names none, so the command's play page has no such link.
+  of its own in place of `dist/host.json`: `{ "feedback": "/feedback/" }`, an address of the
+  pages' own origin: the same scheme, host and port. The package's own file names none, so the
+  command's play page has no such link.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
   opens it with the same source.

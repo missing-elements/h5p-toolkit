@@ -325,7 +325,7 @@ and another site's were the same file, so a change to the card's protocol took t
   is allowed by its hash, and `NOTICE.txt` says which file is under which licence: the runtime and
   the libraries are separate files beside the pages, as in the VS Code extension.
 - **A host names its feedback page in `host.json`, beside the pages, and the play page links it.**
-  `{ "feedback": "/feedback/" }`: an address on the pages' own site, read against the file's. The
+  `{ "feedback": "/feedback/" }`: an address of the pages' own origin, read against the file's. The
   package's own file names nothing, so no link is drawn, and a host serves its own in its place.
   Another site's address is not linked: a card has the chat open its site's links and the build
   page's, no other's, so a press there would do nothing, and naming a third site would change the

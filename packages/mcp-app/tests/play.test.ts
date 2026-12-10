@@ -110,7 +110,7 @@ describe('the play page', () => {
   })
 
   it('links the feedback page its host names beside it, and none on another site', async () => {
-    for (const [named, linked] of [['/feedback/', `${origin}/feedback/`], ['../feedback/?from=play', `${origin}/feedback/?from=play`], ['https://forms.example/1', null], ['javascript:alert(1)', null], [7, null]] as const) {
+    for (const [named, linked] of [['/feedback/', `${origin}/feedback/`], ['../feedback/?from=play', `${origin}/feedback/?from=play`], ['https://forms.example/1', null], ['javascript:alert(1)', null], [' ', null], [7, null]] as const) {
       const page = await browser.newPage()
       try {
         const asked = page.waitForResponse(`${origin}/h5p/host.json`)
