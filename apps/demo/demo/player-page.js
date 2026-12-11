@@ -23,6 +23,8 @@ const modeNote = document.querySelector('#mode-note')
 const modeTag = document.querySelector('#mode-tag')
 const reportRow = document.querySelector('#report-row')
 const reportButton = document.querySelector('#report')
+const options = document.querySelector('#options')
+const optionsNow = document.querySelector('#options-now')
 
 const write = logInto(log)
 const show = messageIn(message)
@@ -133,6 +135,7 @@ player.addEventListener('ready', () => {
   // Made for a version this site's pack has not got yet, and played at its older one: most of the
   // time all of it works, but what the newer version added is not there, so the visitor is told.
   if (downgraded.length > 0) {
+    options.open = true
     show(
       "Made for newer library versions than this site's pack has, so it plays at older ones: " +
         `${downgraded.map(({ library, from, to }) => `${library} ${from} at ${to}`).join(', ')}. ` +
@@ -171,6 +174,7 @@ player.addEventListener('error', (event) => {
         loadUrl(link)
       })
     } else {
+      options.open = true
       show(
         `Played untrusted, this package is refused: it needs its own copy of ${missingLibraries.folders.join(', ')}, ` +
           "newer than this site's library pack. Switch to Trusted to play it with its own scripts.",
@@ -233,10 +237,10 @@ let currentLink = null
 let playing = null
 let lastError = null
 
-const startReport = (what) => {
+const startReport = (what, asked) => {
   playing = what
   lastError = null
-  reportRow.hidden = false
+  reportRow.hidden = !asked
 }
 
 /**
@@ -264,6 +268,11 @@ const describeMode = () => {
     NOTES[mode] + (mode === 'trusted' ? REFRESH_NOTES[refreshToggle.checked ? 'on' : 'off'] : '') + DOWNGRADE_NOTES[downgradeToggle.checked ? 'on' : 'off']
   // Untrusted, none of the package's own libraries play, so there is nothing to refresh.
   refreshToggle.disabled = mode === 'untrusted'
+  optionsNow.textContent = [
+    mode === 'untrusted' ? 'Untrusted' : 'Trusted',
+    mode === 'trusted' && !refreshToggle.checked ? 'libraries as exported' : null,
+    downgradeToggle.checked ? null : 'no older versions'
+  ].filter(Boolean).join(' · ')
 }
 const setMode = (mode) => {
   form.elements.mode.value = mode
@@ -284,8 +293,8 @@ const applyMode = () => {
   )
 }
 
-/** Plays a package at a URL, in the switch's mode. */
-const loadUrl = (url) => {
+/** Plays a package at a URL, in the switch's mode; `asked` is false for the quiz the page plays itself. */
+const loadUrl = (url, asked = true) => {
   const address = packageUrl(url)
   if (!address) {
     show(`That is not an http or https address: ${url}`, 'error')
@@ -295,7 +304,7 @@ const loadUrl = (url) => {
   trust.dismiss()
   reload = () => loadUrl(url)
   currentLink = url
-  startReport({ url })
+  startReport({ url }, asked)
   write(`loading  ${url}${applyMode()}`)
   // The embed code is read with the load, like `libraries`, so it goes on before `src`.
   player.setAttribute('embed-code', embedCodeFor(url))
@@ -311,7 +320,7 @@ const loadFile = (file) => {
   trust.dismiss()
   reload = () => loadFile(file)
   currentLink = null
-  startReport({ file })
+  startReport({ file }, true)
   write(`loading  ${file.name} (${(file.size / 1024).toFixed(0)} kB, from disk)${applyMode()}`)
   startClock()
   urlInput.value = ''
@@ -455,4 +464,16 @@ if (initial) {
   urlInput.value = initial
   if (foreignHost(initial)) setMode('untrusted')
   loadUrl(initial)
+} else if (!navigator.connection?.saveData) {
+  // A first visit sees content playing, not an empty box: the first sample, once the box is near
+  // the screen, unless the visitor has played something by then.
+  const first = document.querySelector('.samples button')
+  const near = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return
+    near.disconnect()
+    if (reload) return
+    urlInput.value = first.dataset.src
+    loadUrl(first.dataset.src, false)
+  }, { rootMargin: '200px' })
+  near.observe(player)
 }

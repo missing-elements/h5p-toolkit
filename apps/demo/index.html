@@ -75,36 +75,13 @@
       <p class="lede">
         A standalone H5P player: no H5P server, headless in any front end, and offline as an app.
         Paste a link to a <code>.h5p</code> file below, or pick one from disk, and it plays on this
-        page. No file yet?
-        <a href="https://missing-elements.github.io/h5p/build/" rel="noopener">The build page</a>
-        turns what an AI chat wrote with the
-        <a href="https://github.com/missing-elements/h5p-toolkit/tree/main/skills/h5p-author" rel="noopener">h5p-author skill</a>
-        into one, in your browser; in Claude Desktop, the
-        <a href="https://github.com/missing-elements/h5p-toolkit/tree/main/packages/mcp#readme" rel="noopener">h5p-mcp server</a>
-        builds one onto your disk.
+        page. No file yet? <a href="https://embed-my.org/" rel="noopener">Create one with AI</a>,
+        in ChatGPT or Claude.
       </p>
       <p class="next-steps">
         <a class="self-host" href="/demo/setup.html">Host it yourself</a>
         <a class="offline-app" href="/app/">Get the offline app</a>
       </p>
-      <ul class="features">
-        <li>
-          <strong>No H5P server</strong>
-          Static hosting is enough: no backend, no third-party service in between.
-        </li>
-        <li>
-          <strong>Nothing unpacked</strong>
-          The archive is read in place, its files served by a Service Worker.
-        </li>
-        <li>
-          <strong>Any export</strong>
-          Missing or older libraries come from a pinned pack, only those needed. Every package plays safely by default, as checked data, with none of its own code running.
-        </li>
-        <li>
-          <strong>Learning records</strong>
-          xAPI that names the package's build, save and resume, cmi5, and SCORM for Moodle, ILIAS, OpenOLAT or Chamilo.
-        </li>
-      </ul>
 
       <form class="controls" id="load-form">
         <input
@@ -121,23 +98,28 @@
           Choose file
           <input type="file" id="file" accept=".h5p,application/zip" />
         </label>
-        <!-- The mode, whether a carried library plays at the pack's newer version, and whether
-             newer content plays at an older one: changing any replays the package. -->
-        <div class="mode-row">
-          <div class="mode" role="radiogroup" aria-label="How to play the package" aria-describedby="mode-note">
-            <label><input type="radio" name="mode" value="untrusted" checked />Untrusted</label>
-            <label><input type="radio" name="mode" value="trusted" />Trusted</label>
+        <!-- Folded away: the player needs none of it to play, and the page opens it when it asks for a
+             change. The summary names the settings playing. -->
+        <details class="options" id="options">
+          <summary>Options <span class="options-now" id="options-now"></span></summary>
+          <!-- The mode, whether a carried library plays at the pack's newer version, and whether
+               newer content plays at an older one: changing any replays the package. -->
+          <div class="mode-row">
+            <div class="mode" role="radiogroup" aria-label="How to play the package" aria-describedby="mode-note">
+              <label><input type="radio" name="mode" value="untrusted" checked />Untrusted</label>
+              <label><input type="radio" name="mode" value="trusted" />Trusted</label>
+            </div>
+            <div class="mode">
+              <label><input type="checkbox" id="refresh" checked aria-describedby="mode-note" />Newest libraries</label>
+            </div>
+            <div class="mode">
+              <label><input type="checkbox" id="downgrade" checked aria-describedby="mode-note" />Older if needed</label>
+            </div>
+            <p class="mode-note" id="mode-note">
+              None of the package's own scripts run. Its libraries come from this site's pack, only the ones it needs, and every field is checked against its library's definition, as the H5P plugins for Moodle, WordPress and Drupal check an upload.
+            </p>
           </div>
-          <div class="mode">
-            <label><input type="checkbox" id="refresh" checked aria-describedby="mode-note" />Newest libraries</label>
-          </div>
-          <div class="mode">
-            <label><input type="checkbox" id="downgrade" checked aria-describedby="mode-note" />Older if needed</label>
-          </div>
-          <p class="mode-note" id="mode-note">
-            None of the package's own scripts run. Its libraries come from this site's pack, only the ones it needs, and every field is checked against its library's definition, as the H5P plugins for Moodle, WordPress and Drupal check an upload.
-          </p>
-        </div>
+        </details>
       </form>
 
       <div class="samples">
@@ -187,6 +169,25 @@
       <pre class="log" id="log"></pre>
 
       <h2>Standalone, headless, offline</h2>
+      <ul class="features">
+        <li>
+          <strong>No H5P server</strong>
+          Static hosting is enough: no backend, no third-party service in between.
+        </li>
+        <li>
+          <strong>Nothing unpacked</strong>
+          The archive is read in place, its files served by a Service Worker.
+        </li>
+        <li>
+          <strong>Any export</strong>
+          Missing or older libraries come from a pinned pack, only those needed. Every package plays safely by default, as checked data, with none of its own code running.
+        </li>
+        <li>
+          <strong>Learning records</strong>
+          xAPI that names the package's build, save and resume, cmi5, and SCORM for Moodle, ILIAS, OpenOLAT or Chamilo.
+        </li>
+      </ul>
+
       <p>
         <strong>Standalone.</strong> The player is static files on your own site: no H5P server, no
         Moodle, WordPress or Drupal, no backend. A <code>.h5p</code> file plays as it is, from a URL
@@ -214,16 +215,7 @@
       </p>
 
       <footer>
-        <nav class="footer-links" aria-label="More on this site">
-          <a href="/demo/setup.html">Setting it up</a>
-          <a href="/demo/">The whole integration</a>
-          <a href="/demo/xapi.html">xAPI</a>
-          <a href="/demo/local-file.html">Local file</a>
-          <a href="/demo/embed.html">iframe embed</a>
-          <a href="/demo/two-players.html">Two on one page</a>
-          <a href="https://github.com/missing-elements/h5p-toolkit" rel="noopener">Source on GitHub</a>
-          <a href="https://www.npmjs.com/package/@missing-elements/h5p-offline-player" rel="noopener">npm</a>
-        </nav>
+        <!-- partial: footer-links -->
         <p class="credit">
           The sample content was written for this player; its libraries come from the
           <a href="https://h5p.org/content-types-and-applications" rel="noopener">H5P hub</a>, mostly MIT. The video is
