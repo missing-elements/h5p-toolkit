@@ -40,7 +40,10 @@ export function markCurrentPage(html, path) {
       .map((match) => match[1])
       .filter((href) => path.startsWith(href))
       .sort((a, b) => b.length - a.length)
-    return current ? nav.replace(`<a href="${current}"`, `<a href="${current}" aria-current="page"`) : nav
+    if (!current) return nav
+    // The page's own link is the page; a hub such as Guides is only where the page belongs.
+    const own = current === path || `${current}index.html` === path
+    return nav.replace(`<a href="${current}"`, `<a href="${current}" aria-current="${own ? 'page' : 'true'}"`)
   })
 }
 

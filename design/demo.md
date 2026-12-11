@@ -171,8 +171,8 @@ file.
   link from another site and the content-only sample set it to Untrusted, and the click that lets
   a refused link run its own code sets it to Trusted, so it always shows the mode playing; the
   status line names the mode once the content is up. The switches are folded under Options,
-  whose summary names the settings playing, and the page opens it when it tells the visitor to
-  change one. Refused untrusted for needing its own code,
+  whose summary names the mode and any switch turned from its default, and the page opens it
+  when it tells the visitor to change one. Refused untrusted for needing its own code,
   a package from this site or a picked file asks nothing, since the visitor chose the mode: the
   page says to switch. What the content check changed is not shown: the runtime writes it to the
   frame's console only, and the element has no way to tell the page. The page plays every
@@ -247,16 +247,18 @@ file.
   into each page by `scripts/lib/partials.mjs`, a `transformIndexHtml` hook that runs first, in
   dev and the build alike), so a change to the bar or the footer is made once. The nav marks the
   page it is on itself — the link whose address is the longest prefix of the page's — so a page
-  names no current link, and a page with no link of its own, such as Compare or SCORM, marks
-  Guides, the hub at `/demo/` that links every page. The nav's last link, Create with AI, leaves
+  names no current link. That link is `aria-current="page"` when it is the page's own, and
+  `"true"` when it is the hub at `/demo/`, Guides, which a page with no link of its own, such as
+  Compare or SCORM, belongs to. The nav's last link, Create with AI, leaves
   the site: it goes to embed-my.org, where an activity is made in ChatGPT or Claude, with a
   sentence in the front page's lede that says so. An address on another site is never a prefix
   of a page's own, so it is never the marked one. From 64rem the bar is one line, centred,
   and with five links it needs about 830 px of it, in the app too; below, the links take a row
   of their own, which wraps at 320 px. CI's test of the app's bar asks for its icons on one row and no sideways scroll at
-  1024 px. Every page's footer is the same list of links (`footer-links`), with a line of the
-  page's own under it where it has one: the front page's credits, or where the frameworks' code
-  is on GitHub. The per-page metadata — title, description, Open Graph and Twitter tags, each
+  1024 px. Every page of the site has the same footer links (`footer-links`), with a line of the
+  page's own under it where it has one: the front page's credits, where the frameworks' code is
+  on GitHub, and the package the SCORM page comes from. The app keeps its own footer, its
+  credits only. The per-page metadata — title, description, Open Graph and Twitter tags, each
   written two or three times — is not shared yet.
 - **The front page puts the player first, and plays a sample on arrival.** Below the lede come
   the field, the samples and the player, then the events, and the four cards open the

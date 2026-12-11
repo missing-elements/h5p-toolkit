@@ -182,7 +182,7 @@ p code, li code, .lede code { padding: 0.1em 0.35em; border-radius: 4px; backgro
 }
 
 .topbar nav a:hover { background: var(--surface-2); color: var(--fg); }
-.topbar nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.topbar nav a[aria-current] { background: var(--accent-soft); color: var(--accent); }
 
 /* The right-hand end: the theme switch as an icon, and the repository's Star. */
 .topbar-actions { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }

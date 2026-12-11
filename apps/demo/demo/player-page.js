@@ -302,7 +302,7 @@ const loadUrl = (url, asked = true) => {
   }
   log.textContent = ''
   trust.dismiss()
-  reload = () => loadUrl(url)
+  reload = () => loadUrl(url, asked)
   currentLink = url
   startReport({ url }, asked)
   write(`loading  ${url}${applyMode()}`)
