@@ -170,7 +170,9 @@ file.
   the current package again in the other mode. A `?src=`
   link from another site and the content-only sample set it to Untrusted, and the click that lets
   a refused link run its own code sets it to Trusted, so it always shows the mode playing; the
-  status line names the mode once the content is up. Refused untrusted for needing its own code,
+  status line names the mode once the content is up. The switches are folded under Options,
+  whose summary names the mode and any switch turned from its default, and the page opens it
+  when it tells the visitor to change one. Refused untrusted for needing its own code,
   a package from this site or a picked file asks nothing, since the visitor chose the mode: the
   page says to switch. What the content check changed is not shown: the runtime writes it to the
   frame's console only, and the element has no way to tell the page. The page plays every
@@ -241,20 +243,31 @@ file.
   an issue is public. `labels` is not passed, since GitHub answers a visitor who may not set
   labels with a 404, and the form adds `bug` itself. The log is cut from its middle to keep the
   address under 7,000 characters, short of GitHub's 414.
-- **The header and the head's shared lines are partials** (`partials/`, put into each page by
-  `scripts/lib/partials.mjs`, a `transformIndexHtml` hook that runs first, in dev and the build
-  alike), so a change to the bar is made once. The nav marks the page it is on itself — the link
-  whose address is the longest prefix of the page's — so a page names no current link. The nav's
-  last link, Create with AI, leaves the site: it goes to the build page on
-  missing-elements.github.io (*Where `npx` cannot install, a page builds*, design/author.md),
-  with a sentence in the front page's lede that says what that page is for. An address on
-  another site is never a prefix of a page's own, so it is never the marked one. With seven
-  links the bar is as high as before at every width from 320 to 1440 px, but it has little room
-  left: centred on one line it needs 1011 px (1061 px in the app), and a wider font wraps the
-  pages' nav to a second row or scrolls the app's bar, which does not wrap, sideways. CI's test
-  of the app's bar asks for its icons on one row and no sideways scroll at 1024 px. The footers stay in the pages: each lists its own links. The per-page metadata —
-  title, description, Open Graph and Twitter tags, each written two or three times — is not
-  shared yet.
+- **The header, the footer's links and the head's shared lines are partials** (`partials/`, put
+  into each page by `scripts/lib/partials.mjs`, a `transformIndexHtml` hook that runs first, in
+  dev and the build alike), so a change to the bar or the footer is made once. The nav marks the
+  page it is on itself — the link whose address is the longest prefix of the page's — so a page
+  names no current link. That link is `aria-current="page"` when it is the page's own, and
+  `"true"` when it is the hub at `/demo/`, Guides, which a page with no link of its own, such as
+  Compare or SCORM, belongs to. The nav's last link, Create with AI, leaves
+  the site: it goes to embed-my.org, where an activity is made in ChatGPT or Claude, with a
+  sentence in the front page's lede that says so. An address on another site is never a prefix
+  of a page's own, so it is never the marked one. From 64rem the bar is one line, centred,
+  and with five links it needs about 830 px of it, in the app too; below, the links take a row
+  of their own, which wraps at 320 px. CI's test of the app's bar asks for its icons on one row and no sideways scroll at
+  1024 px. Every page of the site has the same footer links (`footer-links`), with a line of the
+  page's own under it where it has one: the front page's credits, where the frameworks' code is
+  on GitHub, and the package the SCORM page comes from. The app keeps its own footer, its
+  credits only. The per-page metadata — title, description, Open Graph and Twitter tags, each
+  written two or three times — is not shared yet.
+- **The front page puts the player first, and plays a sample on arrival.** Below the lede come
+  the field, the samples and the player, then the events, and the four cards open the
+  *Standalone, headless, offline* section: before the player, they and the switches left an
+  empty box under the fold. With no `?src=`, the first sample plays once the player's box is near
+  the screen, unless the visitor has played something by then or the browser asks to save data;
+  "My file does not play" stays hidden for it, as nobody asked for that file. On a phone the
+  samples are one row that scrolls sideways. The setup page, the longest, lists its sections
+  under its lede, and from 96rem keeps that list in view in the right-hand margin.
 - **The page's design is the player's `page.css`.** The colours for light and dark, the bar, the
   buttons, the status strip, the player's box, cards and messages are in
   `packages/player/page/page.css`, which the player ships in `dist/` and the demo imports first;

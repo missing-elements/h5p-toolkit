@@ -40,7 +40,22 @@
         for packages you made, runs it on the origin that serves the frame.
       </p>
 
-      <h2>Which setup</h2>
+      <!-- The page is long: its sections listed below the lede, and kept in the margin where
+           a wide screen has room for them. -->
+      <nav class="toc" aria-label="On this page">
+        <ol>
+          <li><a href="#which">Which setup</a></li>
+          <li><a href="#where">What goes where</a></li>
+          <li><a href="#bundler">With a bundler</a></li>
+          <li><a href="#no-build">Without a build step</a></li>
+          <li><a href="#embed">Embed</a></li>
+          <li><a href="#requirements">Requirements</a></li>
+          <li><a href="#events">Listening to it</a></li>
+          <li><a href="#attributes">Attributes</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="which">Which setup</h2>
       <table class="table">
         <thead>
           <tr><th>Your site</th><th>Setup</th></tr>
@@ -77,7 +92,7 @@
         h5p-standalone, and when one of those is the better choice.
       </p>
 
-      <h2>What has to be where, when installed</h2>
+      <h2 id="where">What has to be where, when installed</h2>
       <table class="table">
         <thead>
           <tr><th>File</th><th>Where it can live</th><th>Why</th></tr>
@@ -263,7 +278,7 @@ cp node_modules/@missing-elements/h5p-libraries/libraries.txt public/h5p-librari
         own copy of the page, <code>/embed</code>, and shows the two listeners.
       </p>
 
-      <h2>Requirements</h2>
+      <h2 id="requirements">Requirements</h2>
       <ul class="list">
         <li>The page is served over <code>https://</code> or from <code>localhost</code>. Service Workers do not run on <code>http://</code> or <code>file://</code>.</li>
         <li><code>h5p-sw.js</code> is on the page's own origin. With a bundler that is automatic.</li>
@@ -272,7 +287,7 @@ cp node_modules/@missing-elements/h5p-libraries/libraries.txt public/h5p-librari
         <li>Licences: the player is MIT. The H5P core runtime it loads is GPL-3.0, which is why it is a package of its own, <code>@missing-elements/h5p-runtime</code>, whose <code>dist/</code> carries its <code>LICENSE.txt</code> and <code>NOTICE.txt</code>; keep them with it when you copy or serve it. The runtime's <a href="https://github.com/missing-elements/h5p-toolkit/blob/main/packages/runtime/NOTICE.md" rel="noopener">NOTICE.md</a> has the full account.</li>
       </ul>
 
-      <h2>Listening to it</h2>
+      <h2 id="events">Listening to it</h2>
       <p>
         Everything the player learns arrives as a DOM event on the element. Statements are not
         stored. The content's own saved state is kept in the browser's storage on that device
@@ -292,7 +307,7 @@ player.addEventListener('error', (event) =&gt; {
 // A file from disk, when the host has no CORS headers: read with slice(), never loaded whole.
 input.addEventListener('change', () =&gt; { player.file = input.files[0] })</pre>
 
-      <h2>Attributes</h2>
+      <h2 id="attributes">Attributes</h2>
       <table class="table">
         <tbody>
           <tr><td><code>src</code></td><td>The package URL. Setting a new one loads; to reload the same one, remove it and set it again.</td></tr>
@@ -321,12 +336,7 @@ input.addEventListener('change', () =&gt; { player.file = input.files[0] })</pre
       </p>
 
       <footer>
-        <nav class="footer-links" aria-label="More on this site">
-          <a href="/">Player page</a>
-          <a href="/demo/">All examples</a>
-          <a href="https://www.npmjs.com/package/@missing-elements/h5p-offline-player" rel="noopener">On npm</a>
-          <a href="https://github.com/missing-elements/h5p-toolkit" rel="noopener">Source and README</a>
-        </nav>
+        <!-- partial: footer-links -->
       </footer>
     </main>
   </body>
