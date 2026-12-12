@@ -275,9 +275,9 @@ export async function createApp(options = {}) {
           // The attachments' ids for the card, in both parts of an answer a chat may hand it. The text
           // too: a chat may give the model this part in its place (Claude Code 2.1.331, #276).
           ...(given.length ? { structuredContent: { answer: text, files: files.length, attachments: given.map((ref) => ({ fileId: ref.file_id, ...(ref.file_name ? { fileName: ref.file_name } : {}) })) } } : {}),
-          // And the source, which a card drawn from the result alone, with no input, plays from
-          // (#276). Shown to the card, not the model. It came in the call; nothing of it is kept.
-          _meta: { 'h5p/source': source, ...(given.length ? { 'h5p/files': given } : {}) }
+          // And the source, for a card drawn from the result alone (#276), with the libraries it plays
+          // with, which a saved card is drawn again with (#392). For the card, not the model; none is kept.
+          _meta: { 'h5p/source': source, 'h5p/libraries': result.libraries, ...(given.length ? { 'h5p/files': given } : {}) }
         }
       })
 

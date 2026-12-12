@@ -105,6 +105,29 @@ async function fragmentOf(source) {
   return `#source=${btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`
 }
 
+// The libraries the activity plays with, as the server's result names them: a saved reply is drawn
+// again with those (#392). `before` for a result that names none, made before results did.
+const FOLDER = /^[A-Za-z0-9._-]{1,64}-\d{1,4}\.\d{1,4}$/
+let madeWith = null
+let saidMadeWith = ''
+const librariesPart = () => madeWith ? `&libraries=${madeWith === 'before' ? madeWith : madeWith.join(',')}` : ''
+function madeWithFrom(meta) {
+  if (!meta || typeof meta !== 'object' || !meta['h5p/source']) return
+  const given = meta['h5p/libraries']
+  if (given === undefined) madeWith = 'before'
+  else if (Array.isArray(given) && given.length && given.length <= 500 && given.every((folder) => typeof folder === 'string' && FOLDER.test(folder))) madeWith = given
+  else return
+  if (address) address = address.replace(/&libraries=[^&]*/, '') + librariesPart()
+  if (tabbed) $('link-address').value = address
+  tellMadeWith()
+}
+// Told the page once it speaks, where its address did not carry them: a result comes after the input.
+function tellMadeWith() {
+  if (!revealed || !madeWith || librariesPart() === saidMadeWith) return
+  saidMadeWith = librariesPart()
+  toPage({ type: 'libraries', libraries: madeWith })
+}
+
 // The tool's input, which is the source: the page is framed with it, once.
 let shown = false
 async function show(input) {
@@ -115,7 +138,8 @@ async function show(input) {
   clearTimeout(quiet)
   waiting('Opening the activity…', 'It is built in your browser.')
   shown = true
-  const fragment = await fragmentOf(source)
+  const fragment = await fragmentOf(source) + librariesPart()
+  saidMadeWith = librariesPart()
   address = PLAY + fragment
   themed()
   if (self.origin === 'null') return void inTab()
@@ -146,6 +170,7 @@ function reveal(spoken = false) {
   frame.classList.add('on')
   if (theme) toPage({ type: 'theme', theme })
   sayWhatTheChatDoes()
+  tellMadeWith()
   sizeToContent()
 }
 
@@ -220,6 +245,7 @@ $('link-copy').addEventListener('click', async () => {
 // in the chat's store, and its name and type. Never an address: the card asks the chat for that.
 let attachments = []
 function fromResult(meta, output) {
+  madeWithFrom(meta)
   // The source, where no input came: a reply drawn with its result alone plays all the same (#276).
   const source = meta?.['h5p/source']
   if (!shown && source && typeof source === 'object') void show({ source })
@@ -425,6 +451,8 @@ function globals() {
   const chat = openai()
   if (!chat) return
   themed()
+  // A saved reply has both at once: the libraries go in the page's address, not after it.
+  madeWithFrom(chat.toolResponseMetadata)
   if (chat.toolInput) void show(chat.toolInput)
   fromResult(chat.toolResponseMetadata, chat.toolOutput)
 }

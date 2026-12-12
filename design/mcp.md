@@ -203,6 +203,50 @@ command is that handler on a port. Its endpoint is `/mcp`.
   the address carries the card's hash; and an earlier card's address gets this card, since a chat
   may ask one it kept from before the card changed (#278): Grok could not load the app after #277
   was deployed ("read-resource failed: 400", 2026-11-25), while ChatGPT's old replies played on.
+- **A card plays with the libraries it was made with** (#392, the owner's call, 2026-12-12). A
+  chat keeps a reply and draws its card again, months on, with the play page of the release that
+  serves it then, which builds the source anew. The build takes only the fields its pack's
+  libraries have, so a pack that moved a library to a minor that renames one would stop every
+  card that wrote it: Image Hotspots 1.11 renamed `color` to `globalColor`, and 119 of the 469
+  minor bumps in the history of the pack's libraries came with an upgrade step. So the result
+  names the libraries the activity plays with, by folder (`_meta['h5p/libraries']`, the check's
+  `libraries`), and the page builds and plays with each at that minor (`pinned`,
+  `play/libraries.ts`): the pack with every newer minor of a named library left out, and the
+  folders earlier packs had beside it (`@missing-elements/h5p-libraries/earlier`, *A folder that
+  leaves the pack is kept* in libraries.md), `installOnly` marked anew by the pack's own rule. The
+  player is given that pack too, so what plays and what is downloaded are the same package, which
+  an H5P site takes as any with older libraries. Where the pack already has each at its minor,
+  nothing is pinned and the page is as it was.
+  - **How the page is told.** By the source, where it names them: its `builtWith`, as a build
+    writes it (*A source names the libraries it was built with* in author.md), which wins over the
+    card's word. In its address, `&libraries=`, where the card has the result as it
+    frames the page: ChatGPT gives a saved reply its input and its result at once, and a tab is
+    opened with the card's address. In a `libraries` message where the result comes after the
+    input, as MCP Apps sends them: the page has begun with the pack by then, and begins again
+    only where the libraries differ, never while it waits for files or builds a download. So a
+    reply being written, whose libraries are the pack's, is built once.
+  - **A card made before results named them** (0.5.6 and earlier, pack 1.1.1 to 1.1.3, which
+    have the same minors: `MADE_BEFORE`, 1.1.3's folders). Its result has a source and no
+    libraries, and the card says `before`. An earlier card, which ChatGPT keeps with its reply,
+    says nothing: the page builds with the pack and, where the pack refuses the source, once more
+    as `before`. Where that is refused too, the pack's problems are the ones said, since the chat
+    is asked to write for the fields as they are.
+  - **What it does not hold: the build's own rules**, which are the release's for every card. The
+    Game Map stage #302 refused was never a library's change: pack 1.1.1 had Question Set 1.21
+    and Game Map 1.5.
+  - **An earlier folder gets no more patches**, so a fault H5P fixes in a later minor stays in
+    it, and a link can name it. One taken out of `earlier/` for that is no longer pinned: a folder
+    the page does not have is passed over, and its cards play with the pack's.
+  - **Not by upgrading the source** (measured 2026-12-12, in #392). Built at the versions it names
+    and upgraded as it plays, a card plays, but its download names versions it does not carry,
+    and a step overwrites a translation the build filled (Interactive Video 1.28, "Frage" to
+    "Question"). The libraries' steps run on the source before the build keep both, but they are
+    written for whole content: 20 of 76 runs threw on a source's own fields.
+  - **A way for the person to move a card to the pack's libraries is not built** (the owner's,
+    2026-12-12, for later): the page knows both packs.
+  `libraries.test.ts` holds the choice of libraries, and that every folder of `MADE_BEFORE` is in
+  the pack or kept; `play.test.ts` plays an Image Hotspots source with `color`, named in the
+  address and by a message after the pack refused it; `card.test.ts` holds both ways of telling.
 - **Where the page cannot play in the card's frame, the card offers the activity in a tab, and
   knows it from the browser** (#274), never from a chat's name. A card with no origin
   (`self.origin` is `"null"`) was sandboxed without one, and a sandbox passes to every frame

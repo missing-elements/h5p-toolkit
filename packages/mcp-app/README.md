@@ -41,6 +41,10 @@ It has two tools: `h5p_types`, which lists the content types and says how to wri
 
 - **The card frames the play page**, which builds the activity in the person's browser and plays
   it there.
+- **A reply a chat kept plays with the libraries it was made with.** The answer of `h5p_play`
+  names them, the card passes them on, and the play page builds and plays with each at that
+  version, from the pack or from the folders earlier packs had, which `dist/` carries too. So a
+  release whose pack moves a library, and renames a field with it, leaves an earlier reply playing.
 - **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.
@@ -63,7 +67,7 @@ It has two tools: `h5p_types`, which lists the content types and says how to wri
 What the server receives, and what it keeps:
 
 - A call of `h5p_play` brings it the activity's source, which it checks and gives back in its
-  answer for the card. A call of `h5p_types` brings it the name of a content type, or nothing.
+  answer for the card, with the names of the libraries it plays with. A call of `h5p_types` brings it the name of a content type, or nothing.
 - It never receives a file. For each file in the chat that the activity uses, one the person
   attached or one the chat's code wrote, the chat sends a reference: an address and an id. The
   server does not ask that address and does not pass it on. It hands the ids to the card, which

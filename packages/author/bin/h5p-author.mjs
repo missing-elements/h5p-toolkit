@@ -144,7 +144,7 @@ try {
         // The file being built, given what it was built with: all of it or none, by a rename.
         // A quiz in the quiz format stays one: it has no field for it.
         kept = 'kind' in source ? '' : beside
-        if (kept && source.builtWith !== result.builtWith) {
+        if (kept && JSON.stringify(source.builtWith) !== JSON.stringify(result.source.builtWith)) {
           // By its real path, so that a link to it stays a link.
           const real = await realpath(beside)
           const next = `${real}.${process.pid}.tmp`
@@ -165,7 +165,7 @@ try {
     if (!check) console.log(coreApiLine(result.coreApi))
     // The length an Interactive Video's times were held to, for whoever changes them next (#260).
     for (const length of result.lengths) console.log(lengthLine(length))
-    if (kept) console.log(`Its source, naming ${result.builtWith} as what it was built with, is ${kept}: hand it over with the package.`)
+    if (kept) console.log(`Its source, naming the ${result.libraries.length} libraries it was built with, ${result.builtWith} first, is ${kept}: hand it over with the package.`)
     const language = String(result.manifest.language)
     if (!/^en(?:-|$)/i.test(language)) {
       for (const { library, translation, strings, english } of result.translations) {

@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { BlobReader, Uint8ArrayWriter, ZipReader, configure } from '@zip.js/zip.js'
 import { formatBytes } from '@missing-elements/h5p-normalize'
-import { splitPack, writePack, writePackModule } from '../../../packages/libraries/scripts/parts.mjs'
+import { readEarlier, splitPack, writePack, writePackModule } from '../../../packages/libraries/scripts/parts.mjs'
 import { HUB, download as cachedDownload, hubBundle as cachedBundle } from './lib/hub.mjs'
 
 /**
@@ -191,8 +191,16 @@ if (unknown.length > 0) {
 const previous = await readFile(join(outDir, 'libraries.h5p')).then((bytes) => new Uint8Array(bytes), () => undefined)
 const pack = await writePack(libraries, previous)
 await writeFile(join(outDir, 'libraries.h5p'), pack)
-const parts = await splitPack(pack, join(outDir, 'parts'))
+// Each licence line as the file had it, for a folder the pack no longer has, kept in earlier/.
+const lineOf = new Map((await readFile(join(outDir, 'libraries.txt'), 'utf8').catch(() => '')).split('\n').map((line) => [/^(\S+-\d+\.\d+)  /.exec(line)?.[1], line]))
+const parts = await splitPack(pack, join(outDir, 'parts'), join(outDir, 'earlier'))
 await writePackModule(parts, outDir)
+const earlier = await readEarlier(join(outDir, 'earlier'))
+const unknownEarlier = earlier.filter(({ folder }) => !lineOf.has(folder))
+if (unknownEarlier.length > 0) {
+  console.error(`${LOG} earlier/ holds ${unknownEarlier.map(({ folder }) => folder).join(', ')}, which libraries.txt had no line for`)
+  process.exit(1)
+}
 
 const lines = [
   'Library pack of H5P Offline Player by Missing Elements: the H5P hub runtime libraries the installable app carries,',
@@ -209,6 +217,8 @@ const lines = [
     const authors = Array.isArray(library.author) ? library.author.join(', ') : library.author
     return `${folder}  ${library.majorVersion}.${library.minorVersion}.${library.patchVersion}  ${licence}${bundled}${authors ? `  — ${authors}` : ''}`
   }),
+  ...(earlier.length ? ['', 'Earlier minors, no longer in the pack, in earlier/: h5p-mcp-app plays a saved card with the libraries it was made with.', ''] : []),
+  ...earlier.map(({ folder }) => lineOf.get(folder)),
   ''
 ]
 await writeFile(join(outDir, 'libraries.txt'), lines.join('\n'))

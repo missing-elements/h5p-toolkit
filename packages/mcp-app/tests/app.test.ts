@@ -200,6 +200,11 @@ describe('the app server', () => {
     expect(played._meta?.['h5p/files']).toBeUndefined()
     // The source, for a card drawn from the result alone; the model is shown neither part.
     expect(played._meta?.['h5p/source']).toEqual(QUIZ)
+    // And the libraries it plays with, by folder, which a saved reply is drawn again with (#392).
+    const libraries = played._meta?.['h5p/libraries'] as string[]
+    expect(libraries).toContain('H5P.TrueFalse-1.8')
+    expect(libraries).toContain('H5P.Question-1.5')
+    expect(textOf(played)).toContain(`H5P.TrueFalse, ${libraries.length} libraries`)
   })
 
   it('answers by what the chat says it draws, where it says so', async () => {

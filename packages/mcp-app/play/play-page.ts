@@ -2,8 +2,10 @@ import '@missing-elements/h5p-offline-player'
 import { buildPackage, openPack, SourceError } from '@missing-elements/h5p-author/browser'
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
+import { earlier } from '@missing-elements/h5p-libraries/earlier'
 import { runtime } from '@missing-elements/h5p-runtime'
-import { baseName, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from './source'
+import { MADE_BEFORE, pinned, type Packs } from './libraries'
+import { baseName, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
 // frame. Its rules and the reasons are in design/mcp.md, *The play page*.
@@ -54,13 +56,23 @@ const edit = $<HTMLAnchorElement>('edit')
 const feedback = $<HTMLAnchorElement>('feedback')
 const player = $('player') as HTMLElementTagNameMap['h5p-player']
 player.runtime = runtime
-// Untrusted, as every package plays, with its libraries from this page's own copy of the pack.
+// Untrusted, as every package plays, with its libraries from this page's own copy of the pack, or
+// from the folders earlier packs had, where the card was made with one (`packsFor`).
 player.pack = pack
 
 type State = 'building' | 'fetching' | 'asking' | 'ready' | 'error' | 'elsewhere' | 'saved'
 type Opened = Awaited<ReturnType<typeof openPack>>
-/** The pack, opened at the first build and kept for the next, which a file chosen later starts. */
-let opened: Promise<Opened> | null = null
+/** Each pack, opened at the first build with it and kept for the next, which a file chosen later starts. */
+const opened = new Map<Packs['install'], Promise<Opened>>()
+const openedPack = (packs: Packs): Promise<Opened> => opened.get(packs.install) ?? opened.set(packs.install, openPack(packs.install)).get(packs.install)!
+const CURRENT: Packs = { play: pack, install: installPack }
+/** The libraries the card says it was made with: their folders, `before` for a card made before cards said, or nothing yet. */
+let madeWith = librariesFromFragment(location.hash)
+/** Whether this pack refused the source of a card that said nothing, so that it is built as the cards before were. */
+let triedBefore = false
+/** The packs the last build began with, and those pinned for the folders last asked. */
+let builtWith: Packs | null = null
+let lastPinned: { key: string, packs: Packs } | null = null
 /** The source the link carries, once read, and the files it names. */
 let source: unknown
 let wanted: string[] = []
@@ -138,6 +150,26 @@ let failedMeanwhile = false
 const framed = window.parent !== window
 if (!framed) document.documentElement.dataset.standalone = ''
 const toParent = (message: Record<string, unknown>): void => { if (framed) window.parent.postMessage({ source: 'h5p-play', ...message }, '*') }
+
+/** The libraries this card is built with: those its source was last built with, else what the card said,
+ * else as the cards before were where this pack refused it. */
+const madeWithNow = (): string[] | 'before' | null => librariesOfSource(source) ?? madeWith ?? (triedBefore ? 'before' : null)
+
+/** The pack to build and play with: this page's own, with each library the card was made with at its minor. */
+function packsFor(): Packs {
+  const said = madeWithNow()
+  if (!said) return CURRENT
+  const folders = said === 'before' ? MADE_BEFORE : said
+  const key = folders.join(',')
+  if (lastPinned?.key !== key) lastPinned = { key, packs: pinned(installPack.libraries, earlier.libraries, folders) ?? CURRENT }
+  return lastPinned.packs
+}
+
+/** The page's own fragment with the libraries the card was made with, for a tab of it. */
+function ownLink(): string {
+  const said = madeWithNow()
+  return said ? `${ownFragment}&libraries=${said === 'before' ? said : said.join(',')}` : ownFragment
+}
 
 /** The state drawn, and its words, for a screen reader and for the parent. */
 function show(state: State, text: string): void {
@@ -243,7 +275,7 @@ function elsewhere(why: Why): void {
   // `location.origin` is the page's own even in a frame with no origin (2026-11-25). A tab is sent to
   // https, where the player starts; a loopback address is secure on http already.
   const origin = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? location.origin : location.origin.replace(/^http:/, 'https:')
-  const address = `${origin}${location.pathname}${Object.keys(given).length ? fragmentWithLinks(ownFragment, given, false) : ownFragment}`
+  const address = `${origin}${location.pathname}${Object.keys(given).length ? fragmentWithLinks(ownLink(), given, false) : ownLink()}`
   elsewhereAddress.value = address
   elsewhereOpen.href = address
   elsewhereOpen.hidden = !framed
@@ -454,7 +486,7 @@ function previewSize(): number | null {
 }
 
 /** A link to this page, in a tab of its own, that fetches what the preview plays from its addresses and saves the package. */
-const savingLink = (): string => `${location.origin}${location.pathname}${fragmentWithLinks(ownFragment, Object.fromEntries(links))}`
+const savingLink = (): string => `${location.origin}${location.pathname}${fragmentWithLinks(ownLink(), Object.fromEntries(links))}`
 
 /**
  * The way to the package where the parent does not save it and its frame may let this page save
@@ -707,8 +739,7 @@ async function keep(): Promise<void> {
   fetchStop?.abort()
   if (keeping) preparing(`Building the .h5p with your ${previewedAs()} in it…`, false)
   try {
-    opened ??= openPack(installPack)
-    const result = await buildPackage(source, { libraries: await opened, files })
+    const result = await buildPackage(source, { libraries: await openedPack(builtWith ?? packsFor()), files })
     const name = packageName(String(result.manifest.title ?? ''))
     if (packageUrl) URL.revokeObjectURL(packageUrl)
     packageUrl = URL.createObjectURL(result.blob)
@@ -751,7 +782,9 @@ async function keep(): Promise<void> {
   }
 }
 
-async function play(): Promise<void> {
+/** Builds and plays the activity. `refused`: what this pack said of a source built again as cards before
+ * were, said in its place where that is refused too, since the chat writes for the fields as they are. */
+async function play(refused?: SourceError): Promise<void> {
   const build = ++builds
   clearTimeout(askTimer)
   askTimer = undefined
@@ -761,9 +794,9 @@ async function play(): Promise<void> {
   const { linked, missing } = linksFor(found.missing)
   if (missing.length) return ask(missing)
   busy('Building the activity in your browser…')
+  const packs = builtWith = packsFor()
   try {
-    opened ??= openPack(installPack)
-    const result = await buildPackage(source, { libraries: await opened, files: found.files, linked })
+    const result = await buildPackage(source, { libraries: await openedPack(packs), files: found.files, linked })
     if (build !== builds) return
     const name = packageName(String(result.manifest.title ?? ''))
     if (packageUrl) URL.revokeObjectURL(packageUrl)
@@ -794,16 +827,23 @@ async function play(): Promise<void> {
     if (savingOnly && whole) return savedHere(file)
     busy('Starting the activity…')
     playerBox.hidden = false
+    player.pack = packs.play
     player.file = file
   } catch (error) {
     if (build !== builds) return
     if (error instanceof SourceError) {
-      const count = (error as SourceError & { problems: Problem[] }).problems.length
+      // A card that said nothing of its libraries may be one made before cards said: built as those were, once.
+      if (!madeWithNow()) {
+        triedBefore = true
+        if (packsFor() !== packs) return play(error)
+      }
+      const said = refused ?? error
+      const count = (said as SourceError & { problems: Problem[] }).problems.length
       const them = count === 1 ? 'it' : 'them'
-      return fail(`The activity has ${count} problem${count === 1 ? '' : 's'}`, hostAsks ? `Ask the chat to fix ${them}, or open the build page to see ${them}.` : `Open it in the build page to see and fix ${them}.`, true, error.message)
+      return fail(`The activity has ${count} problem${count === 1 ? '' : 's'}`, hostAsks ? `Ask the chat to fix ${them}, or open the build page to see ${them}.` : `Open it in the build page to see and fix ${them}.`, true, said.message)
     }
     // A pack that could not open is opened again at the next build.
-    opened = null
+    opened.delete(packs.install)
     fail('It could not be built', error instanceof Error ? error.message : String(error))
   }
 }
@@ -1015,7 +1055,7 @@ function fromParent(addresses: Record<string, unknown>, sizes: Record<string, un
 // save went. An earlier card, which a chat's old reply keeps, sends the files and how much has come.
 window.addEventListener('message', (event) => {
   if (!framed || event.source !== window.parent) return
-  const message = event.data as { source?: unknown, type?: unknown, files?: unknown, links?: unknown, sizes?: unknown, types?: unknown, name?: unknown, received?: unknown, total?: unknown, index?: unknown, count?: unknown, theme?: unknown, max?: unknown, id?: unknown, ok?: unknown } | null
+  const message = event.data as { source?: unknown, type?: unknown, files?: unknown, links?: unknown, sizes?: unknown, types?: unknown, name?: unknown, received?: unknown, total?: unknown, index?: unknown, count?: unknown, theme?: unknown, max?: unknown, id?: unknown, ok?: unknown, libraries?: unknown } | null
   if (message?.source !== 'h5p-play-host') return
   if (message.type === 'files' && Array.isArray(message.files)) take(message.files.filter((file): file is File => file instanceof File))
   else if (message.type === 'links' && message.links && typeof message.links === 'object') fromParent(message.links as Record<string, unknown>, record(message.sizes), record(message.types))
@@ -1029,7 +1069,18 @@ window.addEventListener('message', (event) => {
   else if (message.type === 'saved' && handedId && message.id === handedId && typeof message.ok === 'boolean' && (handed || message.ok)) saveDone(message.ok)
   else if (message.type === 'progress' && amount(message.received) !== null) fetching(typeof message.name === 'string' ? message.name : '', amount(message.received)!, amount(message.total) ?? 0, amount(message.index) || 1, amount(message.count) || 1)
   else if (message.type === 'theme' && (message.theme === 'light' || message.theme === 'dark')) document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!.content = message.theme
+  else if (message.type === 'libraries') madeWithFromParent(librariesFrom(message.libraries))
 })
+
+/** What the card says it was made with, which comes with the chat's result, after the source: a build
+ * begun with other libraries begins again, but not one waiting on files, nor a download. */
+function madeWithFromParent(said: string[] | 'before' | null): void {
+  if (!said) return
+  madeWith = said
+  if (!builtWith || packsFor() === builtWith || packing || savingOnly) return
+  const state = main.dataset.state
+  if (state === 'building' || state === 'ready' || state === 'error') void play()
+}
 
 void start()
 window.addEventListener('hashchange', () => location.reload())

@@ -19,6 +19,8 @@ const VIDEO = { ...META, type: 'H5P.Column', title: 'One clip', params: { conten
 /** A picture of one pixel, which the build reads the size of. */
 /** A question 20 s into a video of 10 s, which only a build with the video in it can find. */
 const LATE = { ...META, type: 'H5P.InteractiveVideo', title: 'A question too late', params: { interactiveVideo: { video: { files: [{ path: 'clip.mp4' }] }, assets: { interactions: [{ duration: { from: 20, to: 30 }, pause: true, label: 'Question', action: { library: 'H5P.TrueFalse', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } } }] } } } }
+/** Image Hotspots as 1.10 has it: 1.11, the pack's, renamed `color` to `globalColor` and refuses it (#392). */
+const HOTSPOTS = { ...META, type: 'H5P.ImageHotspots', title: 'A delta', params: { image: { path: 'delta.png' }, backgroundImageAltText: 'A river delta', color: '#981d99', hotspots: [{ position: { x: 30, y: 40 }, header: 'Channel', content: [{ library: 'H5P.Text', params: { text: 'Most of the water flows here.' } }] }] } }
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 /** The stand-in chat's store, readable from any site as ChatGPT's is: what it holds, and what it was asked. */
 const HELD: Record<string, Uint8Array> = { 'photo.png': Buffer.from(PNG, 'base64'), 'clip.mp4': mp4(true, { seconds: 10 }) }
@@ -37,6 +39,20 @@ let CARD: string
 let chatPage = ''
 
 const link = (source: object) => `${origin}/h5p/play/#source=${encodeURIComponent(JSON.stringify(source))}`
+/** As the card writes it: the source in base64url, and the libraries the result named beside it. */
+const cardLink = (source: object, libraries?: string) => `${origin}/h5p/play/#source=${Buffer.from(JSON.stringify(source)).toString('base64url')}${libraries ? `&libraries=${libraries}` : ''}`
+/** A stand-in card that gives the picture the page asks for, and hears what it says. */
+const givingCard = (address: string) => `<!doctype html><iframe src="${address}" style="width:800px;height:600px"></iframe><script>
+  window.heard = []
+  addEventListener('message', (event) => {
+    if (event.data?.source !== 'h5p-play') return
+    window.heard.push({ type: event.data.type, state: event.data.state })
+    if (event.data.type !== 'needs-files') return
+    const bytes = Uint8Array.from(atob('${PNG}'), (char) => char.charCodeAt(0))
+    event.source.postMessage({ source: 'h5p-play-host', type: 'files', files: [new File([bytes], 'delta.png', { type: 'image/png' })] }, '*')
+  })
+  window.say = (libraries) => document.querySelector('iframe').contentWindow.postMessage({ source: 'h5p-play-host', type: 'libraries', libraries }, '*')
+</script>`
 
 beforeAll(async () => {
   command = spawn(process.execPath, [COMMAND, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -352,6 +368,49 @@ describe('the play page', () => {
       await played.click('#keep-ask')
       await played.waitForSelector('#keep-ask', { state: 'hidden' })
       expect(await played.textContent('#keep-label')).toBe('The chat was asked to fix it. The activity comes again in its reply.')
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('builds and plays a card\'s source with the libraries it was made with, named by its source, in its address or by its card after', async () => {
+    const parts = (requests: string[], folder: string) => requests.filter((url) => url.includes(`/${folder}-`)).length
+    // Named in the address: Image Hotspots 1.10, which the pack carries beside 1.11, builds and plays.
+    let page = await browser.newPage()
+    try {
+      const requests: string[] = []
+      page.on('request', (request) => requests.push(request.url()))
+      chatPage = givingCard(cardLink(HOTSPOTS, 'H5P.ImageHotspots-1.10,H5P.Text-1.1'))
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.type === "built") && window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      expect(parts(requests, 'H5P.ImageHotspots-1.10')).toBeGreaterThan(0)
+      expect(parts(requests, 'H5P.ImageHotspots-1.11')).toBe(0)
+    } finally {
+      await page.close()
+    }
+    // Named by the card once the chat's result came: the pack's refusal is built again with them.
+    page = await browser.newPage()
+    try {
+      chatPage = givingCard(cardLink(HOTSPOTS))
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "error")', undefined, { timeout: 90_000 })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      expect(await played.textContent('#error-title')).toBe('The activity has 1 problem')
+      await page.evaluate('window.say(["H5P.ImageHotspots-1.10"])')
+      await page.waitForFunction('window.heard.some((message) => message.type === "built") && window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+    } finally {
+      await page.close()
+    }
+    // Named by the source itself, as a build writes it: they win over what the card says.
+    page = await browser.newPage()
+    try {
+      const requests: string[] = []
+      page.on('request', (request) => requests.push(request.url()))
+      chatPage = givingCard(cardLink({ ...HOTSPOTS, builtWith: ['H5P.ImageHotspots 1.10', 'H5P.Text 1.1'] }, 'H5P.ImageHotspots-1.11'))
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.type === "built") && window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      expect(parts(requests, 'H5P.ImageHotspots-1.10')).toBeGreaterThan(0)
+      expect(parts(requests, 'H5P.ImageHotspots-1.11')).toBe(0)
     } finally {
       await page.close()
     }

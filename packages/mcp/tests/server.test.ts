@@ -139,7 +139,8 @@ describe('h5p_build', () => {
     expect(answer.content.some((part) => part.type === 'image' && part.mimeType === 'image/png')).toBe(true)
     // As the build took it, naming the content type's version it was built with, beside its type.
     const kept = JSON.parse(await readFile(join(folder, 'boiling-point.source.json'), 'utf8'))
-    expect(kept).toEqual({ ...SOURCE, builtWith: expect.stringMatching(/^H5P\.TrueFalse \d+\.\d+$/) })
+    expect(kept).toEqual({ ...SOURCE, builtWith: expect.arrayContaining([expect.stringMatching(/^H5P\.Question \d+\.\d+$/)]) })
+    expect(kept.builtWith[0]).toMatch(/^H5P\.TrueFalse \d+\.\d+$/)
     expect(Object.keys(kept).slice(0, 2)).toEqual(['type', 'builtWith'])
   })
 
