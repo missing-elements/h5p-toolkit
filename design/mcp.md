@@ -271,16 +271,18 @@ command is that handler on a port. Its endpoint is `/mcp`.
   - **Then with the changed source, whole, and the same package.** It is checked as `h5p_play`
     checks one. The card gives the page the package for the names no attachment is for, once,
     and the page takes those files out of it (`packageFiles`). A file the package lacks comes as
-    an attachment, or is asked of the person, who may choose the `.h5p` there too. What the
+    an attachment, or is asked of the person. Where the call carried no package, the card says
+    so (`no-package`), and the page asks for the files or the `.h5p` they are in. What the
     page's build then finds, the chat is asked to fix with `h5p_edit`, "with the same package".
   - **The whole source, not a list of changes.** A chat keeps a reply and draws its card again,
     and the server holds nothing, so each call carries all its card plays. A list of changes
     needs the earlier source from somewhere: the model's memory, which is what loses a person's
     edits, or the browser's storage, which a card drawn on another device has not.
-  - **A package that cannot be read back plays all the same**, and the page says why the chat
-    cannot change it: mostly one made for other minors of its libraries than the pack's. A
-    source over 60,000 characters is not handed over, and that is said: how long a message a
-    chat takes from a card was not probed.
+  - **A package refused for its libraries' versions plays all the same**, and the page says why
+    the chat cannot change it: one made for other minors of its libraries than the pack's. One
+    that neither plays nor reads, as a file that is no zip, is said, and the person may choose
+    another. A source over 60,000 characters is not handed over, and that is said: how long a
+    message a chat takes from a card was not probed.
   - **On the 64 packages on the owner's computer** (2026-12-13, the real page framed by a
     stand-in card): 60 play as opened; the other 4 are of types the pack has not, and say so. Of
     the 60, 50 read back, their sources 261 to 23,044 characters, and 10 are refused for their

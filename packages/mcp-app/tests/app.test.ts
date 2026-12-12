@@ -381,6 +381,11 @@ describe('the app server', () => {
     expect(textOf(refused)).toContain('Fix each at its path and call h5p_edit again, with the same package.')
     const asText = await call('h5p_edit', { package: reference, source: {}, sourceJson: JSON.stringify(QUIZ) })
     expect(asText._meta?.['h5p/source']).toEqual(QUIZ)
+    // A source that lost its type on the way is checked, and the way to send it as text said; an empty one is no source.
+    const lost = await call('h5p_edit', { package: reference, source: { params: QUIZ.params } })
+    expect(lost.isError).toBe(true)
+    expect(textOf(lost)).toContain('sourceJson')
+    expect((await call('h5p_edit', { package: reference, source: {} }))._meta).toMatchObject({ 'h5p/open': true })
     // The file's address is asked by nobody and goes nowhere.
     expect(JSON.stringify([opened, none, changed, added, without, plain, refused, asText])).not.toMatch(new RegExp(`KEY-TO-THE-FILE|${new URL(fileAddress).host}`))
     expect(asked).toBe(before)

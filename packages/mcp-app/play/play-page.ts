@@ -152,6 +152,8 @@ let failedMeanwhile = false
 const opening = /^#package(?:[=&]|$)/.test(location.hash)
 /** That package, once here; its source as text, once read back; and why it could not be read. */
 let packaged: File | null = null
+/** Whether the files a source names may be in a package of the person's, which the card said no call carried. */
+let packageMay = false
 let readText = ''
 let readNotes: Problem[] = []
 let unread = ''
@@ -378,9 +380,12 @@ function ask(missing: string[]): void {
   const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names)
   const one = missing.length === 1
   askTitle.textContent = one ? `Add your ${called(names[0]!)}` : 'Add your files'
-  askText.textContent = chosen.size ? `Still needed: ${listed}.` : `This activity uses ${listed}. ${one ? 'It stays' : 'They stay'} in your browser.`
+  const or = packageMay ? `, or the .h5p file ${one ? 'it is' : 'they are'} in` : ''
+  askText.textContent = chosen.size
+    ? `Still needed: ${listed}${or}.`
+    : packageMay ? `This activity uses ${listed}. Choose ${one ? 'it' : 'them'}${or}: what you choose stays in your browser.` : `This activity uses ${listed}. ${one ? 'It stays' : 'They stay'} in your browser.`
   choose.textContent = one ? 'Choose the file' : 'Choose the files'
-  filesInput.accept = [...new Set(missing.map((path) => `.${kind(path)}`))].join(',')
+  filesInput.accept = [...new Set([...missing.map((path) => `.${kind(path)}`), ...(packageMay ? ['.h5p'] : [])])].join(',')
   const missingNow = names.join('\n')
   const first = missingNow !== told
   if (first) {
@@ -434,7 +439,16 @@ function take(given: File[], mine = false): void {
   const packages = wanted.some((path) => /\.h5p$/i.test(path)) ? [] : given.filter((file) => /\.h5p$/i.test(file.name))
   if (packages.length) {
     if (opening) return void openPackage(packages[0]!)
-    void filesOf(packages[0]!).then((found) => (found.length ? take(found, mine) : mine ? ask(linksFor(filesFor(wanted).missing).missing) : failed()))
+    const named = packages[0]!.name
+    void filesOf(packages[0]!).then((found) => {
+      if (found === undefined) return
+      if (typeof found !== 'string' && found.length) return take(found, mine)
+      if (!mine) return failed(typeof found === 'string' ? found : `${named} has none of them`)
+      // The person's own choice: why it gave nothing is said above the question again.
+      const { missing } = linksFor(filesFor(wanted).missing)
+      ask(missing)
+      askText.textContent = `${typeof found === 'string' ? found : `${named} has ${missing.length === 1 ? 'no such file' : 'none of them'}`}. ${askText.textContent}`
+    })
     given = given.filter((file) => !packages.includes(file))
   }
   // One from the chat that comes after the person chose theirs is not built from again (#130).
@@ -662,7 +676,7 @@ function notBrought(why = ''): void {
 
 /** A file the parent was asked for did not come (#106): said under the stage for a download, and
  * for a file the build waits on, the person is asked for it, with the reason. */
-function failed(): void {
+function failed(why = ''): void {
   if (opening) return packaged ? undefined : askPackage('Your .h5p file could not be fetched from the chat. ')
   if (bringing && previewed.length) return notBrought()
   // The others are on their way: the question waits for them, and is asked once.
@@ -673,7 +687,7 @@ function failed(): void {
   if (!missing.length) return
   ask(missing)
   const one = missing.length === 1
-  askText.textContent = `Your ${one ? called(missing[0]!) : 'files'} could not be fetched from the chat. Choose ${one ? 'it' : 'them'} from your computer; ${one ? 'it stays' : 'they stay'} in your browser.`
+  askText.textContent = `${why ? `${why}.` : `Your ${one ? called(missing[0]!) : 'files'} could not be fetched from the chat.`} Choose ${one ? 'it' : 'them'} from your computer; ${one ? 'it stays' : 'they stay'} in your browser.`
 }
 
 /**
@@ -703,13 +717,14 @@ async function fetchThenBuild(from: Record<string, string>): Promise<void> {
   }
 }
 
-/** The files the source still lacks, taken out of a package by their names; none where it is no package. */
-async function filesOf(file: File): Promise<File[]> {
-  if (whole || packing) return []
+/** The files the source still lacks, taken out of a package by their names; why it could not be
+ * read, as that it is no zip; nothing where none is needed now. */
+async function filesOf(file: File): Promise<File[] | string | undefined> {
+  if (whole || packing) return undefined
   try {
     return [...(await packageFiles(file, filesFor(wanted).missing)).values()]
-  } catch {
-    return []
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -722,10 +737,12 @@ async function fetchPackage(address: string, name: string): Promise<void> {
   if (file === undefined) return
   if (file && opening) return void openPackage(file)
   const found = file ? await filesOf(file) : []
-  if (found.length) take(found)
-  if (givenLeft || (found.length && !failedMeanwhile)) return
+  if (found === undefined) return
+  const files = typeof found === 'string' ? [] : found
+  if (files.length) take(files)
+  if (givenLeft || (files.length && !failedMeanwhile)) return
   failedMeanwhile = false
-  failed()
+  failed(typeof found === 'string' ? found : file ? `${file.name} has none of them` : '')
 }
 
 /** That package; `null` where it did not come, and nothing where the fetch was stopped or is not needed. */
@@ -777,7 +794,7 @@ function under(text: string): void {
 
 /**
  * The person's package: played as it is, as any package plays here, and read back into its source
- * meanwhile, which the chat is handed on a press. One that cannot be read back plays all the same.
+ * meanwhile, which the chat is handed on a press. One that cannot be read back plays where it can.
  */
 async function openPackage(file: File): Promise<void> {
   if (packaged) return
@@ -807,13 +824,18 @@ async function openPackage(file: File): Promise<void> {
 /** What the player said of a package it did not start, until the read says whether it is one. */
 let stopped: { code?: string, message: string } | null = null
 
-/** A package that does not play. Where it could not be read back either, the read's reason is
- * said; one that reads is a package, so the trouble is the browser's, as with one built here. */
+/** A package that does not play: why, said where another is asked for. One that reads back is a
+ * package, so an archive the frame could not keep is the browser's trouble, as with one built here. */
 function notPlaying(): void {
   if (!stopped || (!readText && !unread)) return
-  if (unread) return fail('It does not play here', unread)
-  if (framed && (stopped.code === 'bad-archive' || stopped.code === 'quota')) return elsewhere('kept')
-  fail('It does not play here', stopped.message)
+  if (!unread && framed && (stopped.code === 'bad-archive' || stopped.code === 'quota')) return elsewhere('kept')
+  const why = (unread || stopped.message).trim().replace(/\.?$/, '. ')
+  packaged = null
+  source = undefined
+  readText = unread = ''
+  readNotes = []
+  stopped = null
+  askPackage(`It does not play here: ${why}`)
 }
 
 /** The button that hands the package's source to the chat: there once the package plays and is
@@ -1246,6 +1268,11 @@ window.addEventListener('message', (event) => {
   else if (message.type === 'links' && message.links && typeof message.links === 'object') fromParent(message.links as Record<string, unknown>, record(message.sizes), record(message.types))
   else if (message.type === 'package' && typeof message.link === 'string') packageFromParent(message.link, typeof message.name === 'string' ? baseName(message.name) : '')
   else if (message.type === 'no-package' && opening && !packaged) askPackage()
+  else if (message.type === 'no-package' && !opening && !packageMay) {
+    // An edit whose call carried no package: the person may choose the .h5p the files are in.
+    packageMay = true
+    if (main.dataset.state === 'asking' || askTimer !== undefined) ask(linksFor(filesFor(wanted).missing).missing)
+  }
   else if (message.type === 'failed') failed()
   else if (message.type === 'saves') hostSaves = amount(message.max) ?? Infinity
   else if (message.type === 'opens') hostOpens = true

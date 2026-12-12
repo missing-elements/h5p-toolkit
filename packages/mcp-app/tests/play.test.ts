@@ -108,7 +108,7 @@ afterAll(async () => {
   chat?.close()
 })
 
-/** A stand-in card for a package: it says the chat takes messages, gives the address of the one named, and hears the rest. */
+/** A stand-in card for a package: it says the chat takes messages, gives the address of the one named, or says none came, and hears the rest. */
 const packageCard = (address: string, held: string | null) => `<!doctype html><iframe src="${address}" style="width:800px;height:600px"></iframe><script>
   window.heard = []
   let said = false
@@ -117,7 +117,7 @@ const packageCard = (address: string, held: string | null) => `<!doctype html><i
     window.heard.push({ type: event.data.type, state: event.data.state, names: event.data.names, title: event.data.title, name: event.data.name, text: event.data.text, notes: event.data.notes })
     const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
     if (!said) { said = true; tell({ type: 'asks' }) }
-    if (event.data.type === 'needs-package' || event.data.type === 'needs-files') tell(${held === null ? "{ type: event.data.type === 'needs-package' ? 'no-package' : 'failed' }" : `{ type: 'package', link: location.origin + '/store/${held}', name: '${held}' }`})
+    if (event.data.type === 'needs-package' || event.data.type === 'needs-files') tell(${held === null ? "{ type: 'no-package' }" : `{ type: 'package', link: location.origin + '/store/${held}', name: '${held}' }`})
     if (event.data.type === 'hand') tell({ type: 'handed', id: event.data.id, ok: true })
   })
 </script>`
@@ -172,6 +172,24 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
     }
   })
 
+  it('asks the person for the files a changed source names where no package came, or the .h5p they are in, and says why one gives none', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = packageCard(link({ ...READ, title: 'One picture, changed' }), null)
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await expect.poll(() => played.textContent('#ask-text'), { timeout: 30_000 }).toMatch(/^This activity uses \S+\.png\. Choose it, or the \.h5p file it is in: what you choose stays in your browser\.$/)
+      expect(await played.getAttribute('#files', 'accept')).toBe('.png,.h5p')
+      await played.setInputFiles('#files', { name: 'notes.h5p', mimeType: 'application/zip', buffer: Buffer.from('not a zip at all') })
+      await expect.poll(() => played.textContent('#ask-text')).toMatch(/^notes\.h5p is not a zip, as a \.h5p is\. This activity uses /)
+      await played.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
+      await page.waitForFunction('window.heard.some((message) => message.type === "built") && window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      expect((await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'built')?.title).toBe('One picture, changed')
+    } finally {
+      await page.close()
+    }
+  })
+
   it('asks the person for the package where the chat gives none, and plays the one chosen; in a tab too, with no chat to hand it to', async () => {
     for (const framed of [true, false]) {
       const page = await browser.newPage()
@@ -193,7 +211,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
     }
   })
 
-  it('plays a package it cannot read back, and says why the chat cannot change it; a file that is no package is said to be none', async () => {
+  it('plays a package it cannot read back, and says why the chat cannot change it; a file that is no package is said to be none, and another may be chosen', async () => {
     const page = await browser.newPage()
     try {
       chatPage = packageCard(`${origin}/h5p/play/#package`, 'older.h5p')
@@ -211,9 +229,11 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await tab.goto(`${origin}/h5p/play/#package`)
       await tab.waitForSelector('main[data-state="asking"]')
       await tab.setInputFiles('#files', { name: 'notes.h5p', mimeType: 'application/zip', buffer: Buffer.from('not a zip at all') })
-      await tab.waitForSelector('main[data-state="error"]', { timeout: 30_000 })
-      expect(await tab.textContent('#error-title')).toBe('It does not play here')
-      expect(await tab.textContent('#error-text')).toBe('notes.h5p is not a zip, as a .h5p is')
+      await expect.poll(() => tab.textContent('#ask-text'), { timeout: 30_000 }).toBe('It does not play here: notes.h5p is not a zip, as a .h5p is. Choose the H5P activity to open. It stays in your browser.')
+      expect(await tab.getAttribute('main', 'data-state')).toBe('asking')
+      await tab.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
+      await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(await tab.textContent('#title')).toBe('One picture')
     } finally {
       await tab.close()
     }

@@ -321,10 +321,16 @@ function matched(names) {
 // page plays or fetches from. The card fetches none: its policy names no site to ask.
 let needed = null
 async function answer() {
-  if ((!attachments.length && !packaged) || !needed?.length) return
+  if ((!attachments.length && !packaged && !edits) || !needed?.length) return
   await give(matched(needed))
-  // What no attachment is for is in the package, where the call carried one: the page takes it out.
-  if (packaged && !gavePackage && needed.some((name) => !byName.has(name))) await givePackage()
+  if (gavePackage || !needed.some((name) => !byName.has(name))) return
+  // What no attachment is for is in the package: the page takes it out of the one the call carried,
+  // or, where none came, asks the person for it too.
+  if (packaged) await givePackage()
+  else if (edits) {
+    gavePackage = true
+    toPage({ type: 'no-package' })
+  }
 }
 // The package's address, asked of the chat as a file's is, once: or that none came with the call.
 async function givePackage() {
@@ -457,13 +463,19 @@ function toChat(words, told) {
 // A package the person opened in the card, read back in their browser: its source goes to the
 // chat in one message, on their press. No server reads the file, so the model has not seen it.
 const SOURCE_MOST = 60000
+// A fence longer than any run of backticks in what it holds: a package's own words may close a shorter one.
+const fenced = (kind, words) => {
+  const fence = '`'.repeat((words.match(/`+/g) ?? []).reduce((most, run) => Math.max(most, run.length + 1), 3))
+  return `${fence}${kind}\n${words}\n${fence}`
+}
+const oneLine = (words) => typeof words === 'string' ? words.replace(/\s+/g, ' ').trim().slice(0, 120) : ''
 function hand({ id, title, name, text, notes }) {
   const told = (ok) => toPage({ type: 'handed', id, ok })
   if (typeof text !== 'string' || !text.trim() || text.length > SOURCE_MOST) return told(false)
-  const named = typeof title === 'string' && title.trim() ? `"${title.trim().slice(0, 120)}"` : 'the activity'
-  const file = typeof name === 'string' && name.trim() ? ` from ${name.trim().slice(0, 120)}` : ''
-  const said = typeof notes === 'string' && notes.trim() ? `\nWhat the read left out or could not keep:\n${notes.length > WORDS ? `${notes.slice(0, WORDS)}…\n(The list is cut here.)` : notes}` : ''
-  toChat(`The card read ${named}${file}, the person's H5P package, in the browser. Its source:\n\`\`\`json\n${text}\n\`\`\`${said}\nChange it as the person asked and keep the rest as it is, then call h5p_edit with the whole changed source and the same package. Where they have not said what to change, ask them. Answer in the language of this chat.`, told)
+  const named = oneLine(title) ? `"${oneLine(title)}"` : 'the activity'
+  const file = oneLine(name) ? ` from ${oneLine(name)}` : ''
+  const said = typeof notes === 'string' && notes.trim() ? `\nWhat the read left out or could not keep:\n${fenced('text', notes.slice(0, WORDS))}${notes.length > WORDS ? '\n(The list is cut here.)' : ''}` : ''
+  toChat(`The card read ${named}${file}, the person's H5P package, in the browser. Its source:\n${fenced('json', text)}${said}\nChange it as the person asked and keep the rest as it is, then call h5p_edit with the whole changed source and the same package. Where they have not said what to change, ask them. Answer in the language of this chat.`, told)
 }
 
 // Before the activity comes, what the chat is doing, not a loader that turns for good (#276): a

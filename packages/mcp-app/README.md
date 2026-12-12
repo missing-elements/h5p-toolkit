@@ -52,7 +52,8 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   calls `h5p_edit` with the changed source and the same file, and the page takes the pictures and
   videos the source names out of the package. Where a chat passes no file, the card asks the
   person to choose it. A package made for other versions of its libraries than the pack's plays,
-  and the page says the chat cannot change it.
+  and the page says the chat cannot change it, as it does for a source over 60,000 characters,
+  more than one message to a chat is known to carry.
 - **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.

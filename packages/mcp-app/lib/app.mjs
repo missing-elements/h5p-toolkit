@@ -337,7 +337,9 @@ export async function createApp(options = {}) {
       }, ({ package: given, source, files, sourceJson }) => {
         const ref = attached(given)
         // With a source, or its text: the changed one, checked and played as any, its files in the package.
-        if (source?.type || (typeof sourceJson === 'string' && sourceJson.trim())) return played(source ?? {}, files, sourceJson, { ref })
+        // One that lost its type on the way is checked too, and told so; an empty one is no source.
+        const sent = source && typeof source === 'object' && Object.keys(source).length ? source : undefined
+        if (sent || (typeof sourceJson === 'string' && sourceJson.trim())) return played(sent ?? {}, files, sourceJson, { ref })
         const cards = drawsCards(mcp.server.getClientCapabilities())
         if (cards === false) return refusal('This chat draws no card, and a package is opened only in one, in the person\'s browser, since this server never gets the file. Say that it cannot be changed in this chat, and offer to make the activity anew.')
         const lines = [`The package opens in the card, read and played in the person's browser: this server never gets the file, and nothing was stored.${ref ? '' : ' No file came with the call, so the card asks the person to choose it.'}`]
