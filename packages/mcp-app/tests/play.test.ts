@@ -133,7 +133,8 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
       const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
       expect(asked).toEqual(['/store/rivers.h5p'])
-      expect(await played.textContent('#title')).toBe('One picture')
+      // The read may end after the player is ready: its title and type come with it.
+      await expect.poll(() => played.textContent('#title')).toBe('One picture')
       expect(await played.textContent('#meta')).toMatch(/^Column · \d+ kB$/)
       // The person's own file: no download of it, and no build page, which has no package.
       expect(await played.isHidden('#download')).toBe(true)
@@ -203,8 +204,9 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         expect(await played.getAttribute('#files', 'accept')).toBe('.h5p')
         await played.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
         await played.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
-        expect(await played.textContent('#title')).toBe('One picture')
-        expect(await played.isVisible('#hand'), String(framed)).toBe(framed)
+        await expect.poll(() => played.textContent('#title')).toBe('One picture')
+        if (framed) await played.waitForSelector('#hand:not([hidden])')
+        else expect(await played.isVisible('#hand')).toBe(false)
       } finally {
         await page.close()
       }
@@ -233,7 +235,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       expect(await tab.getAttribute('main', 'data-state')).toBe('asking')
       await tab.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
       await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
-      expect(await tab.textContent('#title')).toBe('One picture')
+      await expect.poll(() => tab.textContent('#title')).toBe('One picture')
     } finally {
       await tab.close()
     }

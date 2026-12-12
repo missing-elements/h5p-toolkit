@@ -722,7 +722,11 @@ async function fetchThenBuild(from: Record<string, string>): Promise<void> {
 async function filesOf(file: File): Promise<File[] | string | undefined> {
   if (whole || packing) return undefined
   try {
-    return [...(await packageFiles(file, filesFor(wanted).missing)).values()]
+    const found = await packageFiles(file, filesFor(wanted).missing)
+    // A file chosen meanwhile, as beside the package, is kept over the package's copy.
+    const missing = new Set(filesFor(wanted).missing)
+    if (!missing.size || whole || packing) return undefined
+    return [...found].filter(([path]) => missing.has(path)).map(([, taken]) => taken)
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
