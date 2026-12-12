@@ -84,7 +84,22 @@ What is covered of the pack itself: the `pack` export, `parts/` with its `index.
 `<folder>.h5p` per library, and `libraries.h5p`, the whole pack as one file. Since 1.1.0 the
 index marks the libraries carried for an H5P site's upload check `installOnly`, and gives each
 library's `editorDependencies` and `dynamicDependencies` beside its `preloadedDependencies`; the
-`pack` export leaves the marked ones out, and the `./install` export has them.
+`pack` export leaves the marked ones out, and the `./install` export has them. After 1.1.3 a
+library folder that leaves the pack, as one does when its library moves to a newer minor, is kept in
+`earlier/`, at the patch it left with, and the `./earlier` export lists those; none is removed
+again but one the pack takes back, or one taken out by hand for a fault, its part and its line in
+`earlier/index.json`, which a later refresh leaves out.
+
+### The app server, `@missing-elements/h5p-mcp-app`
+
+It is 0.x. A chat keeps a reply, and draws its card again with the play page of the release that
+serves it then. The card plays with the libraries it was made with: the result of `h5p_play` names
+them, and the page builds and plays the activity with each at that minor, from the pack or from
+the folders earlier packs had, so a pack that moves a library to a newer minor, and renames a field
+with it, changes nothing for a card made before. A card made with 0.5.6 or earlier names none: it
+is built with the pack, and with the libraries those releases had where the pack refuses it. What
+the build itself checks is the release's, for every card: a refusal of a source that built before
+comes as h5p-author's does.
 
 ### The embed site, `@missing-elements/h5p-embed`
 
@@ -153,7 +168,9 @@ Since 1.0.0:
   names, with the options and result fields given there, from `.`, `./browser` and `./core`; and
   `SourceError`, whose `problems` are `{ path, message }`, the message's wording not covered.
 - **What a build writes**: a package that plays in the player, and that an H5P site takes when it
-  has the H5P core the build names; and its source beside it, with `builtWith`.
+  has the H5P core the build names; and its source beside it, with `builtWith`. After 1.4.3 that
+  is a list, every library it plays with, the type first; a source with the one name 1.4.3 and
+  earlier wrote is still taken.
 
 A source that builds gives the same content with every later 1.x, but for each part's new id and
 what a new pack brings: its libraries' defaults, translations and fields.

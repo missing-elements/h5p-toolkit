@@ -22,6 +22,12 @@ the player never serves.
   `installOnly` libraries too, for a page that writes packages with
   `@missing-elements/h5p-author/browser`. A bundler emits every archive a module names, 1.9 MB
   more here, so a page that only plays imports `index.js`.
+- `earlier/` and `earlier.js`, imported as `@missing-elements/h5p-libraries/earlier`: the library
+  folders earlier releases of the pack had and this one has not, each at the patch it left with,
+  and the `earlier` export that lists them as `pack` lists its own. For content made with one and
+  played with it as it was made, as h5p-mcp-app plays a card a chat kept. The player asks for one
+  only where the pack a page gives it names it, as h5p-mcp-app's does for such a card, never
+  through the `pack` export. None is marked `installOnly`.
 - `libraries.h5p`: the whole pack as one archive, `installOnly` libraries included (15.5 MB), for
   a `libraries` URL that takes it as any bundle.
 - `libraries.txt`: each library's version, licence and authors.

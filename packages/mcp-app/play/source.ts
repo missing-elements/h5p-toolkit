@@ -3,6 +3,7 @@
 
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { jsonProblem, unfence } from './json-scan'
+import { FOLDER, MOST_FOLDERS } from './libraries'
 
 /** A problem or a note, as h5p-author reports them; `at` is an offset where the text is not JSON. */
 export interface Problem {
@@ -151,6 +152,34 @@ export function linksFromFragment(hash: string): { links: Record<string, unknown
   }
   const rest = fragment.split('&').filter((part) => !/^(links|save)(=|$)/.test(part)).join('&')
   return { links, save: params.get('save') === '1', rest: rest ? `#${rest}` : '' }
+}
+
+/**
+ * The libraries a card says it was made with, as its `&libraries=` or its message gives them: their
+ * folders, `before` for a card made before cards said, `null` for nothing or nothing that holds.
+ */
+export function librariesFrom(given: unknown): string[] | 'before' | null {
+  if (given === 'before') return 'before'
+  const folders = typeof given === 'string' ? given.split(',') : given
+  if (!Array.isArray(folders) || !folders.length || folders.length > MOST_FOLDERS) return null
+  return folders.every((folder) => typeof folder === 'string' && FOLDER.test(folder)) ? folders as string[] : null
+}
+
+/** The folders a source's `builtWith` names, as a build writes it: a list, the type first, or the
+ * type alone, as author 1.4.3 and earlier wrote it. None led by another type: the type changed by hand. */
+export function librariesOfSource(source: unknown): string[] | null {
+  const { builtWith: named, type } = (source ?? {}) as { builtWith?: unknown, type?: unknown }
+  const list = typeof named === 'string' ? [named] : named
+  if (!Array.isArray(list) || typeof list[0] !== 'string' || typeof type !== 'string' || list[0].split(' ')[0] !== type.trim().split(/\s+/)[0]) return null
+  const folders = librariesFrom(list.map((name) => (typeof name === 'string' ? name.replace(/ (\d+\.\d+)$/, '-$1') : '')))
+  return folders === 'before' ? null : folders
+}
+
+/** A link's `&libraries=`, as `librariesFrom` reads it; none beside a source written as JSON. */
+export function librariesFromFragment(hash: string): string[] | 'before' | null {
+  const fragment = hash.replace(/^#/, '')
+  if (/(?:^|&)source=(?=\{|%7B)/i.test(fragment)) return null
+  return librariesFrom(new URLSearchParams(fragment).get('libraries'))
 }
 
 /** A fragment with addresses beside it, and the wish to save unless `save` is false. */

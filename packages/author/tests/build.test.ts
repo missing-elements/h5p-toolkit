@@ -1359,11 +1359,19 @@ describe('what a source was built with (#219)', () => {
   const now = `H5P.TrueFalse ${entry.majorVersion}.${entry.minorVersion}`
   const before = `H5P.TrueFalse ${entry.majorVersion}.${entry.minorVersion - 1}`
   const source = { ...META, type: 'H5P.TrueFalse', params: { question: 'Is the Nile a river?', correct: 'true' } }
+  /** Every library it plays with, the type first, as h5p.json lists them. */
+  let all: string[]
+  const versioned = (folder: string) => folder.replace(/-(\d+\.\d+)$/, ' $1')
+  beforeAll(async () => {
+    all = [now, ...(await build(source)).libraries.map(versioned).filter(name => name !== now)]
+  })
 
-  it('hands back the source naming the content type and the pack\'s version of it, beside its type', async () => {
+  it('hands back the source naming every library it plays with, the type first, beside its type', async () => {
     const result = await build(source)
+    expect(all).toContain('H5P.Question 1.5')
+    expect(all).toHaveLength(result.libraries.length)
     expect(result.builtWith).toBe(now)
-    expect(result.source).toEqual({ ...source, builtWith: now })
+    expect(result.source).toEqual({ ...source, builtWith: all })
     expect(Object.keys(result.source).slice(0, 2)).toEqual(['type', 'builtWith'])
     // Built again as handed back: the same content, and nothing said.
     const again = await build(result.source)
@@ -1373,9 +1381,17 @@ describe('what a source was built with (#219)', () => {
   })
 
   it('says so where the pack has another version of the type: a note where it builds, beside the problems where it does not', async () => {
+    // One name, the type, as 1.4.3 and earlier wrote it.
     const { notes, source: kept } = await build({ ...source, builtWith: before })
     expect(notes).toEqual([{ path: 'builtWith', message: `was ${before} and this pack has ${now}: its fields may have changed since, so play it through before handing it over` }])
-    expect(kept.builtWith).toBe(now)
+    expect(kept.builtWith).toEqual(all)
+    // A list names each library that moved, in its order.
+    const question = all.find(name => name.startsWith('H5P.Question '))!
+    const older = question.replace(/\.(\d+)$/, (_, minor) => `.${Number(minor) - 1}`)
+    expect((await build({ ...source, builtWith: all.map(name => (name === now ? before : name === question ? older : name)) })).notes).toEqual([
+      { path: 'builtWith', message: `was ${before}, ${older} and this pack has ${now}, ${question}: their fields may have changed since, so play it through before handing it over` }
+    ])
+    expect((await build({ ...source, builtWith: all })).notes).toEqual([])
     expect(await problems({ ...source, builtWith: before, params: { ...source.params, corect: 'true' } })).toEqual([
       expect.stringMatching(/^params\.corect: is not a field here/),
       `builtWith: this source was last built with ${before} and this pack has ${now}: a field named here may have changed since, and the type's fields as they are now say what to write`
@@ -1385,9 +1401,11 @@ describe('what a source was built with (#219)', () => {
   })
 
   it('refuses one that is not a type and a version, saying to leave it out', async () => {
-    for (const builtWith of ['yes', 'H5P.TrueFalse', 1.8, 'H5P.TrueFalse 1.8.2']) {
-      expect(await problems({ ...source, builtWith })).toEqual(['builtWith: is written by a build, the content type and its version then, as "H5P.Blanks 1.14": leave it out'])
+    const said = 'is written by a build, the libraries it played with then, as ["H5P.Blanks 1.14", "H5P.Question 1.5"]: leave it out'
+    for (const builtWith of ['yes', 'H5P.TrueFalse', 1.8, 'H5P.TrueFalse 1.8.2', [], { 'H5P.TrueFalse': '1.8' }]) {
+      expect(await problems({ ...source, builtWith })).toEqual([`builtWith: ${said}`])
     }
+    expect(await problems({ ...source, builtWith: ['H5P.TrueFalse 1.8', 'yes'] })).toEqual([`builtWith[1]: ${said}`])
   })
 
   it('as a command writes it beside the package, never over a file but the one it builds from', async () => {
@@ -1396,8 +1414,8 @@ describe('what a source was built with (#219)', () => {
     const read = async (name: string) => JSON.parse(await readFile(join(project, name), 'utf8'))
     await writeFile(join(project, 'source.json'), JSON.stringify(source))
     const { stdout } = await run('source.json', 'rivers.h5p')
-    expect(stdout).toContain(`Its source, naming ${now} as what it was built with, is ${join(project, 'rivers.source.json')}: hand it over with the package.`)
-    expect(await read('rivers.source.json')).toEqual({ ...source, builtWith: now })
+    expect(stdout).toContain(`Its source, naming the ${all.length} libraries it was built with, ${now} first, is ${join(project, 'rivers.source.json')}: hand it over with the package.`)
+    expect(await read('rivers.source.json')).toEqual({ ...source, builtWith: all })
 
     // A name that is taken stops the build before it writes a package; a check writes neither.
     await writeFile(join(project, 'taken.source.json'), 'mine')
@@ -1410,8 +1428,8 @@ describe('what a source was built with (#219)', () => {
     await writeFile(join(project, 'old.source.json'), JSON.stringify({ ...source, builtWith: before }))
     const old = await run('old.source.json', 'old.h5p')
     expect(old.stderr).toContain(`Note: builtWith was ${before} and this pack has ${now}`)
-    expect(await read('old.source.json')).toEqual({ ...source, builtWith: now })
-    const written = `${JSON.stringify({ ...source, builtWith: now })}\n\n`
+    expect(await read('old.source.json')).toEqual({ ...source, builtWith: all })
+    const written = `${JSON.stringify({ ...source, builtWith: all })}\n\n`
     await writeFile(join(project, 'same.source.json'), written)
     await run('same.source.json', 'same.h5p')
     expect(await readFile(join(project, 'same.source.json'), 'utf8')).toBe(written)

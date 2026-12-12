@@ -14,7 +14,9 @@ const AUTHORS = 'name at least one author: [{ "name": "…", "role": "Author" }]
 const ADDRESS = 'expected the address the content comes from'
 const YEAR = 'expected a year'
 const YEAR_RANGE = 'takes a year from -9999 to 9999, as H5P does'
-const BUILT_WITH = 'is written by a build, the content type and its version then, as "H5P.Blanks 1.14": leave it out'
+const BUILT_WITH = 'is written by a build, the libraries it played with then, as ["H5P.Blanks 1.14", "H5P.Question 1.5"]: leave it out'
+/** A library and its major.minor, as H5P names one in content: "H5P.Blanks 1.14". */
+const LIBRARY = /^\S+ \d+\.\d+$/
 
 /** @param {string} text */
 const written = (text) => text.trim() !== ''
@@ -82,8 +84,11 @@ const fields = {
   authorComments: z.optional(longText('the author\'s comments').check(z.describe('The author\'s notes on the content, which H5P shows its editors alone'))),
   params: z.optional(z.record(z.string(), z.unknown(), { error: 'expected an object of the content type\'s fields' })
     .check(z.describe('The content type\'s fields that differ from their defaults'))),
-  builtWith: z.optional(z.string({ error: BUILT_WITH }).check(z.regex(/^\S+ \d+\.\d+$/, { error: BUILT_WITH }),
-    z.describe('Written by a build, never by hand: the content type and its version when the source was last built')))
+  // A list after 1.4.3, the type first; one name, the type, as 1.4.3 and earlier wrote it, is still taken.
+  builtWith: z.optional(z.union([
+    z.string({ error: BUILT_WITH }).check(z.regex(LIBRARY, { error: BUILT_WITH })),
+    z.array(z.string({ error: BUILT_WITH }).check(z.regex(LIBRARY, { error: BUILT_WITH })), { error: BUILT_WITH }).check(z.minLength(1, { error: BUILT_WITH }), z.maxLength(500, { error: BUILT_WITH }))
+  ], { error: BUILT_WITH }).check(z.describe('Written by a build, never by hand: the libraries the content played with when last built, the type first, each as "H5P.Blanks 1.14"')))
 }
 
 /** @internal What is said of a key that is no field of a source: those one writes, so not what a build writes in it. */

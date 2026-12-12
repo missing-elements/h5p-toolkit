@@ -13,6 +13,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
  */
 
 const SOURCE = { language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }], type: 'H5P.TrueFalse', title: 'Boiling point', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } }
+/** The libraries the server's result names, by folder, which a saved reply is drawn again with (#392). */
+const LIBRARIES = ['H5P.TrueFalse-1.8', 'H5P.Question-1.5', 'H5P.JoubelUI-1.3', 'FontAwesome-4.5']
 /** What a person attached, as the server hands it on: five files, one named otherwise than the source names it and one it does not name (#301). */
 const ATTACHED = [
   { file_id: 'file_a', file_name: 'a.png', mime_type: 'image/png' },
@@ -83,7 +85,7 @@ let again = false
 addEventListener('message', (event) => {
   const m = event.data
   if (m?.source !== 'h5p-play-host' || m.type === 'theme') return
-  window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name, id: m.id, ok: m.ok })
+  window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name, id: m.id, ok: m.ok, libraries: m.libraries })
   if (m.type === 'asks' && ${inScript(asks)}) parent.postMessage({ source: 'h5p-play', type: 'ask', id: 7, text: ${inScript(asks)}, title: ${inScript(asksOf)} }, '*')
   if (m.type !== 'links' || again) return
   again = true
@@ -137,6 +139,9 @@ addEventListener('message', (event) => {
     else if (input === 'result') say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)} } })
     // The source sent as text beside an empty one, as a chat that drops its fields is told to (#346).
     else if (input === 'text') { say('ui/notifications/tool-input', { arguments: { source: {}, sourceJson: JSON.stringify(${inScript(SOURCE)}) } }); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)} } }) }
+    // A saved reply's result after its input, with the libraries it plays with, or from before results named them.
+    else if (input === 'later') { whole(); setTimeout(() => say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/libraries': ${inScript(LIBRARIES)} } }), 800) }
+    else if (input === 'before') { whole(); setTimeout(() => say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)} } }), 800) }
     else if (input === 'attached') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/files': ${inScript(attachedNow)} } }) }
   }
   else if (message.method === 'ui/open-link') { window.asked.push(message.params.url); answer(${url.searchParams.get('answer') === 'no' ? "{ error: { code: -32000, message: 'no' } }" : '{ result: {} }'}) }
@@ -168,6 +173,8 @@ async function open(query: string, late = 0): Promise<{ page: Page, card: Frame 
   const page = await browser.newPage({ viewport: { width: 760, height: 700 } })
   // The chat's way to a file's address by its id, which ChatGPT gives the card: a new one each time it is asked.
   if (query.includes('attached')) await page.addInitScript(`if (location.pathname === '/card') { let asks = 0; window.openai = { getFileDownloadUrl: async ({ fileId }) => ({ downloadUrl: ${inScript(STORE_AT)} + '/' + fileId + '?asked=' + ++asks }) } }`)
+  // ChatGPT's own way to a saved reply: its input and its result at once.
+  if (query.includes('globals')) await page.addInitScript(`if (location.pathname === '/card') window.openai = { toolInput: { source: ${inScript(SOURCE)} }, toolResponseMetadata: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/libraries': ${inScript(LIBRARIES)} } }`)
   // ChatGPT's own way to a message in the chat, which the card takes before the protocol's.
   if (query.includes('followup')) await page.addInitScript("if (location.pathname === '/card') { window.prompts = []; window.openai = { sendFollowUpMessage: async ({ prompt }) => { window.prompts.push(prompt) } } }")
   await page.goto(`${CHAT}/?${query}`)
@@ -176,7 +183,7 @@ async function open(query: string, late = 0): Promise<{ page: Page, card: Frame 
 }
 /** The source a play page's address carries, as the page reads it. */
 function sourceIn(address: string) {
-  const bytes = Buffer.from(new URL(address).hash.slice('#source='.length), 'base64url')
+  const bytes = Buffer.from(new URLSearchParams(new URL(address).hash.slice(1)).get('source')!, 'base64url')
   try { return JSON.parse(inflateRawSync(bytes).toString()) } catch { return JSON.parse(bytes.toString()) }
 }
 const said = async (card: Frame) => ({ title: await card.locator('#wait-title').innerText(), note: await card.locator('#wait-note').innerText(), spinner: await card.locator('#spinner').isVisible() })
@@ -452,7 +459,33 @@ describe('the card, before the activity comes or in its place', () => {
   it('plays from the result where no input came', async () => {
     const { page, card } = await open('kind=framed&input=result')
     await card.waitForSelector('#page.on')
-    expect(sourceIn((await card.locator('#page').getAttribute('src'))!)).toEqual(SOURCE)
+    const src = (await card.locator('#page').getAttribute('src'))!
+    expect(sourceIn(src)).toEqual(SOURCE)
+    // A result that names no libraries is from before results did: the page builds as those cards were.
+    expect(new URLSearchParams(new URL(src).hash.slice(1)).get('libraries')).toBe('before')
+    await page.close()
+  })
+
+  it('tells the page the libraries a saved reply\'s result names, which come after its input', async () => {
+    for (const [input, libraries] of [['later', LIBRARIES], ['before', 'before']] as const) {
+      const { page, card } = await open(`kind=framed&input=${input}`)
+      await card.waitForSelector('#page.on')
+      expect(await card.locator('#page').getAttribute('src')).not.toContain('libraries=')
+      const site = card.childFrames()[0]!
+      await expect.poll(() => site.evaluate('window.got.filter((m) => m.type === "libraries").map((m) => m.libraries)'), { timeout: 10_000 }).toEqual([libraries])
+      await page.close()
+    }
+  })
+
+  it('puts the libraries in the page\'s address where the result comes with the input, as ChatGPT gives a saved reply', async () => {
+    const { page, card } = await open('kind=framed&input=none&globals')
+    await card.waitForSelector('#page.on')
+    const src = (await card.locator('#page').getAttribute('src'))!
+    expect(sourceIn(src)).toEqual(SOURCE)
+    expect(new URLSearchParams(new URL(src).hash.slice(1)).get('libraries')).toBe(LIBRARIES.join(','))
+    // Said once, in the address: no message after it.
+    await new Promise((done) => setTimeout(done, 500))
+    expect(await card.childFrames()[0]!.evaluate('window.got.filter((m) => m.type === "libraries").length')).toBe(0)
     await page.close()
   })
 

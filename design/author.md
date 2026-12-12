@@ -645,17 +645,24 @@ plays every example untrusted.
   Virtual Tour and 1 a Crossword; none holds a Memory Game, a Personality Quiz, an Agamotto or a
   Find Multiple Hotspots, so for those four it says nothing. One Drag and Drop there names two
   elements right in a zone they cannot be dropped in, beside the one they can: left unsaid.
-- **A source names the version of its type it was built with, and the build writes that** (#219,
-  the owner's calls). A source handed over beside a package is built again later, on the build
+- **A source names the libraries it was built with, and the build writes that** (#219, #392, the
+  owner's calls). A source handed over beside a package is built again later, on the build
   page or by a newer release, with a newer pack. So a build hands back the source with
-  `builtWith`, the content type and the pack's major.minor of it (`H5P.Blanks 1.14`), beside its
-  `type` (`result.source`, `result.builtWith`), and a build of a source that names another
-  version of the same type says so: a note where it builds, and one more line with the problems
-  where it does not, since a field that changed since may have made them. Alone it is never a
-  problem, and another type's is the type changed by hand, named anew with nothing said.
-  - **The type's version, not the pack's.** Every route knows it, a build from a `parts/` folder
-    too, whose index names no pack; and it says what moved, where two pack versions say only
-    that something did.
+  `builtWith`, every library the package plays with at its major.minor, the type first, then the
+  rest as `h5p.json` lists them (`["H5P.Blanks 1.14", "H5P.Question 1.5", …]`), beside its `type`
+  (`result.source`; `result.builtWith` is the type's alone, `H5P.Blanks 1.14`). A build of a source
+  that names another minor of any of them says so, each that moved: a note where it builds, and one
+  more line with the problems where it does not, since a field that changed since may have made
+  them. Alone it is never a problem, and a list whose first is another type is the type changed
+  by hand, named anew with nothing said. A player that holds the minors named plays them (*A card
+  plays with the libraries it was made with* in mcp.md).
+  - **Every library, not the type alone** (the owner's call, 2026-12-12). A part's type moves as
+    the type does: Image Hotspots names H5P.Text, Course Presentation a dozen. So a sub-content's
+    move is said, and a player can pin the whole set as `h5p.json`'s `preloadedDependencies` does.
+  - **The libraries' versions, not the pack's.** Every route knows them, a build from a `parts/`
+    folder too, whose index names no pack; and they say what moved, where two pack versions say
+    only that something did.
+  - **One name, the type, as 1.4.3 and earlier wrote it, is still taken**, as a list of one.
   - **The build writes it, since a model writes the source before there is a build.** The
     command line writes `<package>.source.json` beside the package, as the MCP server does, both
     from `result.source`; `buildPackage` itself writes the package alone. The skill's hand-over
@@ -667,8 +674,8 @@ plays every example untrusted.
     built as (`quizSource`), which builds the same package and takes the field; a quiz that is
     itself the file being built stays as written.
   - `builtWith` is a field of `sourceSchema`, described as a build's to write, and left out of
-    the fields a problem lists as a source's; one that is not a name and a version is a problem
-    saying to leave it out. A read leaves it out: the next build writes it.
+    the fields a problem lists as a source's; one that is not a list of names and versions is a
+    problem saying to leave it out. A read leaves it out: the next build writes it.
   - The build page shows it once the organisation's site pins a release with it (not done yet).
 - **The hand-over carries the source and one web address, the build page's plain one** (#190,
   #215, the owner's calls). Beside the package, the hand-over gives the source as a file named

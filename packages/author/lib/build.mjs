@@ -248,15 +248,37 @@ async function closure(pack, main, content) {
 }
 
 /**
- * A source naming what it was built with, the content type and the pack's version, beside `type`:
- * kept with the package (#219), so a build with a later pack can say the type has moved.
+ * A source naming what it was built with, every library it plays with, the type first, beside `type`:
+ * kept with the package (#219, #392), so a later build can say what moved and a player can pin them.
  * @param {Source} source
- * @param {string} builtWith as `libraryString` writes it, "H5P.Blanks 1.14"
+ * @param {string[]} builtWith each as `libraryString` writes it, "H5P.Blanks 1.14"
  * @returns {Source}
  */
 function stamped(source, builtWith) {
   const { type, builtWith: _before, ...rest } = source
   return { type, builtWith, ...rest }
+}
+
+/**
+ * The libraries a source was last built with that this pack has at another minor, the newest of the
+ * major, which a build takes; none where it names another type first, the type changed by hand.
+ * @param {Source['builtWith']} named
+ * @param {string} main
+ * @param {import('./pack.mjs').Pack} pack
+ * @returns {{ was: string, now: string }[]}
+ */
+function movedSince(named, main, pack) {
+  const list = named === undefined ? [] : typeof named === 'string' ? [named] : named
+  if (!list.length || list[0].split(' ')[0] !== main) return []
+  /** @type {{ was: string, now: string }[]} */
+  const moved = []
+  for (const was of list) {
+    const [machineName, version] = was.split(' ')
+    const entry = pack.newest(machineName, Number(version.split('.')[0]))
+    const now = entry ? libraryString(entry) : was
+    if (now !== was) moved.push({ was, now })
+  }
+  return moved
 }
 
 /**
@@ -363,15 +385,17 @@ export async function composePackage(source, pack, media, said = []) {
     const numbered = byNumber(place.library, place.params)
     if (numbered) note(`${inSource(place.path)}.${numbered.at}`, numbered.message)
   }
-  // What the source was last built with, where this pack has another version of the type: said
-  // with the problems, which a field that changed since may have made, and a note where it builds.
+  // What the source was last built with, where this pack has another minor of a library: said with
+  // the problems, which a field that changed since may have made, and a note where it builds.
   const builtWith = libraryString(mainLibrary.library)
-  const before = source.builtWith !== undefined && source.builtWith !== builtWith && source.builtWith.split(' ')[0] === main ? source.builtWith : ''
-  if (before && (said.length || problems.length)) {
-    report('builtWith', `this source was last built with ${before} and this pack has ${builtWith}: a field named here may have changed since, and the type's fields as they are now say what to write`)
+  const moved = movedSince(source.builtWith, main, pack)
+  const was = moved.map((each) => each.was).join(', ')
+  const now = moved.map((each) => each.now).join(', ')
+  if (moved.length && (said.length || problems.length)) {
+    report('builtWith', `this source was last built with ${was} and this pack has ${now}: a field named here may have changed since, and the type's fields as they are now say what to write`)
   }
   if (said.length || problems.length) throw new SourceError([...said, ...problems])
-  if (before) note('builtWith', `was ${before} and this pack has ${builtWith}: its fields may have changed since, so play it through before handing it over`)
+  if (moved.length) note('builtWith', `was ${was} and this pack has ${now}: ${moved.length === 1 ? 'its' : 'their'} fields may have changed since, so play it through before handing it over`)
   const content = checked.params
 
   const { selected, addons } = await closure(pack, mainLibrary.library, content)
@@ -403,7 +427,7 @@ export async function composePackage(source, pack, media, said = []) {
   /** @type {string | undefined} */
   let outline
   return {
-    source: stamped(source, builtWith), builtWith,
+    source: stamped(source, [builtWith, ...[...selected.values()].map((part) => libraryString(part.library)).filter((name) => name !== builtWith)]), builtWith,
     manifest, content, selected, install, translations, notes, lengths,
     coreApi: coreApiOf([...selected.values(), ...install.values()].map((part) => part.library)),
     // Made when it is first read: it is for a review, which only some callers make, and a build

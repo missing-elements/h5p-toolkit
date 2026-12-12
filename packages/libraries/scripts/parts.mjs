@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BlobWriter, TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, configure } from '@zip.js/zip.js'
@@ -81,8 +81,9 @@ async function holds(entries, files) {
  * replacing whatever `outDir` held. Returns the index's entries.
  * @param {Uint8Array} pack the pack's bytes
  * @param {string} outDir
+ * @param {string} [earlierDir] where a part that leaves the pack is kept, by `keepEarlier`
  */
-export async function splitPack(pack, outDir) {
+export async function splitPack(pack, outDir, earlierDir) {
   const reader = new ZipReader(new Uint8ArrayReader(pack))
   const folders = new Map()
   for (const entry of await reader.getEntries()) {
@@ -93,9 +94,6 @@ export async function splitPack(pack, outDir) {
     if (!folders.has(folder)) folders.set(folder, [])
     folders.get(folder).push(entry)
   }
-
-  await rm(outDir, { recursive: true, force: true })
-  await mkdir(outDir, { recursive: true })
 
   // Every folder's `library.json` first: whether a library is carried for an H5P site's upload
   // check only is decided against the pack as a whole (`installOnly`).
@@ -110,6 +108,10 @@ export async function splitPack(pack, outDir) {
     }
     read.push({ folder, entries, library })
   }
+  // Only a pack that holds: one that does not leaves `earlier/` and `parts/` as they were.
+  if (earlierDir) await keepEarlier(outDir, earlierDir, new Set(folders.keys()))
+  await rm(outDir, { recursive: true, force: true })
+  await mkdir(outDir, { recursive: true })
   const newestMinor = new Map()
   for (const { library } of read) {
     const key = `${library.machineName}-${library.majorVersion}`
@@ -152,9 +154,41 @@ export async function splitPack(pack, outDir) {
   await reader.close()
 
   await checkParts(outDir, index)
-  // One library a line, so a refresh's diff reads as the libraries it changed.
-  await writeFile(join(outDir, 'index.json'), `{"libraries": [\n${index.map((entry) => `  ${JSON.stringify(entry)}`).join(',\n')}\n]}\n`)
+  await writeIndex(outDir, index)
   return index
+}
+
+/**
+ * Keeps each part whose folder the new pack lacks in `earlierDir`, for content made with it (a saved
+ * card of h5p-mcp-app's), and drops one the pack has again: nothing else is ever removed there.
+ * @param {string} partsDir the parts the split is about to replace
+ * @param {string} earlierDir
+ * @param {Set<string>} kept the new pack's folders
+ * @returns {Promise<object[]>} the earlier index's entries
+ */
+export async function keepEarlier(partsDir, earlierDir, kept) {
+  const indexOf = async (dir) => JSON.parse(await readFile(join(dir, 'index.json'), 'utf8').catch(() => '{"libraries": []}')).libraries
+  const before = await indexOf(earlierDir)
+  const leaving = (await indexOf(partsDir)).filter(({ folder }) => !kept.has(folder))
+  await mkdir(earlierDir, { recursive: true })
+  for (const { folder } of leaving) await copyFile(join(partsDir, `${folder}.h5p`), join(earlierDir, `${folder}.h5p`))
+  for (const { folder } of before) if (kept.has(folder)) await rm(join(earlierDir, `${folder}.h5p`), { force: true })
+  // `installOnly` said what a part was beside the pack it left: an earlier one is played by itself.
+  // By folder, once: a refresh run again after one that stopped finds a folder in both.
+  const byFolder = new Map([...before.filter(({ folder }) => !kept.has(folder)), ...leaving.map(({ installOnly: _, ...entry }) => entry)].map((entry) => [entry.folder, entry]))
+  const entries = [...byFolder.values()].sort((a, b) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0))
+  await writeIndex(earlierDir, entries)
+  return entries
+}
+
+/** The earlier parts' index entries, as `keepEarlier` wrote them; none where it never ran. */
+export async function readEarlier(earlierDir) {
+  return JSON.parse(await readFile(join(earlierDir, 'index.json'), 'utf8').catch(() => '{"libraries": []}')).libraries
+}
+
+/** One library a line, so a refresh's diff reads as the libraries it changed. */
+async function writeIndex(dir, entries) {
+  await writeFile(join(dir, 'index.json'), `{"libraries": [\n${entries.map((entry) => `  ${JSON.stringify(entry)}`).join(',\n')}\n]}\n`)
 }
 
 /**
@@ -201,8 +235,8 @@ async function checkParts(outDir, index) {
  * @param {string} name the package's name, for the pre-bundling fix below
  */
 export async function writePackModule(index, dir = packageDir, name = '@missing-elements/h5p-libraries') {
-  const url = (folder) => `unbundled(new URL(${JSON.stringify(`./parts/${folder}.h5p`)}, import.meta.url).href)`
-  const list = (entries) => entries.map((entry) => `    { ...${JSON.stringify(entry)}, url: ${url(entry.folder)} }`).join(',\n')
+  const url = (folder, within = 'parts') => `unbundled(new URL(${JSON.stringify(`./${within}/${folder}.h5p`)}, import.meta.url).href)`
+  const list = (entries, within) => entries.map((entry) => `    { ...${JSON.stringify(entry)}, url: ${url(entry.folder, within)} }`).join(',\n')
   const header = `// Written by scripts/parts.mjs. Do not edit; run \`pnpm parts\` in packages/libraries.
 
 // Only Vite's dev server pre-bundles into \`node_modules/.vite/deps/\`, which points these URLs at files
@@ -290,14 +324,36 @@ import type { PackLibrary } from './index.js'
 /** The whole pack, \`installOnly\` libraries included, for a page that writes packages. */
 export declare const pack: { libraries: PackLibrary[] }
 `
+  const earlierEntries = await readEarlier(join(dir, 'earlier'))
+  // With none kept, nothing would use the header's function, which the linter refuses.
+  const earlier = `${earlierEntries.length ? header : `${header.split('\n')[0]}\n`}
+/**
+ * The library folders earlier releases of the pack had and this one has not, each at the patch it
+ * left with: for content made with one, played with it as it was made (h5p-mcp-app's saved cards).
+ */
+export const earlier = {
+  libraries: [
+${list(earlierEntries, 'earlier')}
+  ]
+}
+`
+  const earlierTypes = `// Written by scripts/parts.mjs. Do not edit; run \`pnpm parts\` in packages/libraries.
+
+import type { PackLibrary } from './index.js'
+
+/** The folders earlier packs had and this one has not, for content made with one. */
+export declare const earlier: { libraries: PackLibrary[] }
+`
   await writeFile(join(dir, 'index.js'), module)
   await writeFile(join(dir, 'index.d.ts'), types)
   await writeFile(join(dir, 'install.js'), install)
   await writeFile(join(dir, 'install.d.ts'), installTypes)
+  await writeFile(join(dir, 'earlier.js'), earlier)
+  await writeFile(join(dir, 'earlier.d.ts'), earlierTypes)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const index = await splitPack(new Uint8Array(await readFile(join(packageDir, 'libraries.h5p'))), join(packageDir, 'parts'))
+  const index = await splitPack(new Uint8Array(await readFile(join(packageDir, 'libraries.h5p'))), join(packageDir, 'parts'), join(packageDir, 'earlier'))
   await writePackModule(index)
   const total = index.reduce((sum, { size }) => sum + size, 0)
   console.log(`[parts] ${index.length} parts, ${(total / 1e6).toFixed(2)} MB -> packages/libraries/parts/`)

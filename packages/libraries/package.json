@@ -27,7 +27,12 @@
       "types": "./install.d.ts",
       "default": "./install.js"
     },
+    "./earlier": {
+      "types": "./earlier.d.ts",
+      "default": "./earlier.js"
+    },
     "./parts/*": "./parts/*",
+    "./earlier/*": "./earlier/*",
     "./libraries.h5p": "./libraries.h5p",
     "./libraries.txt": "./libraries.txt",
     "./package.json": "./package.json"
@@ -38,6 +43,9 @@
     "index.d.ts",
     "install.js",
     "install.d.ts",
+    "earlier",
+    "earlier.js",
+    "earlier.d.ts",
     "libraries.h5p",
     "libraries.txt"
   ],

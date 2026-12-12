@@ -26,7 +26,7 @@ npx @missing-elements/h5p-author@latest build rivers.json rivers.h5p
 ```
 Built /work/rivers.h5p: H5P.Blanks, 9 libraries from the library pack 1.1.2, 3 more for installing on an H5P site.
 Needs H5P core 1.28 or newer on a site it is uploaded to: Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later. An older site refuses it.
-Its source, naming H5P.Blanks 1.14 as what it was built with, is /work/rivers.source.json: hand it over with the package.
+Its source, naming the 9 libraries it was built with, H5P.Blanks 1.14 first, is /work/rivers.source.json: hand it over with the package.
 H5P.Blanks 1.14: interface texts from its translation language/de.json.
 Not verified: run npx @missing-elements/h5p-verify@latest on it and look at its screenshot before handing it over.
 ```
@@ -41,8 +41,8 @@ Not verified: run npx @missing-elements/h5p-verify@latest on it and look at its 
   several MB to a Course Presentation. The site needs the H5P core that the
   build's second line names.
 - **The source is written beside it**, as `rivers.source.json`, with one field more: `builtWith`,
-  the content type's version. Keep it to change the package later. A build with a newer version
-  of the type says so, since a field may have changed.
+  the libraries it plays with and their versions, the type first. Keep it to change the package
+  later. A build with a newer version of any of them says so, since a field may have changed.
 - **No file is written over.** An existing output is refused. The one exception is the source
   file being built, which is kept up to date.
 
@@ -61,7 +61,7 @@ is the workflow around it.
 | `license` | An H5P licence code: `U` (undisclosed), `CC BY`, `CC BY-SA`, `CC BY-ND`, `CC BY-NC`, `CC BY-NC-SA`, `CC BY-NC-ND`, `CC0 1.0`, `CC PDM`, `GNU GPL`, `PD`, `ODC PDDL`, `C`; `licenseVersion` for a CC BY one |
 | `authors` | `[{ "name": "…", "role": "Author" }]`, the role one of Author, Editor, Licensee, Originator |
 | `params` | The content type's fields that differ from their defaults |
-| `builtWith` | Written by a build, never by hand: `H5P.Blanks 1.14` |
+| `builtWith` | Written by a build, never by hand: `["H5P.Blanks 1.14", "H5P.Question 1.5", …]` |
 
 `type`, `title`, `language`, `license` and `authors` are required. A source also takes H5P's other
 metadata: `source` (a web address), `yearFrom`, `yearTo`, `licenseExtras`, `changes` and
