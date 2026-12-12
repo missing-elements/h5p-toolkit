@@ -6,14 +6,14 @@ import { BlockList, isIP } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { BlobReader, ERR_UNSAFE_FILENAME, TextWriter, Uint8ArrayReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
-import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
+import { Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { normalizeArchive } from '@missing-elements/h5p-normalize'
 import { composePackage, sourceOf, typeNames, writePackage } from './build.mjs'
 import { bundleLibraries, contentTypes } from './bundle.mjs'
 import { MediaStore } from './media.mjs'
 import { Pack } from './pack.mjs'
 import { readContent } from './read.mjs'
+import { keptFiles, openSaved } from './saved.mjs'
 import { SourceError } from './source-error.mjs'
 
 /**
@@ -464,15 +464,6 @@ export async function describeMedia(sources, options = {}) {
 }
 
 /**
- * Whether a media path from an untrusted archive is one a read writes under its folder: names
- * joined by `/`, none empty, `.` or `..`, none with a character a file name cannot have anywhere.
- * @param {string} path
- */
-function writable(path) {
-  return path.split('/').every((name) => name !== '' && name !== '.' && name !== '..' && !/[\\:*?"<>|\u0000-\u001f]/.test(name))
-}
-
-/**
  * A package read back into a build's source (#236): `<name>.source.json` and its media in `folder`.
  * Only named media, only inside it (untrusted archive), none written over, undone on failure.
  * @param {string} file the package, a .h5p
@@ -489,32 +480,8 @@ export async function readPackage(file, folder, options = {}) {
   const blob = await openAsBlob(input).catch((error) => {
     throw new Error(`${input} cannot be read: ${error?.code === 'ENOENT' ? 'there is no such file' : error instanceof Error ? error.message : error}`)
   })
-  const reader = new ZipReader(new BlobReader(blob))
+  const { reader, entries, saved } = await openSaved(blob, input)
   try {
-    /** @type {Map<string, import('@zip.js/zip.js').FileEntry>} */
-    const entries = new Map()
-    try {
-      for (const entry of await reader.getEntries()) if (!entry.directory) entries.set(entry.filename, entry)
-    } catch (error) {
-      // zip.js refuses a name that leads out of the archive's folders, as `../` does.
-      if (error instanceof Error && error.message === ERR_UNSAFE_FILENAME) {
-        throw new Error(`${input} has an entry named ${JSON.stringify(/** @type {{ filename?: unknown }} */ (error).filename)}, which leads out of its folders: an archive like that is not read`)
-      }
-      throw new Error(`${input} is not a zip, as a .h5p is`, { cause: error })
-    }
-    const json = async (/** @type {string} */ name) => {
-      const entry = entries.get(name)
-      if (!entry) throw new Error(`${input} has no ${name}: it is not an H5P package`)
-      // Refused unread, as the player does (#382): parsing holds it whole, and a few kB inflate to gigabytes.
-      const bytes = Math.max(entry.uncompressedSize, entry.compressedSize)
-      if (bytes > PARSED_MAX_SIZE) throw new Error(`${name} in ${input} is ${bytes} bytes, and a read parses a JSON file of at most ${PARSED_MAX_SIZE}`)
-      try {
-        return JSON.parse(await entry.getData(new TextWriter()))
-      } catch (error) {
-        throw new Error(`${name} in ${input} is not JSON`, { cause: error })
-      }
-    }
-    const saved = { manifest: await json('h5p.json'), content: await json('content/content.json') }
     const pack = await openPack(options.libraries)
     let read
     try {
@@ -522,30 +489,10 @@ export async function readPackage(file, folder, options = {}) {
     } finally {
       await pack.close()
     }
-    const notes = [...read.notes]
+    const kept = keptFiles(read, entries)
+    const { source, notes } = kept
     const output = join(target, `${basename(input).replace(/\.h5p$/i, '') || 'package'}.source.json`)
-    /** @type {{ entry: import('@zip.js/zip.js').FileEntry, to: string, path: string }[]} */
-    const media = []
-    /** @type {Set<string>} */
-    const unwritable = new Set()
-    for (const path of read.files) {
-      if (!writable(path)) {
-        // Such a path may lead anywhere, which a build of the source would read from.
-        unwritable.add(path)
-        notes.push({ path: 'params', message: `names the file ${JSON.stringify(path)}, which is no path a read writes a file at: left out of the source` })
-        continue
-      }
-      let decoded = path
-      try {
-        decoded = decodeURIComponent(path)
-      } catch {
-        // Not encoded: the name as it is.
-      }
-      const entry = entries.get(`content/${path}`) ?? entries.get(`content/${decoded}`)
-      if (!entry) notes.push({ path: 'params', message: `names the file ${path}, which is not in the package: a build of this source asks for it` })
-      else media.push({ entry, to: join(target, ...path.split('/')), path })
-    }
-    const source = unwritable.size ? /** @type {import('./build.mjs').Source} */ (withoutFiles(read.source, unwritable)) : read.source
+    const media = kept.media.map(({ entry, path }) => ({ entry, to: join(target, ...path.split('/')), path }))
     // Every name is looked at before anything is made, so a read that cannot write all of it writes
     // nothing: none taken, none led out by a link.
     for (const to of [output, ...media.map((each) => each.to)]) {
@@ -602,20 +549,6 @@ export async function readPackage(file, folder, options = {}) {
   } finally {
     await reader.close()
   }
-}
-
-/**
- * A source without the files at `paths`: one in a list is taken out of it, any other left unwritten.
- * @param {unknown} value
- * @param {Set<string>} paths
- * @returns {unknown}
- */
-function withoutFiles(value, paths) {
-  /** @param {unknown} each */
-  const named = (each) => each !== null && typeof each === 'object' && typeof (/** @type {any} */ (each).path) === 'string' && paths.has(/** @type {any} */ (each).path)
-  if (Array.isArray(value)) return value.filter((each) => !named(each)).map((each) => withoutFiles(each, paths))
-  if (value === null || typeof value !== 'object') return value
-  return Object.fromEntries(Object.entries(value).filter(([, each]) => !named(each)).map(([key, each]) => [key, withoutFiles(each, paths)]))
 }
 
 /** The date on every entry of a bundle, as on the pack's parts: a bundle of the same pack is the same bytes. */

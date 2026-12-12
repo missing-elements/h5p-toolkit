@@ -6,7 +6,8 @@ import { promisify } from 'node:util'
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { BlobReader, BlobWriter, TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, type FileEntry } from '@zip.js/zip.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { buildPackage, readPackage } from '../lib/author.mjs'
+import { buildPackage, openPack, readPackage } from '../lib/author.mjs'
+import { packageFiles, readPackage as readInPage } from '../lib/browser.mjs'
 import { mp4, png } from './helpers/media'
 
 // The skill's type files, whose examples a read is held to (#236).
@@ -287,6 +288,29 @@ describe('a package read back', () => {
     await exported(older, manifest, content)
     await expect(readPackage(older, join(at, 'read'))).rejects.toThrow(`H5P.QuestionSet ${main.majorVersion}.${minor - 1}, where the pack has ${main.majorVersion}.${minor}`)
     expect(await exists(join(at, 'read'))).toBe(false)
+  })
+
+  it('in a page: the source, files and notes Node\'s read gives, with the files taken out by their names', async () => {
+    const at = await folder()
+    const { output, image } = await elsewhere(at)
+    const read = await readPackage(output, join(at, 'read'))
+    const file = new File([await readFile(output)], 'elsewhere.h5p')
+    const pack = await openPack()
+    try {
+      const inPage = await readInPage(file, { libraries: pack })
+      expect(inPage).toEqual({ source: read.source, files: read.files, notes: read.notes })
+      expect(inPage.files).toEqual([image])
+      // Its media, as a build of the source is given them; one the package lacks is left out.
+      const taken = await packageFiles(file, [...inPage.files, 'images/none.png'])
+      expect([...taken.keys()]).toEqual([image])
+      expect(taken.get(image)!.name).toBe(image.slice(image.lastIndexOf('/') + 1))
+      expect(new Uint8Array(await taken.get(image)!.arrayBuffer())).toEqual(await entryOf(output, `content/${image}`))
+      // A refusal names the file, as Node's names its path.
+      await expect(readInPage(new File(['no zip'], 'notes.h5p'), { libraries: pack })).rejects.toThrow('notes.h5p is not a zip, as a .h5p is')
+      await expect(readInPage(new Blob(['no zip']), { libraries: pack })).rejects.toThrow('The package is not a zip, as a .h5p is')
+    } finally {
+      await pack.close()
+    }
   })
 
   it('never writes over a file, and writes nothing where a name is taken', async () => {

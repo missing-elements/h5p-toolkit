@@ -5,6 +5,8 @@ import { packLibrariesIn } from '@missing-elements/h5p-offline-player/plan'
 import { composePackage, sourceOf, typeNames, writePackage } from './build.mjs'
 import { MediaStore } from './media.mjs'
 import { Pack } from './pack.mjs'
+import { readContent } from './read.mjs'
+import { entryOf, keptFiles, openSaved } from './saved.mjs'
 import { SourceError } from './source-error.mjs'
 
 export * from './core.mjs'
@@ -24,6 +26,8 @@ export * from './core.mjs'
  *   `linked` files it is a preview, not one to keep, since an address may stop answering
  * @typedef {{ libraries: Pack | PackIndex | string | URL, files?: Map<string, Blob> | Record<string, Blob>, linked?: Map<string, string> | Record<string, string>, fetch?: typeof fetch }} BuildOptions
  *   `libraries`: a pack or what opens one; `files`, by name; `linked`, at an address (#263); `fetch`, for media named by web address
+ * @typedef {{ source: import('./build.mjs').Source, files: string[], notes: import('./build.mjs').Problem[] }} ReadResult
+ *   the source a build takes to make the package again; `files`, the media it names, which `packageFiles` takes out; `notes`, what was left out or reads back otherwise
  */
 
 /** What a page's build takes from the browser, which it has in a secure context only. */
@@ -194,5 +198,54 @@ export async function buildPackage(input, options) {
     }
   } finally {
     if (pack !== libraries) await pack.close()
+  }
+}
+
+/** A package's name in what is said of it: a `File`'s own. @param {Blob} file */
+const nameOf = (file) => (typeof File === 'function' && file instanceof File && file.name) || 'The package'
+
+/**
+ * A package read back into a build's source in a page (#236), as Node's read reads one. Only its
+ * two JSON files are read, so a package of any size reads at once; `packageFiles` takes its media out.
+ * @param {Blob} file the package, a .h5p
+ * @param {{ libraries: Pack | PackIndex | string | URL }} options `libraries`: a pack or what opens one
+ * @returns {Promise<ReadResult>}
+ */
+export async function readPackage(file, options) {
+  const { libraries } = options ?? {}
+  if (!libraries) throw new TypeError('Name the library pack: a pack openPack opened, the pack export of @missing-elements/h5p-libraries, or the address of a copy of its parts/ folder')
+  const { reader, entries, saved } = await openSaved(file, nameOf(file))
+  try {
+    const pack = libraries instanceof Pack ? libraries : await openPack(libraries)
+    try {
+      const { source, media, notes } = keptFiles(await readContent(pack, saved), entries)
+      return { source, files: media.map((each) => each.path), notes }
+    } finally {
+      if (pack !== libraries) await pack.close()
+    }
+  } finally {
+    await reader.close()
+  }
+}
+
+/**
+ * The files a source names, taken out of a package's `content/` as `File`s, by those names: what a
+ * build of a source read from that package is given as `files`. One the package lacks is left out.
+ * @param {Blob} file the package, a .h5p
+ * @param {Iterable<string>} paths the files' paths in `content/`, as a source names them
+ * @returns {Promise<Map<string, File>>}
+ */
+export async function packageFiles(file, paths) {
+  const { reader, entries } = await openSaved(file, nameOf(file))
+  try {
+    /** @type {Map<string, File>} */
+    const files = new Map()
+    for (const path of new Set(paths)) {
+      const entry = entryOf(entries, path)
+      if (entry) files.set(path, new File([await entry.getData(new BlobWriter())], path.slice(path.lastIndexOf('/') + 1)))
+    }
+    return files
+  } finally {
+    await reader.close()
   }
 }

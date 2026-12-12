@@ -99,7 +99,8 @@ the folders earlier packs had, so a pack that moves a library to a newer minor, 
 with it, changes nothing for a card made before. A card made with 0.5.6 or earlier names none: it
 is built with the pack, and with the libraries those releases had where the pack refuses it. What
 the build itself checks is the release's, for every card: a refusal of a source that built before
-comes as h5p-author's does.
+comes as h5p-author's does. After 0.5.6 it has a third tool, `h5p_edit`, and its card and page
+speak of a package to each other; a card or a page of an earlier release knows neither.
 
 ### The embed site, `@missing-elements/h5p-embed`
 
