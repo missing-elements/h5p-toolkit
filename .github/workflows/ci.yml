@@ -111,6 +111,16 @@ jobs:
       # build`, it found the player's dist/ there, and passed while the deploy of #123 failed.
       - if: needs.scope.outputs.demo == 'true'
         run: pnpm build:demo
+      # The pack's parts and modules, upgrades.js among them, are written from libraries.h5p: a hand
+      # edit, or a pack changed without `pnpm parts`, would ship them out of step with it.
+      - name: The library pack's generated files are as pnpm parts writes them
+        run: |
+          pnpm --filter @missing-elements/h5p-libraries parts
+          if [ -n "$(git status --porcelain -- packages/libraries)" ]; then
+            git status --short -- packages/libraries
+            echo "::error::packages/libraries differs from what pnpm parts writes: run it there, and commit what it writes."
+            exit 1
+          fi
       # No comment past two lines: design/build.md.
       - run: pnpm comments
       # Every package that has a type check, whatever the change: each one's check writes the
