@@ -219,7 +219,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
   nothing is pinned and the page is as it was.
   - **How the page is told.** By the source, where it names them: its `builtWith`, as a build
     writes it (*A source names the libraries it was built with* in author.md), which wins over the
-    card's word. In its address, `&libraries=`, where the card has the result as it
+    card's word; one led by another type than the source's is the type changed by hand, and pins
+    nothing. In its address, `&libraries=`, where the card has the result as it
     frames the page: ChatGPT gives a saved reply its input and its result at once, and a tab is
     opened with the card's address. In a `libraries` message where the result comes after the
     input, as MCP Apps sends them: the page has begun with the pack by then, and begins again
@@ -229,8 +230,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
     have the same minors: `MADE_BEFORE`, 1.1.3's folders). Its result has a source and no
     libraries, and the card says `before`. An earlier card, which ChatGPT keeps with its reply,
     says nothing: the page builds with the pack and, where the pack refuses the source, once more
-    as `before`. Where that is refused too, the pack's problems are the ones said, since the chat
-    is asked to write for the fields as they are.
+    as `before`, where that differs from the pack (it does not while the pack's minors are 1.1.3's).
+    Where that is refused too, the pack's problems are the ones said, since the chat is asked to
+    write for the fields as they are.
   - **What it does not hold: the build's own rules**, which are the release's for every card. The
     Game Map stage #302 refused was never a library's change: pack 1.1.1 had Question Set 1.21
     and Game Map 1.5.

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { buildPackage } from '@missing-elements/h5p-author'
 import { createApp } from '../lib/app.mjs'
 
 /**
@@ -202,6 +203,7 @@ describe('the app server', () => {
     expect(played._meta?.['h5p/source']).toEqual(QUIZ)
     // And the libraries it plays with, by folder, which a saved reply is drawn again with (#392).
     const libraries = played._meta?.['h5p/libraries'] as string[]
+    expect(libraries).toEqual((await buildPackage(QUIZ, undefined, { check: true })).libraries)
     expect(libraries).toContain('H5P.TrueFalse-1.8')
     expect(libraries).toContain('H5P.Question-1.5')
     expect(textOf(played)).toContain(`H5P.TrueFalse, ${libraries.length} libraries`)

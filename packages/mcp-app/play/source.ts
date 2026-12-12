@@ -166,11 +166,11 @@ export function librariesFrom(given: unknown): string[] | 'before' | null {
 }
 
 /** The folders a source's `builtWith` names, as a build writes it: a list, the type first, or the
- * type alone, as author 1.4.3 and earlier wrote it. */
+ * type alone, as author 1.4.3 and earlier wrote it. None led by another type: the type changed by hand. */
 export function librariesOfSource(source: unknown): string[] | null {
-  const named = (source as { builtWith?: unknown } | null)?.builtWith
+  const { builtWith: named, type } = (source ?? {}) as { builtWith?: unknown, type?: unknown }
   const list = typeof named === 'string' ? [named] : named
-  if (!Array.isArray(list)) return null
+  if (!Array.isArray(list) || typeof list[0] !== 'string' || typeof type !== 'string' || list[0].split(' ')[0] !== type.trim().split(/\s+/)[0]) return null
   const folders = librariesFrom(list.map((name) => (typeof name === 'string' ? name.replace(/ (\d+\.\d+)$/, '-$1') : '')))
   return folders === 'before' ? null : folders
 }

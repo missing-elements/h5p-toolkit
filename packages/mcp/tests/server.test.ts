@@ -4,6 +4,7 @@ import { basename, join, resolve } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { buildPackage } from '@missing-elements/h5p-author'
 import { z } from 'zod'
 // An mp4 as its boxes, with the length its index gives: the author package's own test helper.
 import { mp4 } from '../../author/tests/helpers/mp4'
@@ -137,10 +138,14 @@ describe('h5p_build', () => {
     expect(text).toMatch(/^pass {2}boiling-point\.h5p/m)
     expect(text).not.toMatch(/screenshot:/)
     expect(answer.content.some((part) => part.type === 'image' && part.mimeType === 'image/png')).toBe(true)
-    // As the build took it, naming the content type's version it was built with, beside its type.
+    // As the build took it, naming every library it plays with beside its type: the type first, then
+    // the rest as its h5p.json lists them.
     const kept = JSON.parse(await readFile(join(folder, 'boiling-point.source.json'), 'utf8'))
-    expect(kept).toEqual({ ...SOURCE, builtWith: expect.arrayContaining([expect.stringMatching(/^H5P\.Question \d+\.\d+$/)]) })
-    expect(kept.builtWith[0]).toMatch(/^H5P\.TrueFalse \d+\.\d+$/)
+    const { manifest } = await buildPackage(SOURCE, undefined, { check: true })
+    const listed = (manifest.preloadedDependencies as { machineName: string, majorVersion: string, minorVersion: string }[]).map((each) => `${each.machineName} ${each.majorVersion}.${each.minorVersion}`)
+    const type = listed.find((name) => /^H5P\.TrueFalse \d+\.\d+$/.test(name))!
+    expect(listed).toContainEqual(expect.stringMatching(/^H5P\.Question \d+\.\d+$/))
+    expect(kept).toEqual({ ...SOURCE, builtWith: [type, ...listed.filter((name) => name !== type)] })
     expect(Object.keys(kept).slice(0, 2)).toEqual(['type', 'builtWith'])
   })
 

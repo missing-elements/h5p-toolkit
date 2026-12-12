@@ -1362,10 +1362,12 @@ describe('what a source was built with (#219)', () => {
   /** Every library it plays with, the type first, as h5p.json lists them. */
   let all: string[]
   const versioned = (folder: string) => folder.replace(/-(\d+\.\d+)$/, ' $1')
+  beforeAll(async () => {
+    all = [now, ...(await build(source)).libraries.map(versioned).filter(name => name !== now)]
+  })
 
   it('hands back the source naming every library it plays with, the type first, beside its type', async () => {
     const result = await build(source)
-    all = [now, ...result.libraries.map(versioned).filter(name => name !== now)]
     expect(all).toContain('H5P.Question 1.5')
     expect(all).toHaveLength(result.libraries.length)
     expect(result.builtWith).toBe(now)

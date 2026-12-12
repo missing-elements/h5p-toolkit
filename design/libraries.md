@@ -290,7 +290,8 @@ Which libraries a package plays with: the check that it has them, the sources in
 - **A folder that leaves the pack is kept, in `earlier/`** (#392, the owner's call, 2026-12-12:
   a card a chat kept plays with the libraries it was made with, *A card plays with the libraries it
   was made with* in mcp.md). A refresh that moves a library to a newer minor drops the older folder
-  from `parts/`, and what was written for its fields is then refused or, played, upgraded. So
+  from `parts/`, unless an upload check still names it (`installOnly`, as Image Hotspots 1.10 is),
+  and what was written for its fields is then refused or, played, upgraded. So
   `splitPack`, given `earlierDir`, first copies there each part whose folder the new pack lacks,
   with its index entry (`keepEarlier`), and takes from there a folder the pack has again; nothing
   else is ever removed. An entry loses `installOnly`, which said what the part was beside the pack
@@ -298,8 +299,10 @@ Which libraries a package plays with: the check that it has them, the sources in
   so content made with an earlier patch of the minor plays with it. `earlier.js` exports the
   entries as `index.js` exports the pack's, each part a static `new URL`, for a page whose bundler
   emits them; `libraries.txt` keeps each one's licence line, under its own heading, carried from
-  the file before (`build-libraries.mjs` stops where it had none). The player never reads them:
-  `PACK_INDEX`, `planPack` and the `pack` export see `parts/` alone. Measured on the published
+  the file before (`build-libraries.mjs` stops where it had none). The player reads one only where
+  a page's pack names it, as h5p-mcp-app's pinned pack does: `PACK_INDEX`, `planPack` and the
+  `pack` export see `parts/` alone. A refresh run again after one that stopped keeps each folder
+  once, and a pack `splitPack` refuses leaves `earlier/` as it was. Measured on the published
   packs, 2026-12-12: 0.3.0 to 1.1.3 hold 160 distinct parts, 19.4 MB, against 15.7 MB for 1.1.3,
   and 1.1.0 to 1.1.3 have the same folders, 12 patches apart, so `earlier/` starts empty.
   `pack-earlier.test.ts` in the player splits three packs in a row.

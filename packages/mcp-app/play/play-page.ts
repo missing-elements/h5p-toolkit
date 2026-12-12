@@ -913,6 +913,7 @@ savedPlay.addEventListener('click', () => {
   savingOnly = false
   busy('Starting the activity…')
   playerBox.hidden = false
+  player.pack = (builtWith ?? packsFor()).play
   player.file = kept
 })
 // The file field is hidden, and the buttons open it.

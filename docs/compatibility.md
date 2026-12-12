@@ -87,7 +87,8 @@ library's `editorDependencies` and `dynamicDependencies` beside its `preloadedDe
 `pack` export leaves the marked ones out, and the `./install` export has them. After 1.1.3 a
 library folder that leaves the pack, as one does when its library moves to a newer minor, is kept in
 `earlier/`, at the patch it left with, and the `./earlier` export lists those; none is removed
-again but one the pack takes back, or one found to have a fault.
+again but one the pack takes back, or one taken out by hand for a fault, its part and its line in
+`earlier/index.json`, which a later refresh leaves out.
 
 ### The app server, `@missing-elements/h5p-mcp-app`
 

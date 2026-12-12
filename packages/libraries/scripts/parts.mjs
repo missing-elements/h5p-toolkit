@@ -95,10 +95,6 @@ export async function splitPack(pack, outDir, earlierDir) {
     folders.get(folder).push(entry)
   }
 
-  if (earlierDir) await keepEarlier(outDir, earlierDir, new Set(folders.keys()))
-  await rm(outDir, { recursive: true, force: true })
-  await mkdir(outDir, { recursive: true })
-
   // Every folder's `library.json` first: whether a library is carried for an H5P site's upload
   // check only is decided against the pack as a whole (`installOnly`).
   const read = []
@@ -112,6 +108,10 @@ export async function splitPack(pack, outDir, earlierDir) {
     }
     read.push({ folder, entries, library })
   }
+  // Only a pack that holds: one that does not leaves `earlier/` and `parts/` as they were.
+  if (earlierDir) await keepEarlier(outDir, earlierDir, new Set(folders.keys()))
+  await rm(outDir, { recursive: true, force: true })
+  await mkdir(outDir, { recursive: true })
   const newestMinor = new Map()
   for (const { library } of read) {
     const key = `${library.machineName}-${library.majorVersion}`
@@ -174,8 +174,9 @@ export async function keepEarlier(partsDir, earlierDir, kept) {
   for (const { folder } of leaving) await copyFile(join(partsDir, `${folder}.h5p`), join(earlierDir, `${folder}.h5p`))
   for (const { folder } of before) if (kept.has(folder)) await rm(join(earlierDir, `${folder}.h5p`), { force: true })
   // `installOnly` said what a part was beside the pack it left: an earlier one is played by itself.
-  const entries = [...before.filter(({ folder }) => !kept.has(folder)), ...leaving.map(({ installOnly: _, ...entry }) => entry)]
-    .sort((a, b) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0))
+  // By folder, once: a refresh run again after one that stopped finds a folder in both.
+  const byFolder = new Map([...before.filter(({ folder }) => !kept.has(folder)), ...leaving.map(({ installOnly: _, ...entry }) => entry)].map((entry) => [entry.folder, entry]))
+  const entries = [...byFolder.values()].sort((a, b) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0))
   await writeIndex(earlierDir, entries)
   return entries
 }

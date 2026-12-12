@@ -60,9 +60,12 @@ describe('a card\'s libraries', () => {
   })
 
   it('are taken from a source\'s builtWith, a list or the type alone, and nothing else', () => {
-    expect(librariesOfSource({ builtWith: ['H5P.ImageHotspots 1.10', 'H5P.Text 1.1'] })).toEqual(['H5P.ImageHotspots-1.10', 'H5P.Text-1.1'])
-    expect(librariesOfSource({ builtWith: 'H5P.ImageHotspots 1.10' })).toEqual(['H5P.ImageHotspots-1.10'])
-    for (const given of [null, 'text', {}, { builtWith: [] }, { builtWith: 'before' }, { builtWith: ['H5P.Text'] }, { builtWith: ['H5P.Text 1.1', 7] }, { builtWith: ['../H5P.Text 1.1'] }]) {
+    const type = 'H5P.ImageHotspots'
+    expect(librariesOfSource({ type, builtWith: ['H5P.ImageHotspots 1.10', 'H5P.Text 1.1'] })).toEqual(['H5P.ImageHotspots-1.10', 'H5P.Text-1.1'])
+    expect(librariesOfSource({ type, builtWith: 'H5P.ImageHotspots 1.10' })).toEqual(['H5P.ImageHotspots-1.10'])
+    // Led by another type, the type changed by hand: the build names it anew, and nothing is pinned.
+    const others = [{ builtWith: ['H5P.ImageHotspots 1.10'] }, { type: 'H5P.TrueFalse', builtWith: ['H5P.ImageHotspots 1.10', 'H5P.Question 1.4'] }, { type, builtWith: ['H5P.Text 1.1', 'H5P.ImageHotspots 1.10'] }]
+    for (const given of [null, 'text', {}, { type, builtWith: [] }, { type, builtWith: 'before' }, { type, builtWith: ['H5P.ImageHotspots'] }, { type, builtWith: ['H5P.ImageHotspots 1.10', 7] }, { type: '../H5P.Text', builtWith: ['../H5P.Text 1.1'] }, ...others]) {
       expect(librariesOfSource(given), JSON.stringify(given)).toBeNull()
     }
   })

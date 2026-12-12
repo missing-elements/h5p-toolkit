@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { splitPack, writePack, writePackModule } from '../../../libraries/scripts/parts.mjs'
+import { keepEarlier, splitPack, writePack, writePackModule } from '../../../libraries/scripts/parts.mjs'
 
 /**
  * A part that leaves the pack is kept in `earlier/`, as it was, for content made with it; one the
@@ -52,5 +52,28 @@ describe('earlier parts', () => {
     const written = await readFile(join(dir, 'earlier.js'), 'utf8')
     expect(written).toContain('new URL("./earlier/H5P.Tiny-1.0.h5p", import.meta.url)')
     expect(written).toContain('new URL("./earlier/H5P.Tiny-1.2.h5p", import.meta.url)')
+  })
+
+  it('are left as they were by a pack that does not hold, and kept once after a refresh that stopped', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pack-earlier-'))
+    const parts = join(dir, 'parts')
+    const earlier = join(dir, 'earlier')
+    const index = async (within: string) => JSON.parse(await readFile(join(dir, within, 'index.json'), 'utf8')).libraries as { folder: string }[]
+    await splitPack(await writePack([library('H5P.Tiny', 0), library('H5P.Other', 0)]), parts, earlier)
+    await splitPack(await writePack([library('H5P.Tiny', 1), library('H5P.Other', 0)]), parts, earlier)
+    const before = { parts: await index('parts'), earlier: await index('earlier') }
+
+    // A folder whose library.json names another version: refused before anything is touched.
+    const wrong = library('H5P.Tiny', 2)
+    wrong.files = new Map([...wrong.files].map(([name, bytes]) => [name.replace('H5P.Tiny-1.2/', 'H5P.Tiny-1.3/'), bytes]))
+    wrong.folder = 'H5P.Tiny-1.3'
+    await expect(splitPack(await writePack([wrong, library('H5P.Other', 0)]), parts, earlier)).rejects.toThrow('names H5P.Tiny 1.2')
+    expect({ parts: await index('parts'), earlier: await index('earlier') }).toEqual(before)
+
+    // A refresh that kept the earlier parts and stopped before writing the new ones, run again.
+    const next = await writePack([library('H5P.Tiny', 2), library('H5P.Other', 0)])
+    await keepEarlier(parts, earlier, new Set(['H5P.Tiny-1.2', 'H5P.Other-1.0']))
+    await splitPack(next, parts, earlier)
+    expect(folders(await index('earlier'))).toEqual(['H5P.Tiny-1.0', 'H5P.Tiny-1.1'])
   })
 })
