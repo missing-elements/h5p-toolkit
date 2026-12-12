@@ -386,8 +386,8 @@ plays every example untrusted.
     made. Every type file's example, built, read and built again, is the same content and media
     but for the ids, with no note (`read.test.ts`).
 - **A page builds too** (#108). The package has three entries: `.` for Node, `./core` for what
-  needs neither Node nor a page, and `./browser`, the core and a page's `openPack` and
-  `buildPackage`. They are subpaths and not the `browser` condition, which TypeScript ignores
+  needs neither Node nor a page, and `./browser`, the core and a page's `openPack`,
+  `buildPackage`, `readPackage` and `packageFiles`. They are subpaths and not the `browser` condition, which TypeScript ignores
   unless a project sets `customConditions`. One build: everything but where the pack's bytes, a
   source's files and the package are is `build.mjs`'s, and `node.mjs` is the only module that
   imports `node:`, which `page.test.ts` holds the entries' imports to.
@@ -401,6 +401,14 @@ plays every example untrusted.
     and CRC in their local headers**, so the player reads each one's size off its header on a
     host without `Range`. The CRC is the normalizer's, through `./crc32`. An mp4 is not moved to
     start in a page: that is the normalizer's, in Node.
+  - **A page reads a package back too, as Node does** (the owner's, 2026-12-12, for the app's
+    `h5p_edit`: only the person's browser may open their file). `saved.mjs` holds what both reads
+    do with an untrusted archive: its entries, the two JSON files under the player's limit, and
+    which named files are kept. Node's adds the writing. A page's `readPackage` reads the two JSON
+    files and no media, so a package of any size reads at once, and `packageFiles` takes the
+    named media out as `File`s when a build needs them. Of the 64 packages on the owner's
+    computer, the two reads gave the same source, files and notes for 50 and the same refusal
+    for 14, and the 41 media files came out byte for byte (2026-12-13).
   - **A page can leave a video or a recording at its address, for a preview** (#263). `linked`
     names the file as the source does and gives the http(s) address it is played from: the content
     takes the address, as it takes a YouTube one, with the type its name says, and none of its

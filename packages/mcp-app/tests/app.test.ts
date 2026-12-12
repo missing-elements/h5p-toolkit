@@ -80,9 +80,9 @@ afterAll(async () => {
 })
 
 describe('the app server', () => {
-  it('offers two tools and the flow, in few words', async () => {
+  it('offers three tools and the flow, in few words', async () => {
     const { tools } = await client.listTools()
-    expect(tools.map((tool) => tool.name).sort()).toEqual(['h5p_play', 'h5p_types'])
+    expect(tools.map((tool) => tool.name).sort()).toEqual(['h5p_edit', 'h5p_play', 'h5p_types'])
     expect(client.getInstructions()).toMatch(/h5p_types[\s\S]*h5p_play/)
     // A picture the chat drew goes itself: ChatGPT passed one drawn again in Python, crudely (2026-12-06).
     expect(client.getInstructions()).toContain('never redraw one another way to pass it')
@@ -115,6 +115,14 @@ describe('the app server', () => {
     expect(`${client.getInstructions()}${play.description}${source.description}`).not.toContain('sourceJson')
     expect(play._meta).toMatchObject({ 'openai/fileParams': ['files'], 'openai/outputTemplate': expect.stringMatching(/^ui:\/\/h5p-play\/card-[0-9a-f]{12}\.html$/) })
     expect((play._meta as any).ui.resourceUri).toBe(play._meta!['openai/outputTemplate'])
+    // A package to change: one file as the chat's reference writes one, and the changed source, neither required.
+    const edit = tools.find((tool) => tool.name === 'h5p_edit')!
+    expect(Object.keys(edit.inputSchema.properties ?? {})).toEqual(['package', 'source', 'files', 'sourceJson'])
+    expect(edit.inputSchema.required).toBeUndefined()
+    expect(edit.inputSchema.properties?.package).toMatchObject({ type: 'object', required: ['download_url', 'file_id'], additionalProperties: false })
+    expect(edit._meta).toMatchObject({ 'openai/fileParams': ['package', 'files'], 'openai/outputTemplate': play._meta!['openai/outputTemplate'] })
+    expect(edit.annotations).toEqual(play.annotations)
+    expect(client.getInstructions()).toContain('call h5p_edit with it as package')
     // Neither tool keeps or changes anything, and each hint is said, as a directory's review asks.
     // The list is the pack's own; an activity may show what is at any web address.
     expect(tools.find((tool) => tool.name === 'h5p_types')!.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false })
@@ -328,6 +336,53 @@ describe('the app server', () => {
     const alone = await call('h5p_play', { source: VIDEO, files: { download_url: fileAddress, file_id: 'file_abc', file_name: 'IMG_0042.mp4' } })
     expect(alone._meta?.['h5p/files']).toEqual([{ file_id: 'file_abc', file_name: 'IMG_0042.mp4' }])
     expect(JSON.stringify([all, some, alone])).not.toMatch(new RegExp(`KEY-TO-THE-FILE|${new URL(fileAddress).host}`))
+    expect(asked).toBe(before)
+  })
+
+  it('opens a package in the card, which alone reads it, and then takes its changed source with its files in the package', async () => {
+    const before = asked
+    const reference = { download_url: fileAddress, file_id: 'file_pkg', mime_type: 'application/zip', file_name: 'rivers.h5p' }
+    // First with the package alone: nothing is checked, and the card is told to open it by its id.
+    const opened = await call('h5p_edit', { package: reference })
+    expect(opened.isError).toBeFalsy()
+    expect(textOf(opened)).toMatch(/^The package opens in the card, read and played in the person's browser: this server never gets the file, and nothing was stored\.\nYou have not seen what is in it\. Tell the person, in one line, to press "Let the chat change it"/)
+    expect(textOf(opened)).toContain('call h5p_edit with it, whole, and the same package')
+    expect(opened._meta).toMatchObject({ 'h5p/edit': true, 'h5p/open': true, 'h5p/package': { file_id: 'file_pkg', mime_type: 'application/zip', file_name: 'rivers.h5p' } })
+    expect(opened._meta?.['h5p/source']).toBeUndefined()
+    expect(opened.structuredContent).toEqual({ answer: textOf(opened), edit: true, open: true, package: { fileId: 'file_pkg', fileName: 'rivers.h5p' } })
+    // A chat that passes no file: the card asks the person for it.
+    const none = await call('h5p_edit', {})
+    expect(textOf(none)).toContain('No file came with the call, so the card asks the person to choose it.')
+    expect(none._meta).toMatchObject({ 'h5p/edit': true, 'h5p/open': true })
+    expect(none._meta?.['h5p/package']).toBeUndefined()
+    expect(none.structuredContent).toBeUndefined()
+    // Then with the changed source: checked as h5p_play checks one, its file left to the package.
+    const changed = await call('h5p_edit', { package: reference, source: VIDEO, files: [reference] })
+    expect(textOf(changed)).toMatch(/^The activity is checked and plays in the card: H5P\.InteractiveVideo/)
+    expect(textOf(changed)).toContain('Its file, IMG_0042.mp4, is not checked here: the card takes it from the package, in the person\'s browser, and asks the person for any that is in neither.')
+    expect(changed._meta).toMatchObject({ 'h5p/source': VIDEO, 'h5p/edit': true, 'h5p/package': { file_id: 'file_pkg', file_name: 'rivers.h5p' }, 'h5p/libraries': expect.arrayContaining([expect.stringMatching(/^H5P\.InteractiveVideo-/)]) })
+    // The package given among the files too is no file of the source's.
+    expect(changed._meta?.['h5p/files']).toBeUndefined()
+    expect(changed.structuredContent).toEqual({ answer: textOf(changed), files: 1, attachments: [], edit: true, package: { fileId: 'file_pkg', fileName: 'rivers.h5p' } })
+    // A file the package lacks comes as an attachment, beside it.
+    const picture = { download_url: fileAddress, file_id: 'file_new', mime_type: 'image/png', file_name: 'c.png' }
+    const added = await call('h5p_edit', { package: reference, source: PICTURES, files: [picture] })
+    expect(textOf(added)).toContain('are not checked here: the card takes them from the package, and from the attachment, in the person\'s browser')
+    expect(added._meta?.['h5p/files']).toEqual([{ file_id: 'file_new', mime_type: 'image/png', file_name: 'c.png' }])
+    // With no package, the person is asked; a source that names no file needs none.
+    const without = await call('h5p_edit', { source: VIDEO })
+    expect(textOf(without)).toContain('Its file, IMG_0042.mp4, is not checked here, and no package came with the call: the card asks the person to choose it, or the .h5p file it is in.')
+    const plain = await call('h5p_edit', { package: reference, source: QUIZ })
+    expect(plain._meta).toMatchObject({ 'h5p/source': QUIZ, 'h5p/edit': true })
+    expect(plain._meta?.['h5p/package']).toBeUndefined()
+    // A refusal names this tool, and the package to give again.
+    const refused = await call('h5p_edit', { package: reference, source: { ...QUIZ, params: { ...QUIZ.params, correct: 'perhaps' } } })
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain('Fix each at its path and call h5p_edit again, with the same package.')
+    const asText = await call('h5p_edit', { package: reference, source: {}, sourceJson: JSON.stringify(QUIZ) })
+    expect(asText._meta?.['h5p/source']).toEqual(QUIZ)
+    // The file's address is asked by nobody and goes nowhere.
+    expect(JSON.stringify([opened, none, changed, added, without, plain, refused, asText])).not.toMatch(new RegExp(`KEY-TO-THE-FILE|${new URL(fileAddress).host}`))
     expect(asked).toBe(before)
   })
 

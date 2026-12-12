@@ -36,8 +36,9 @@ at `/h5p/build/`. Its options:
   to submit an app. None by default. Claude's is computed from the address it calls, the
   connector's, so a proxy in front of the server must pass on the public host.
 
-It has two tools: `h5p_types`, which lists the content types and says how to write each one, and
-`h5p_play`, which checks an activity's source and shows the card.
+It has three tools: `h5p_types`, which lists the content types and says how to write each one;
+`h5p_play`, which checks an activity's source and shows the card; and `h5p_edit`, which opens an
+`.h5p` file the person has, so the chat can change it.
 
 - **The card frames the play page**, which builds the activity in the person's browser and plays
   it there.
@@ -45,6 +46,13 @@ It has two tools: `h5p_types`, which lists the content types and says how to wri
   names them, the card passes them on, and the play page builds and plays with each at that
   version, from the pack or from the folders earlier packs had, which `dist/` carries too. So a
   release whose pack moves a library, and renames a field with it, leaves an earlier reply playing.
+- **A package the person has is read in their browser, never by the server.** `h5p_edit` with
+  the file alone has the card open it: the play page plays it and reads it back into its source,
+  and on the person's press the card sends that source to the chat as a message. The chat then
+  calls `h5p_edit` with the changed source and the same file, and the page takes the pictures and
+  videos the source names out of the package. Where a chat passes no file, the card asks the
+  person to choose it. A package made for other versions of its libraries than the pack's plays,
+  and the page says the chat cannot change it.
 - **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.
@@ -68,6 +76,10 @@ What the server receives, and what it keeps:
 
 - A call of `h5p_play` brings it the activity's source, which it checks and gives back in its
   answer for the card, with the names of the libraries it plays with. A call of `h5p_types` brings it the name of a content type, or nothing.
+- A call of `h5p_edit` brings it a reference to the person's package, as to any file, or the
+  source the chat changed. That source was read from the package in the person's browser and
+  sent to the chat on their press, so its text reaches the server as any source does; the
+  package and its pictures and videos never do.
 - It never receives a file. For each file in the chat that the activity uses, one the person
   attached or one the chat's code wrote, the chat sends a reference: an address and an id. The
   server does not ask that address and does not pass it on. It hands the ids to the card, which

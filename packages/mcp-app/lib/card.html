@@ -134,12 +134,25 @@ async function show(input) {
   if (shown || !input || typeof input !== 'object') return
   const source = input.source ?? input
   if (!source || typeof source !== 'object' || !source.type) return
-  clearTimeout(slow)
-  clearTimeout(quiet)
-  waiting('Opening the activity…', 'It is built in your browser.')
-  shown = true
+  begin('It is built in your browser.')
   const fragment = await fragmentOf(source) + librariesPart()
   saidMadeWith = librariesPart()
+  frameAt(fragment)
+}
+// A package of the person's own to open, as h5p_edit's first call asks: the page is framed with
+// no activity in its address, and asks for the package, of the card first.
+function openPackage() {
+  if (shown) return
+  begin('It is read and played in your browser.')
+  frameAt('#package')
+}
+function begin(note) {
+  clearTimeout(slow)
+  clearTimeout(quiet)
+  waiting('Opening the activity…', note)
+  shown = true
+}
+function frameAt(fragment) {
   address = PLAY + fragment
   themed()
   if (self.origin === 'null') return void inTab()
@@ -244,16 +257,26 @@ $('link-copy').addEventListener('click', async () => {
 // The files the person attached, as the server handed them on in the tool's result: each its id
 // in the chat's store, and its name and type. Never an address: the card asks the chat for that.
 let attachments = []
+// The package h5p_edit was called with, the same way, and whether the result is that tool's.
+let packaged = null
+let gavePackage = false
+let edits = false
 function fromResult(meta, output) {
   madeWithFrom(meta)
+  if (meta?.['h5p/edit'] === true || output?.edit === true) edits = true
+  const given = meta?.['h5p/package'] ?? output?.package
+  const id = given?.file_id ?? given?.fileId
+  if (!packaged && typeof id === 'string') packaged = { id, name: given.file_name ?? given.fileName, mime: given.mime_type }
   // The source, where no input came: a reply drawn with its result alone plays all the same (#276).
   const source = meta?.['h5p/source']
   if (!shown && source && typeof source === 'object') void show({ source })
-  if (attachments.length) return
-  const given = Array.isArray(meta?.['h5p/files']) ? meta['h5p/files'] : []
-  attachments = given.filter((file) => typeof file?.file_id === 'string').map((file) => ({ id: file.file_id, name: file.file_name, mime: file.mime_type }))
-  if (!attachments.length && Array.isArray(output?.attachments)) attachments = output.attachments.filter((file) => typeof file?.fileId === 'string').map((file) => ({ id: file.fileId, name: file.fileName }))
-  if (attachments.length) void answer()
+  else if (!shown && (meta?.['h5p/open'] === true || output?.open === true)) openPackage()
+  if (!attachments.length) {
+    const files = Array.isArray(meta?.['h5p/files']) ? meta['h5p/files'] : []
+    attachments = files.filter((file) => typeof file?.file_id === 'string').map((file) => ({ id: file.file_id, name: file.file_name, mime: file.mime_type }))
+    if (!attachments.length && Array.isArray(output?.attachments)) attachments = output.attachments.filter((file) => typeof file?.fileId === 'string').map((file) => ({ id: file.fileId, name: file.fileName }))
+  }
+  void answer()
 }
 // An address of the file that is good now, asked of the chat by the file's id: no address comes
 // from anywhere else, so none is fetched that the chat did not give for a file of the person's.
@@ -298,8 +321,17 @@ function matched(names) {
 // page plays or fetches from. The card fetches none: its policy names no site to ask.
 let needed = null
 async function answer() {
-  if (!attachments.length || !needed?.length) return
+  if ((!attachments.length && !packaged) || !needed?.length) return
   await give(matched(needed))
+  // What no attachment is for is in the package, where the call carried one: the page takes it out.
+  if (packaged && !gavePackage && needed.some((name) => !byName.has(name))) await givePackage()
+}
+// The package's address, asked of the chat as a file's is, once: or that none came with the call.
+async function givePackage() {
+  if (!packaged) return toPage({ type: 'no-package' })
+  gavePackage = true
+  const href = await linkNow(packaged)
+  toPage(href ? { type: 'package', link: href, name: packaged.name } : { type: 'failed' })
 }
 // A new address for each file, asked of the chat now, in one message with the type the chat said;
 // then each that got none, which the page asks the person for.
@@ -329,6 +361,8 @@ window.addEventListener('message', (event) => {
   } else if (message.type === 'needs-files' && Array.isArray(message.names)) {
     needed = message.names.filter((name) => typeof name === 'string')
     void answer()
+  } else if (message.type === 'needs-package') {
+    void givePackage()
   } else if (message.type === 'needs-bytes') {
     // A download of files that play from their addresses, which run out: a new address for each.
     const names = Array.isArray(message.names) ? message.names.filter((name) => typeof name === 'string') : []
@@ -337,6 +371,8 @@ window.addEventListener('message', (event) => {
     void save(message.file, message.id)
   } else if (message.type === 'ask') {
     ask(message.text, message.id, message.title)
+  } else if (message.type === 'hand') {
+    hand(message)
   } else if (message.type === 'open') {
     open(message.href)
   }
@@ -406,13 +442,28 @@ function ask(text, id, title) {
   // Named, as a chat may hold several activities; a list cut short says so, or "each" would mean those shown.
   const named = typeof title === 'string' && title.trim() ? `"${title.trim().slice(0, 120)}"` : 'the activity'
   const found = text.length > WORDS ? `${text.slice(0, WORDS)}…\n(The list is cut here.)` : text
-  const words = `The card built ${named} in the browser, with its files, and it did not pass. ${found}\nFix each at its path and call h5p_play again. Answer in the language of this chat.`
+  toChat(`The card built ${named} in the browser, with its files, and it did not pass. ${found}\nFix each at its path and call ${edits ? 'h5p_edit again, with the same package' : 'h5p_play again'}. Answer in the language of this chat.`, told)
+}
+// One message to the chat, ChatGPT's way or the protocol's; `told` hears how the chat took it.
+function toChat(words, told) {
   try {
     if (typeof openai()?.sendFollowUpMessage === 'function') return void Promise.resolve(openai().sendFollowUpMessage({ prompt: words })).then(() => told(true), () => told(false))
     const request = ++asked
-    asking.set(request, id)
+    asking.set(request, told)
     toHost({ id: request, method: 'ui/message', params: { role: 'user', content: [{ type: 'text', text: words }] } })
   } catch { told(false) }
+}
+
+// A package the person opened in the card, read back in their browser: its source goes to the
+// chat in one message, on their press. No server reads the file, so the model has not seen it.
+const SOURCE_MOST = 60000
+function hand({ id, title, name, text, notes }) {
+  const told = (ok) => toPage({ type: 'handed', id, ok })
+  if (typeof text !== 'string' || !text.trim() || text.length > SOURCE_MOST) return told(false)
+  const named = typeof title === 'string' && title.trim() ? `"${title.trim().slice(0, 120)}"` : 'the activity'
+  const file = typeof name === 'string' && name.trim() ? ` from ${name.trim().slice(0, 120)}` : ''
+  const said = typeof notes === 'string' && notes.trim() ? `\nWhat the read left out or could not keep:\n${notes.length > WORDS ? `${notes.slice(0, WORDS)}…\n(The list is cut here.)` : notes}` : ''
+  toChat(`The card read ${named}${file}, the person's H5P package, in the browser. Its source:\n\`\`\`json\n${text}\n\`\`\`${said}\nChange it as the person asked and keep the rest as it is, then call h5p_edit with the whole changed source and the same package. Where they have not said what to change, ask them. Answer in the language of this chat.`, told)
 }
 
 // Before the activity comes, what the chat is doing, not a loader that turns for good (#276): a
@@ -483,9 +534,9 @@ window.addEventListener('message', (event) => {
     saving.delete(message.id)
     toPage({ type: 'saved', id, ok: !message.error && message.result?.isError !== true })
   } else if (asking.has(message.id) && !message.method) {
-    const id = asking.get(message.id)
+    const told = asking.get(message.id)
     asking.delete(message.id)
-    toPage({ type: 'asked', id, ok: !message.error && message.result?.isError !== true })
+    told(!message.error && message.result?.isError !== true)
   } else if (message.method && message.id !== undefined) {
     // A question of the chat's is answered, with nothing: none is one the card has more to say to.
     toHost({ id: message.id, result: {} })

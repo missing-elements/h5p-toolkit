@@ -47,6 +47,11 @@ let needsBytes: string[] = []
 /** What the stand-in play page asks the chat to fix, once the card says the chat is asked. */
 let asks = ''
 let asksOf = ''
+/** The source of a package the stand-in play page hands the chat, once the card says the chat is asked, and what its read noted. */
+let hands = ''
+let handsNotes = ''
+/** The package h5p_edit was called with, as the server hands it on. */
+const PACKAGE = { file_id: 'file_pkg', file_name: 'rivers.h5p', mime_type: 'application/zip' }
 /** The attachments the stand-in chat hands the card. */
 let attachedNow: { file_id: string, file_name: string, mime_type: string }[] = []
 let store: Server
@@ -79,13 +84,14 @@ beforeAll(async () => {
     played++
     if (holding) return
     response.setHeader('Content-Type', 'text/html; charset=utf-8')
-    response.end(lateBy < 0 ? '<!doctype html><p>The play page, which says nothing</p>' : `<!doctype html><p>The play page</p><script>setTimeout(() => { parent.postMessage({ source: 'h5p-play', type: 'height', height: 321 }, '*'); for (const href of ${inScript(links)}) parent.postMessage({ source: 'h5p-play', type: 'open', href }, '*'); if (${inScript(needs)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needs)} }, '*') }, ${lateBy})
+    response.end(lateBy < 0 ? '<!doctype html><p>The play page, which says nothing</p>' : `<!doctype html><p>The play page</p><script>setTimeout(() => { parent.postMessage({ source: 'h5p-play', type: 'height', height: 321 }, '*'); for (const href of ${inScript(links)}) parent.postMessage({ source: 'h5p-play', type: 'open', href }, '*'); if (${inScript(needs)}.length) parent.postMessage({ source: 'h5p-play', type: 'needs-files', names: ${inScript(needs)} }, '*'); if (location.hash === '#package') parent.postMessage({ source: 'h5p-play', type: 'needs-package' }, '*') }, ${lateBy})
 window.got = []
 let again = false
 addEventListener('message', (event) => {
   const m = event.data
   if (m?.source !== 'h5p-play-host' || m.type === 'theme') return
-  window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name, id: m.id, ok: m.ok, libraries: m.libraries })
+  window.got.push({ type: m.type, links: m.links ?? {}, types: m.types ?? {}, name: m.name, id: m.id, ok: m.ok, libraries: m.libraries, link: m.link })
+  if (m.type === 'asks' && ${inScript(hands)}) parent.postMessage({ source: 'h5p-play', type: 'hand', id: 9, title: 'Rivers', name: 'rivers.h5p', text: ${inScript(hands)}, notes: ${inScript(handsNotes)} }, '*')
   if (m.type === 'asks' && ${inScript(asks)}) parent.postMessage({ source: 'h5p-play', type: 'ask', id: 7, text: ${inScript(asks)}, title: ${inScript(asksOf)} }, '*')
   if (m.type !== 'links' || again) return
   again = true
@@ -142,6 +148,10 @@ addEventListener('message', (event) => {
     // A saved reply's result after its input, with the libraries it plays with, or from before results named them.
     else if (input === 'later') { whole(); setTimeout(() => say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/libraries': ${inScript(LIBRARIES)} } }), 800) }
     else if (input === 'before') { whole(); setTimeout(() => say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)} } }), 800) }
+    // h5p_edit: a package to open, with its reference or with none, and its changed source, whose files are in it.
+    else if (input === 'open') { say('ui/notifications/tool-input', { arguments: { package: { download_url: 'https://files.example/never', file_id: 'file_pkg' } } }); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The package opens in the card' }], _meta: { 'h5p/edit': true, 'h5p/open': true, 'h5p/package': ${inScript(PACKAGE)} } }) }
+    else if (input === 'opennone') { say('ui/notifications/tool-input', { arguments: {} }); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The package opens in the card' }], _meta: { 'h5p/edit': true, 'h5p/open': true } }) }
+    else if (input === 'edited') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/edit': true, 'h5p/package': ${inScript(PACKAGE)}, 'h5p/files': ${inScript(attachedNow)} } }) }
     else if (input === 'attached') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/files': ${inScript(attachedNow)} } }) }
   }
   else if (message.method === 'ui/open-link') { window.asked.push(message.params.url); answer(${url.searchParams.get('answer') === 'no' ? "{ error: { code: -32000, message: 'no' } }" : '{ result: {} }'}) }
@@ -172,7 +182,7 @@ async function open(query: string, late = 0): Promise<{ page: Page, card: Frame 
   lateBy = late
   const page = await browser.newPage({ viewport: { width: 760, height: 700 } })
   // The chat's way to a file's address by its id, which ChatGPT gives the card: a new one each time it is asked.
-  if (query.includes('attached')) await page.addInitScript(`if (location.pathname === '/card') { let asks = 0; window.openai = { getFileDownloadUrl: async ({ fileId }) => ({ downloadUrl: ${inScript(STORE_AT)} + '/' + fileId + '?asked=' + ++asks }) } }`)
+  if (query.includes('attached') || query.includes('stored')) await page.addInitScript(`if (location.pathname === '/card') { let asks = 0; window.openai = { getFileDownloadUrl: async ({ fileId }) => ({ downloadUrl: ${inScript(STORE_AT)} + '/' + fileId + '?asked=' + ++asks }) } }`)
   // ChatGPT's own way to a saved reply: its input and its result at once.
   if (query.includes('globals')) await page.addInitScript(`if (location.pathname === '/card') window.openai = { toolInput: { source: ${inScript(SOURCE)} }, toolResponseMetadata: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/libraries': ${inScript(LIBRARIES)} } }`)
   // ChatGPT's own way to a message in the chat, which the card takes before the protocol's.
@@ -300,7 +310,7 @@ describe('the card, where a chat lets the play page be framed', () => {
 })
 
 /** What the stand-in play page got from the card, and the id in the store each address is of. */
-type Got = { type: string, links: Record<string, string>, types: Record<string, string>, name?: string, id?: number, ok?: boolean }
+type Got = { type: string, links: Record<string, string>, types: Record<string, string>, name?: string, id?: number, ok?: boolean, link?: string }
 const idsOf = (links: Record<string, string>) => Object.fromEntries(Object.entries(links).map(([name, address]) => [name, new URL(address).pathname.slice(1)]))
 
 describe('the card, with the files a person attached', () => {
@@ -429,6 +439,95 @@ describe('the card, asked to have the chat fix what the page\'s build found', ()
       expect(await told(pictures.page, pictures.card)).toEqual({ asks: false, asked: [] })
       await pictures.page.close()
     } finally {
+      asks = ''
+    }
+  })
+})
+
+describe('the card, with a package of the person\'s to change (h5p_edit)', () => {
+  const got = (page: Page, card: Frame) => page.frames().find((frame) => frame.parentFrame() === card)!.evaluate<Got[]>('window.got')
+  const SOURCE_TEXT = JSON.stringify(SOURCE)
+  const handed = (notes = '') => `The card read "Rivers" from rivers.h5p, the person's H5P package, in the browser. Its source:\n\`\`\`json\n${SOURCE_TEXT}\n\`\`\`${notes}\nChange it as the person asked and keep the rest as it is, then call h5p_edit with the whole changed source and the same package. Where they have not said what to change, ask them. Answer in the language of this chat.`
+
+  it('frames the page with no activity, and gives it the package\'s address, asked of the chat, fetching nothing', async () => {
+    fetched.length = 0
+    const { page, card } = await open('kind=framed&input=open&stored')
+    await card.waitForSelector('#page.on')
+    expect(new URL((await card.locator('#page').getAttribute('src'))!).hash).toBe('#package')
+    await expect.poll(async () => (await got(page, card)).filter((message) => message.type === 'package').length).toBe(1)
+    const given = (await got(page, card)).find((message) => message.type === 'package')!
+    expect({ id: new URL(given.link!).pathname.slice(1), name: given.name }).toEqual({ id: 'file_pkg', name: 'rivers.h5p' })
+    await page.waitForTimeout(300)
+    expect(fetched).toEqual([])
+    await page.close()
+    // A chat that gives no address for it, as one with no store of files: the page asks the person.
+    const unstored = await open('kind=framed&input=open')
+    await unstored.card.waitForSelector('#page.on')
+    await expect.poll(async () => (await got(unstored.page, unstored.card)).map((message) => message.type)).toContain('failed')
+    await unstored.page.close()
+    // No package came with the call: said as that, not as one that failed.
+    const none = await open('kind=framed&input=opennone&stored')
+    await none.card.waitForSelector('#page.on')
+    await expect.poll(async () => (await got(none.page, none.card)).map((message) => message.type)).toContain('no-package')
+    expect((await got(none.page, none.card)).some((message) => message.type === 'package' || message.type === 'failed')).toBe(false)
+    await none.page.close()
+  })
+
+  it('hands the chat the source the page read, in one message on the page\'s word, and says how the chat answered', async () => {
+    hands = SOURCE_TEXT
+    handsNotes = 'params.oldField: is no field of its content type: left out'
+    try {
+      const { page, card } = await open('kind=framed&input=open&asks=yes')
+      await card.waitForSelector('#page.on')
+      await expect.poll(async () => (await got(page, card)).filter((message) => message.type === 'handed').map(({ id, ok }) => ({ id, ok }))).toEqual([{ id: 9, ok: true }])
+      expect(await page.evaluate('window.messages')).toEqual([{ role: 'user', content: [{ type: 'text', text: handed(`\nWhat the read left out or could not keep:\n${handsNotes}`) }] }])
+      await page.close()
+      // ChatGPT's own way, with nothing noted; and a chat that answers no.
+      handsNotes = ''
+      const chatgpt = await open('kind=framed&input=open&followup')
+      await chatgpt.card.waitForSelector('#page.on')
+      await expect.poll(async () => (await got(chatgpt.page, chatgpt.card)).filter((message) => message.type === 'handed').map(({ id, ok }) => ({ id, ok }))).toEqual([{ id: 9, ok: true }])
+      expect(await chatgpt.card.evaluate('window.prompts')).toEqual([handed()])
+      await chatgpt.page.close()
+      const refused = await open('kind=framed&input=open&asks=yes&answer=no')
+      await refused.card.waitForSelector('#page.on')
+      await expect.poll(async () => (await got(refused.page, refused.card)).filter((message) => message.type === 'handed').map(({ id, ok }) => ({ id, ok }))).toEqual([{ id: 9, ok: false }])
+      await refused.page.close()
+      // A source longer than a message carries is not sent, and the page is told.
+      hands = `{"params":"${'p'.repeat(60000)}"}`
+      const long = await open('kind=framed&input=open&asks=yes')
+      await long.card.waitForSelector('#page.on')
+      await expect.poll(async () => (await got(long.page, long.card)).filter((message) => message.type === 'handed').map(({ id, ok }) => ({ id, ok }))).toEqual([{ id: 9, ok: false }])
+      expect(await long.page.evaluate('window.messages')).toEqual([])
+      await long.page.close()
+    } finally {
+      hands = ''
+      handsNotes = ''
+    }
+  })
+
+  it('gives the page the package for the files no attachment is, once, and has a fix asked of h5p_edit', async () => {
+    needs = ['a.png', 'map.png']
+    needsAgain = ['map.png']
+    attachedNow = [ATTACHED[0]!]
+    asks = 'The source has 1 problem:\n  params.question: is empty'
+    fetched.length = 0
+    try {
+      const { page, card } = await open('kind=framed&input=edited&stored&asks=yes')
+      await card.waitForSelector('#page.on')
+      await expect.poll(async () => (await got(page, card)).filter((message) => message.type === 'package').length).toBe(1)
+      await page.waitForTimeout(800)
+      const all = await got(page, card)
+      // The attachment under its name, and the package for the name it left; asked again, the package is not given twice.
+      expect(all.filter((message) => message.type === 'links').map((message) => idsOf(message.links))).toEqual([{ 'a.png': 'file_a' }])
+      expect(all.filter((message) => message.type === 'package').map((message) => new URL(message.link!).pathname.slice(1))).toEqual(['file_pkg'])
+      expect(fetched).toEqual([])
+      // What the page's build found is the changed source's: fixed by the tool that takes the package.
+      expect(await page.evaluate('window.messages')).toEqual([{ role: 'user', content: [{ type: 'text', text: `The card built the activity in the browser, with its files, and it did not pass. ${asks}\nFix each at its path and call h5p_edit again, with the same package. Answer in the language of this chat.` }] }])
+      await page.close()
+    } finally {
+      needs = []
+      needsAgain = []
       asks = ''
     }
   })

@@ -33,9 +33,26 @@ const INSTRUCTIONS = `Makes an H5P activity and plays it in the chat, built in t
 3. Call h5p_play with the source. Where it lists problems, fix each at its path and call it again.
 Files in this chat that the activity uses (videos, recordings, pictures), whether the person attached them or you made them, in this message or earlier: name each in the source by its file name, and pass every one of them in files, however many. A picture from your image tool is passed as it is: never redraw one another way to pass it. Each goes by the file id it has in this chat, as attached or made here: an id it has anywhere else, as in ChatGPT's Library, gets the card no file. Do not open, read or analyse them yourself, with code or otherwise: pass them as they are, since nothing here needs what is in them.
 The author and the licence are what the person gave; otherwise the name you know them by, or "Unknown", and the licence "U".
-The card has the download of the .h5p file: give no link of your own, only an address h5p_play's answer gives.`
+The card has the download of the .h5p file: give no link of your own, only an address h5p_play's answer gives.
+An .h5p file the person attached: call h5p_edit with it as package, and do as its answer says. Never open it yourself.`
 
 const PLAY = `Checks an H5P activity's source and plays the activity in the chat, built in the person's browser, with a download of the .h5p file. The source is as h5p_types describes it for its type, its params holding only what differs from the type's defaults. A source with problems is refused, each problem named by its path. Nothing is stored.`
+
+const EDIT = `Opens an .h5p file the person attached, to change it. First with package alone: the card reads it in the person's browser, plays it, and on their press sends you its source. Then with that source, changed, whole, and the same package: checked as h5p_play checks one, its files taken from the package. This server never gets the file.`
+
+/** A file as ChatGPT's reference writes one (`openai/fileParams`). */
+const REFERENCE = {
+  type: 'object',
+  properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },
+  required: ['download_url', 'file_id'],
+  additionalProperties: false
+}
+
+/** The package to change, one reference: shown and not enforced, as `files` is, since a chat that passes no file has the card ask for it. */
+const PACKAGE = {
+  ...REFERENCE,
+  description: 'The .h5p file itself, by its file id in this chat. Left out where the chat cannot pass one, the card asks for it.'
+}
 
 /**
  * The files attached in the chat, each as ChatGPT's reference writes one (`openai/fileParams`), in a
@@ -44,12 +61,7 @@ const PLAY = `Checks an H5P activity's source and plays the activity in the chat
 const FILES = {
   type: 'array',
   description: 'Every file in the chat that the source names (videos, recordings, pictures), attached by the person or made by you, in this message or earlier: give each one itself, by the file id it has in this chat, never one it has elsewhere, as in the Library of ChatGPT. Leave it out where there is none.',
-  items: {
-    type: 'object',
-    properties: { download_url: { type: 'string' }, file_id: { type: 'string' }, mime_type: { type: 'string' }, file_name: { type: 'string' } },
-    required: ['download_url', 'file_id'],
-    additionalProperties: false
-  }
+  items: REFERENCE
 }
 
 /**
@@ -61,8 +73,8 @@ const SOURCE_JSON = {
   description: 'Only where h5p_play said to use it: the whole source as JSON text, with {} as source, for a chat that drops fields of source on the way.'
 }
 
-/** Said with a refusal for a source that came with neither field, as Gemini's web app sent one (2026-12-03). */
-const AS_TEXT = 'Where the source you sent had its type and title, this chat dropped them on the way: call h5p_play again with the whole source as JSON text in sourceJson, and {} as source.'
+/** Said with a refusal for a source that came with neither field, as Gemini's web app sent one (2026-12-03). @param {string} tool */
+const asText = (tool) => `Where the source you sent had its type and title, this chat dropped them on the way: call ${tool} again with the whole source as JSON text in sourceJson, and {} as source.`
 
 /**
  * The source a call means: `sourceJson`'s where `source` came with no type, as the card plays the
@@ -126,6 +138,9 @@ function attached(file) {
   const fileId = text(id)
   return fileId ? { file_id: fileId, mime_type: text(type), file_name: text(name) } : null
 }
+
+/** A reference in the structured part of an answer, for a card handed only that. @param {NonNullable<ReturnType<typeof attached>>} ref */
+const brief = (ref) => ({ fileId: ref.file_id, ...(ref.file_name ? { fileName: ref.file_name } : {}) })
 
 /**
  * The attachments a call carried, each once by its id: a list, or one given alone.
@@ -198,6 +213,79 @@ export async function createApp(options = {}) {
     function server() {
       const mcp = new McpServer({ name: 'h5p-mcp-app', title, version }, { instructions: INSTRUCTIONS })
 
+      /**
+       * A source checked and handed to the card, for h5p_play and for h5p_edit, whose source was read
+       * from a package (`edit`, with the package's reference where one came): its files are in it.
+       * @param {Record<string, unknown>} sent
+       * @param {unknown} attachedFiles
+       * @param {unknown} sourceJson
+       * @param {{ ref: ReturnType<typeof attached> }} [edit]
+       */
+      async function played(sent, attachedFiles, sourceJson, edit) {
+        const tool = edit ? 'h5p_edit' : 'h5p_play'
+        const again = edit ? 'h5p_edit again, with the same package' : 'h5p_play again'
+        const source = sourceOf(sent, sourceJson)
+        // Its words are not passed on: a parser's message quotes what it read.
+        if (!source) return refusal(`sourceJson is not a source: it takes the whole source, one JSON object, as text. Fix it and call ${tool} again.`)
+        let result
+        try {
+          // The author package's check of the source alone: no file is looked for and none
+          // downloaded, here or anywhere, so a problem names nothing of this computer.
+          result = await buildPackage(source, undefined, { check: true, unread: true, libraries: options.libraries })
+        } catch (error) {
+          // A source that came as `source` with neither field may have lost them on the way (#346).
+          const lost = source === sent && !('type' in source) && !('title' in source)
+          if (error instanceof SourceError) return refusal(`${error.message}\nFix each at its path and call ${again}.${lost ? `\n${asText(tool)}` : ''}`)
+          // Not a problem of the source's, and its words may be of this computer: none are passed on.
+          return refusal(`The check could not be run, through no fault of the source. Call ${again} in a moment.`)
+        }
+        const files = result.unread
+        // The package is no file of the source's: given among them too, it goes to the card once, as itself.
+        const came = attachments(attachedFiles).filter((ref) => ref.file_id !== edit?.ref?.file_id)
+        // Attachments go to the card only for a source that names a file: one it does not name is not used.
+        const given = files.length ? came : []
+        const inPackage = files.length ? edit?.ref ?? null : null
+        const cards = drawsCards(mcp.server.getClientCapabilities())
+        const what = `${result.manifest.mainLibrary}, ${result.libraries.length} libraries`
+        const its = `Its file${files.length === 1 ? '' : 's'}, ${files.join(', ')}, ${files.length === 1 ? 'is' : 'are'} not checked here`
+        if (cards === false) {
+          // No card comes: the source, to the build page.
+          const lines = [`The activity is checked: ${what}. Nothing was stored. This chat draws no card, so ${handOver(build, files.length)}`]
+          if (files.length) lines.push(`${its}.`)
+          lines.push(...heldLines(result))
+          return answer(lines.join('\n'))
+        }
+        const lines = [`The activity is checked and plays in the card: ${what}. It is built in the person's browser; nothing was stored.`]
+        // A chat that did not say whether it draws cards: the way where it draws none, too.
+        if (cards === null) lines.push(`Where this chat draws no card, as a terminal or an editor's chat draws none, ${handOver(build, files.length)}`)
+        if (files.length && edit) {
+          const one = files.length === 1
+          const also = given.length ? `, and from the ${given.length === 1 ? 'attachment' : `${given.length} attachments`}` : ''
+          lines.push(inPackage
+            ? `${its}: the card takes ${one ? 'it' : 'them'} from the package${also}, in the person's browser, and asks the person for any that is in neither.`
+            : `${its}, and no package came with the call: the card asks the person to choose ${one ? 'it' : 'them'}, or the .h5p file ${one ? 'it is' : 'they are'} in${also ? `; it has the ${given.length === 1 ? 'attachment' : `${given.length} attachments`} too` : ''}.`)
+        } else if (files.length) {
+          const one = files.length === 1
+          lines.push(given.length
+            ? `${its}: the card gets ${given.length > files.length ? `those the source names of the ${given.length} attachments` : given.length === 1 ? 'the attachment' : `the ${given.length} attachments`} in the person's browser${files.length > given.length ? ', and asks the person for any other' : ''}.`
+            : `${its}, and no attachment came with the call: the card asks the person to choose ${one ? 'it' : 'them'}. Where the person attached ${one ? 'it' : 'them'} in the chat, earlier too, call h5p_play again with every attachment in files. A file you made in this chat that this chat cannot pass: tell the person to save it and choose it in the card.`)
+        } else if (came.length) {
+          const one = came.length === 1
+          lines.push(`${one ? 'An attachment' : `${came.length} attachments`} came with the call, and the source names no file, so ${one ? 'it is' : 'they are'} not used: name ${one ? 'it' : 'each'} in the source, as the type's notes say, to use ${one ? 'it' : 'them'}.`)
+        }
+        lines.push(...heldLines(result))
+        const text = lines.join('\n')
+        return {
+          ...answer(text),
+          // The attachments' ids for the card, in both parts of an answer a chat may hand it. The text
+          // too: a chat may give the model this part in its place (Claude Code 2.1.331, #276).
+          ...(given.length || inPackage ? { structuredContent: { answer: text, files: files.length, attachments: given.map(brief), ...(edit ? { edit: true } : {}), ...(inPackage ? { package: brief(inPackage) } : {}) } } : {}),
+          // And the source, for a card drawn from the result alone (#276), with the libraries it plays
+          // with, which a saved card is drawn again with (#392). For the card, not the model; none is kept.
+          _meta: { 'h5p/source': source, 'h5p/libraries': result.libraries, ...(given.length ? { 'h5p/files': given } : {}), ...(edit ? { 'h5p/edit': true } : {}), ...(inPackage ? { 'h5p/package': inPackage } : {}) }
+        }
+      }
+
       mcp.registerTool('h5p_types', {
         title: 'H5P content types',
         description: TYPES,
@@ -226,58 +314,41 @@ export async function createApp(options = {}) {
           'openai/toolInvocation/invoking': 'Preparing the activity…',
           'openai/toolInvocation/invoked': 'Ready to play'
         }
-      }, async ({ source: sent, files: attachedFiles, sourceJson }) => {
-        const source = sourceOf(sent, sourceJson)
-        // Its words are not passed on: a parser's message quotes what it read.
-        if (!source) return refusal('sourceJson is not a source: it takes the whole source, one JSON object, as text. Fix it and call h5p_play again.')
-        let result
-        try {
-          // The author package's check of the source alone: no file is looked for and none
-          // downloaded, here or anywhere, so a problem names nothing of this computer.
-          result = await buildPackage(source, undefined, { check: true, unread: true, libraries: options.libraries })
-        } catch (error) {
-          // A source that came as `source` with neither field may have lost them on the way (#346).
-          const lost = source === sent && !('type' in source) && !('title' in source)
-          if (error instanceof SourceError) return refusal(`${error.message}\nFix each at its path and call h5p_play again.${lost ? `\n${AS_TEXT}` : ''}`)
-          // Not a problem of the source's, and its words may be of this computer: none are passed on.
-          return refusal('The check could not be run, through no fault of the source. Call h5p_play again in a moment.')
+      }, ({ source, files, sourceJson }) => played(source, files, sourceJson))
+
+      mcp.registerTool('h5p_edit', {
+        title: 'Change an H5P package',
+        description: EDIT,
+        inputSchema: z.object({
+          package: z.unknown().optional().meta(PACKAGE),
+          source: z.record(z.string(), z.unknown()).optional().meta({ description: 'The source the card sent you, changed, whole' }),
+          files: z.unknown().optional().meta({ ...FILES, description: 'Files the source names that are not in the package, as in h5p_play' }),
+          sourceJson: z.unknown().optional().meta({ type: 'string', description: 'Only where h5p_edit said to use it, as in h5p_play.' })
+        }),
+        // As h5p_play: it keeps and changes nothing, and what it plays may show what is at any web address.
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+        _meta: {
+          ui: { resourceUri: cardUri },
+          'openai/outputTemplate': cardUri,
+          'openai/fileParams': ['package', 'files'],
+          'openai/toolInvocation/invoking': 'Opening the activity…',
+          'openai/toolInvocation/invoked': 'Ready'
         }
-        const files = result.unread
-        const came = attachments(attachedFiles)
-        // Attachments go to the card only for a source that names a file: one it does not name is not used.
-        const given = files.length ? came : []
+      }, ({ package: given, source, files, sourceJson }) => {
+        const ref = attached(given)
+        // With a source, or its text: the changed one, checked and played as any, its files in the package.
+        if (source?.type || (typeof sourceJson === 'string' && sourceJson.trim())) return played(source ?? {}, files, sourceJson, { ref })
         const cards = drawsCards(mcp.server.getClientCapabilities())
-        const what = `${result.manifest.mainLibrary}, ${result.libraries.length} libraries`
-        const its = `Its file${files.length === 1 ? '' : 's'}, ${files.join(', ')}, ${files.length === 1 ? 'is' : 'are'} not checked here`
-        if (cards === false) {
-          // No card comes: the source, to the build page.
-          const lines = [`The activity is checked: ${what}. Nothing was stored. This chat draws no card, so ${handOver(build, files.length)}`]
-          if (files.length) lines.push(`${its}.`)
-          lines.push(...heldLines(result))
-          return answer(lines.join('\n'))
-        }
-        const lines = [`The activity is checked and plays in the card: ${what}. It is built in the person's browser; nothing was stored.`]
-        // A chat that did not say whether it draws cards: the way where it draws none, too.
-        if (cards === null) lines.push(`Where this chat draws no card, as a terminal or an editor's chat draws none, ${handOver(build, files.length)}`)
-        if (files.length) {
-          const one = files.length === 1
-          lines.push(given.length
-            ? `${its}: the card gets ${given.length > files.length ? `those the source names of the ${given.length} attachments` : given.length === 1 ? 'the attachment' : `the ${given.length} attachments`} in the person's browser${files.length > given.length ? ', and asks the person for any other' : ''}.`
-            : `${its}, and no attachment came with the call: the card asks the person to choose ${one ? 'it' : 'them'}. Where the person attached ${one ? 'it' : 'them'} in the chat, earlier too, call h5p_play again with every attachment in files. A file you made in this chat that this chat cannot pass: tell the person to save it and choose it in the card.`)
-        } else if (came.length) {
-          const one = came.length === 1
-          lines.push(`${one ? 'An attachment' : `${came.length} attachments`} came with the call, and the source names no file, so ${one ? 'it is' : 'they are'} not used: name ${one ? 'it' : 'each'} in the source, as the type's notes say, to use ${one ? 'it' : 'them'}.`)
-        }
-        lines.push(...heldLines(result))
+        if (cards === false) return refusal('This chat draws no card, and a package is opened only in one, in the person\'s browser, since this server never gets the file. Say that it cannot be changed in this chat, and offer to make the activity anew.')
+        const lines = [`The package opens in the card, read and played in the person's browser: this server never gets the file, and nothing was stored.${ref ? '' : ' No file came with the call, so the card asks the person to choose it.'}`]
+        lines.push('You have not seen what is in it. Tell the person, in one line, to press "Let the chat change it" under the activity: the card then sends its source here as a message. Then change that source as they asked, and call h5p_edit with it, whole, and the same package.')
+        if (cards === null) lines.push('Where this chat draws no card, as a terminal or an editor\'s chat draws none, a package cannot be opened in it: say so.')
         const text = lines.join('\n')
         return {
           ...answer(text),
-          // The attachments' ids for the card, in both parts of an answer a chat may hand it. The text
-          // too: a chat may give the model this part in its place (Claude Code 2.1.331, #276).
-          ...(given.length ? { structuredContent: { answer: text, files: files.length, attachments: given.map((ref) => ({ fileId: ref.file_id, ...(ref.file_name ? { fileName: ref.file_name } : {}) })) } } : {}),
-          // And the source, for a card drawn from the result alone (#276), with the libraries it plays
-          // with, which a saved card is drawn again with (#392). For the card, not the model; none is kept.
-          _meta: { 'h5p/source': source, 'h5p/libraries': result.libraries, ...(given.length ? { 'h5p/files': given } : {}) }
+          // For a card handed only this part, as an attachment's id is (#276).
+          ...(ref ? { structuredContent: { answer: text, edit: true, open: true, package: brief(ref) } } : {}),
+          _meta: { 'h5p/edit': true, 'h5p/open': true, ...(ref ? { 'h5p/package': ref } : {}) }
         }
       })
 

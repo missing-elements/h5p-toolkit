@@ -129,6 +129,12 @@ const { blob, notes } = await buildPackage(source, { libraries, files: { 'volga.
     lists the names. A YouTube, Vimeo, Panopto or Echo360 address is refused here: the source
     names such a video itself.
   - `fetch`: for media named by web address.
+- **`readPackage(file, { libraries })`** reads a package, a `File` or a `Blob`, into its source,
+  as Node's does: `{ source, files, notes }`, where `files` are the paths of the media the source
+  names. It reads the package's two JSON files and nothing else, so a large package reads at once.
+- **`packageFiles(file, paths)`** takes those media out of the package, as a `Map` of `File`s by
+  path: what `buildPackage` is given as `files` to build the source again, changed or not. A path
+  the package does not hold is left out.
 - **Two limits**: a page needs a secure context (https, `localhost` or a Tauri window), and it
   gets another site's file only where that site allows it (CORS). Most image hosts do not, so
   give the file itself, or a `fetch` that may fetch it, such as Tauri's HTTP plugin's.

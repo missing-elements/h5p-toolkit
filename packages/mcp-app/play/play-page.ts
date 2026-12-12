@@ -1,5 +1,5 @@
 import '@missing-elements/h5p-offline-player'
-import { buildPackage, openPack, SourceError } from '@missing-elements/h5p-author/browser'
+import { buildPackage, openPack, packageFiles, readPackage, SourceError } from '@missing-elements/h5p-author/browser'
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { earlier } from '@missing-elements/h5p-libraries/earlier'
@@ -53,6 +53,7 @@ const keepInstead = $<HTMLButtonElement>('keep-instead')
 const keepAsk = $<HTMLButtonElement>('keep-ask')
 const announcer = document.querySelector<HTMLElement>('[data-status="page"]')
 const edit = $<HTMLAnchorElement>('edit')
+const hand = $<HTMLButtonElement>('hand')
 const feedback = $<HTMLAnchorElement>('feedback')
 const player = $('player') as HTMLElementTagNameMap['h5p-player']
 player.runtime = runtime
@@ -147,6 +148,18 @@ let givenLeft = 0
 /** Whether the parent said meanwhile that a file has no address: said once those fetches are done. */
 let failedMeanwhile = false
 
+/** Whether the link names no activity but a package of the person's own to open (`#package`), played and handed to the chat to change. */
+const opening = /^#package(?:[=&]|$)/.test(location.hash)
+/** That package, once here; its source as text, once read back; and why it could not be read. */
+let packaged: File | null = null
+let readText = ''
+let readNotes: Problem[] = []
+let unread = ''
+/** The number of the handing whose answer is awaited, or 0. */
+let handing = 0
+/** The most characters of a source one message to the chat carries: no chat was seen to take more (not probed). */
+const HANDED_MOST = 60_000
+
 const framed = window.parent !== window
 if (!framed) document.documentElement.dataset.standalone = ''
 const toParent = (message: Record<string, unknown>): void => { if (framed) window.parent.postMessage({ source: 'h5p-play', ...message }, '*') }
@@ -180,7 +193,7 @@ function show(state: State, text: string): void {
   elsewhereBox.hidden = state !== 'elsewhere'
   savedBox.hidden = state !== 'saved'
   // The way to the build page is the problem's own button where it has one.
-  edit.hidden = state === 'error' && !fix.hidden
+  edit.hidden = opening || (state === 'error' && !fix.hidden)
   if (status.textContent !== text) status.textContent = text
   status.dataset.state = state
   toParent({ type: 'status', state, text })
@@ -417,6 +430,13 @@ function fetching(name: string, received: number, total: number, index = 1, coun
 
 /** Files given, by the person (`mine`) or by the parent: the activity is built once none is missing. */
 function take(given: File[], mine = false): void {
+  // A package among them: the one awaited, or where a source's files are, taken out of it.
+  const packages = wanted.some((path) => /\.h5p$/i.test(path)) ? [] : given.filter((file) => /\.h5p$/i.test(file.name))
+  if (packages.length) {
+    if (opening) return void openPackage(packages[0]!)
+    void filesOf(packages[0]!).then((found) => (found.length ? take(found, mine) : mine ? ask(linksFor(filesFor(wanted).missing).missing) : failed()))
+    given = given.filter((file) => !packages.includes(file))
+  }
   // One from the chat that comes after the person chose theirs is not built from again (#130).
   const files = mine ? given : given.filter((file) => !own.has(file.name) && !(wanted.length === 1 && own.size))
   if (!files.length || !wanted.length) return
@@ -643,6 +663,7 @@ function notBrought(why = ''): void {
 /** A file the parent was asked for did not come (#106): said under the stage for a download, and
  * for a file the build waits on, the person is asked for it, with the reason. */
 function failed(): void {
+  if (opening) return packaged ? undefined : askPackage('Your .h5p file could not be fetched from the chat. ')
   if (bringing && previewed.length) return notBrought()
   // The others are on their way: the question waits for them, and is asked once.
   if (givenLeft) return void (failedMeanwhile = true)
@@ -680,6 +701,149 @@ async function fetchThenBuild(from: Record<string, string>): Promise<void> {
     ask(paths)
     askText.textContent = `Your ${what} could not be fetched from the chat: its address may have run out. Choose ${paths.length === 1 ? 'it' : 'them'} from your computer; ${paths.length === 1 ? 'it stays' : 'they stay'} in your browser.`
   }
+}
+
+/** The files the source still lacks, taken out of a package by their names; none where it is no package. */
+async function filesOf(file: File): Promise<File[]> {
+  if (whole || packing) return []
+  try {
+    return [...(await packageFiles(file, filesFor(wanted).missing)).values()]
+  } catch {
+    return []
+  }
+}
+
+/**
+ * A package the chat holds, fetched by this page from the address the parent asked the chat for,
+ * after the files before it: opened, or the source's files taken out of it. One that does not come is asked for.
+ */
+async function fetchPackage(address: string, name: string): Promise<void> {
+  const file = await packageAt(address, /\.h5p$/i.test(name) ? name : `${name || 'activity'}.h5p`).finally(() => { givenLeft-- })
+  if (file === undefined) return
+  if (file && opening) return void openPackage(file)
+  const found = file ? await filesOf(file) : []
+  if (found.length) take(found)
+  if (givenLeft || (found.length && !failedMeanwhile)) return
+  failedMeanwhile = false
+  failed()
+}
+
+/** That package; `null` where it did not come, and nothing where the fetch was stopped or is not needed. */
+async function packageAt(address: string, name: string): Promise<File | null | undefined> {
+  if (packaged || whole || packing) return undefined
+  if (!/^https?:\/\//i.test(address) || !URL.canParse(address)) return null
+  const stop = fetchStop = new AbortController()
+  const one = (): Promise<File> => fetchedOne(name, address, stop.signal, (received, total) => fetching(name, received, total))
+  try {
+    // Once more where it broke off, as a file's.
+    const file = await one().catch((error: unknown) => stop.signal.aborted ? Promise.reject(error) : one())
+    return stop.signal.aborted ? undefined : file
+  } catch {
+    return stop.signal.aborted ? undefined : null
+  }
+}
+
+/** Asks for the package to open: the parent first, which answers within a moment where the chat
+ * holds it, then the person. `why`: what went before, said first. */
+function askPackage(why = ''): void {
+  askTitle.textContent = 'Add your .h5p file'
+  askText.textContent = `${why}Choose the H5P activity to open. It stays in your browser.`
+  choose.textContent = 'Choose the file'
+  filesInput.accept = '.h5p'
+  const text = `${why}Choose your .h5p file from your computer; it stays in your browser.`
+  clearTimeout(askTimer)
+  askTimer = undefined
+  if (framed && !told) {
+    told = 'package'
+    toParent({ type: 'needs-package' })
+    askTimer = setTimeout(() => {
+      askTimer = undefined
+      show('asking', text)
+    }, 1200)
+    return
+  }
+  show('asking', text)
+}
+
+/** A word under the stage that is no download's: of the package, and of handing it to the chat. */
+function under(text: string): void {
+  keepBox.hidden = false
+  keepInstead.hidden = true
+  keepAsk.hidden = true
+  keepProgress.hidden = true
+  keepLabel.textContent = text
+  announce(text)
+}
+
+/**
+ * The person's package: played as it is, as any package plays here, and read back into its source
+ * meanwhile, which the chat is handed on a press. One that cannot be read back plays all the same.
+ */
+async function openPackage(file: File): Promise<void> {
+  if (packaged) return
+  packaged = file
+  // The chat's copy, still on its way, is not needed.
+  fetchStop?.abort()
+  clearTimeout(askTimer)
+  askTimer = undefined
+  about(file.name.replace(/\.h5p$/i, ''), undefined, file.size)
+  busy('Starting the activity…')
+  playerBox.hidden = false
+  player.pack = pack
+  player.file = file
+  try {
+    const read = await readPackage(file, { libraries: await openedPack(CURRENT) })
+    source = read.source
+    readNotes = read.notes
+    readText = JSON.stringify(read.source)
+    about(read.source.title, read.source.type, file.size)
+  } catch (error) {
+    unread = error instanceof Error ? error.message : String(error)
+  }
+  offerHand()
+  notPlaying()
+}
+
+/** What the player said of a package it did not start, until the read says whether it is one. */
+let stopped: { code?: string, message: string } | null = null
+
+/** A package that does not play. Where it could not be read back either, the read's reason is
+ * said; one that reads is a package, so the trouble is the browser's, as with one built here. */
+function notPlaying(): void {
+  if (!stopped || (!readText && !unread)) return
+  if (unread) return fail('It does not play here', unread)
+  if (framed && (stopped.code === 'bad-archive' || stopped.code === 'quota')) return elsewhere('kept')
+  fail('It does not play here', stopped.message)
+}
+
+/** The button that hands the package's source to the chat: there once the package plays and is
+ * read, where the parent passes it on. Why the chat cannot change one is said in its place, once. */
+function offerHand(): void {
+  if (!opening || !packaged || !hostAsks || main.dataset.state !== 'ready' || (!readText && !unread)) return
+  const long = readText.length > HANDED_MOST
+  hand.hidden = !readText || long
+  if (!hand.hidden || !keepBox.hidden) return
+  under(long
+    ? `The chat cannot change this activity here: its source is ${readText.length.toLocaleString('en-GB')} characters, and one message to the chat carries ${HANDED_MOST.toLocaleString('en-GB')}.`
+    : `The chat cannot change this activity: ${unread}`)
+}
+
+/** The package's source handed to the chat, by the parent, which says how that went. */
+function handSource(): void {
+  if (!readText || !packaged || hand.disabled) return
+  hand.disabled = true
+  handing = ++askedId
+  toParent({ type: 'hand', id: handing, title: title.textContent ?? '', name: packaged.name, text: readText, notes: readNotes.map(({ path, message }) => `${path}: ${message}`).join('\n') })
+  under('Handing the activity to the chat…')
+}
+
+/** How the handing went. A chat still writing its reply may take no message, so a no leaves the
+ * button; a yes takes it away, since the chat has the source and a second press would send it again. */
+function sourceHanded(ok: boolean): void {
+  handing = 0
+  hand.disabled = false
+  hand.hidden = ok
+  under(ok ? 'The chat has the activity. Tell it what to change: the changed one comes in its reply.' : 'The chat did not take it: try again once its reply is done.')
 }
 
 /** The package saved in a tab that only saves, and the tab closed later, counting only while seen and
@@ -853,6 +1017,15 @@ async function play(refused?: SourceError): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  if (opening) {
+    // A package to open: none is in the link, so the way on elsewhere is the same page, to choose it in.
+    ownFragment = '#package'
+    title.textContent = 'Your H5P activity'
+    const why = cannotStart()
+    if (why) return elsewhere(why)
+    busy('Opening your activity…')
+    return askPackage()
+  }
   let text: string | null
   try {
     text = await sourceFromFragment(location.hash)
@@ -881,6 +1054,7 @@ async function start(): Promise<void> {
 
 player.addEventListener('ready', () => {
   show('ready', `“${title.textContent}” is ready.`)
+  offerHand()
   // The save a link asked for: made once, as Download would, with no press.
   if (!saveUnasked) return
   saveUnasked = false
@@ -893,7 +1067,12 @@ player.addEventListener('error', (event) => {
   const { code, message } = (event as unknown as CustomEvent<{ code?: string, message: string }>).detail
   // Not the activity's: a worker that could not register is the browser's, and so, framed, is an
   // archive it could not read or store, which plays in a tab (WebKit, 2026-11-25).
-  if (code === 'no-worker' || (framed && (code === 'bad-archive' || code === 'quota'))) return elsewhere('kept')
+  if (code === 'no-worker') return elsewhere('kept')
+  if (opening) {
+    stopped = { code, message }
+    return notPlaying()
+  }
+  if (framed && (code === 'bad-archive' || code === 'quota')) return elsewhere('kept')
   fail('It was built, but does not play', message, true)
 })
 
@@ -925,6 +1104,7 @@ choose.addEventListener('click', () => filesInput.click())
 instead.addEventListener('click', () => filesInput.click())
 keepInstead.addEventListener('click', () => filesInput.click())
 chatAsk.addEventListener('click', askChat)
+hand.addEventListener('click', handSource)
 keepAsk.addEventListener('click', askChat)
 // Download: of a preview, fetches the files first; of a package, a link, or the package handed to
 // a parent that saves files, where it is within what that parent saves.
@@ -1060,22 +1240,32 @@ function fromParent(addresses: Record<string, unknown>, sizes: Record<string, un
 // save went. An earlier card, which a chat's old reply keeps, sends the files and how much has come.
 window.addEventListener('message', (event) => {
   if (!framed || event.source !== window.parent) return
-  const message = event.data as { source?: unknown, type?: unknown, files?: unknown, links?: unknown, sizes?: unknown, types?: unknown, name?: unknown, received?: unknown, total?: unknown, index?: unknown, count?: unknown, theme?: unknown, max?: unknown, id?: unknown, ok?: unknown, libraries?: unknown } | null
+  const message = event.data as { source?: unknown, type?: unknown, files?: unknown, links?: unknown, link?: unknown, sizes?: unknown, types?: unknown, name?: unknown, received?: unknown, total?: unknown, index?: unknown, count?: unknown, theme?: unknown, max?: unknown, id?: unknown, ok?: unknown, libraries?: unknown } | null
   if (message?.source !== 'h5p-play-host') return
   if (message.type === 'files' && Array.isArray(message.files)) take(message.files.filter((file): file is File => file instanceof File))
   else if (message.type === 'links' && message.links && typeof message.links === 'object') fromParent(message.links as Record<string, unknown>, record(message.sizes), record(message.types))
+  else if (message.type === 'package' && typeof message.link === 'string') packageFromParent(message.link, typeof message.name === 'string' ? baseName(message.name) : '')
+  else if (message.type === 'no-package' && opening && !packaged) askPackage()
   else if (message.type === 'failed') failed()
   else if (message.type === 'saves') hostSaves = amount(message.max) ?? Infinity
   else if (message.type === 'opens') hostOpens = true
   else if (message.type === 'asks') {
     hostAsks = true
     if (toFix) offerChat()
-  } else if (message.type === 'asked' && awaited && message.id === awaited && typeof message.ok === 'boolean') chatAsked(message.ok)
+    offerHand()
+  } else if (message.type === 'handed' && handing && message.id === handing && typeof message.ok === 'boolean') sourceHanded(message.ok)
+  else if (message.type === 'asked' && awaited && message.id === awaited && typeof message.ok === 'boolean') chatAsked(message.ok)
   else if (message.type === 'saved' && handedId && message.id === handedId && typeof message.ok === 'boolean' && (handed || message.ok)) saveDone(message.ok)
   else if (message.type === 'progress' && amount(message.received) !== null) fetching(typeof message.name === 'string' ? message.name : '', amount(message.received)!, amount(message.total) ?? 0, amount(message.index) || 1, amount(message.count) || 1)
   else if (message.type === 'theme' && (message.theme === 'light' || message.theme === 'dark')) document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!.content = message.theme
   else if (message.type === 'libraries') madeWithFromParent(librariesFrom(message.libraries))
 })
+
+/** A package the parent gives an address for: fetched after the files before it, which share the one fetch that can be stopped. */
+function packageFromParent(address: string, name: string): void {
+  givenLeft++
+  given = given.then(() => fetchPackage(address, name)).catch(() => {})
+}
 
 /** What the card says it was made with, which comes with the chat's result, after the source: a build
  * begun with other libraries begins again, but not one waiting on files, nor a download. */

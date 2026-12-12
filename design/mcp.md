@@ -129,7 +129,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
   error of the protocol's, which may quote what was sent. `app.test.ts` holds it to this: a file
   store that counts every connection gets none, an answer carries the address nowhere, and all
   the command ever writes is where it listens.
-- **Two tools, in the local server's words.** `h5p_types` answers from `answers.mjs` as the local
+- **Three tools, in the local server's words.** `h5p_edit` opens a package the person has: *A
+  package the person has is opened by the card*, below. `h5p_types` answers from `answers.mjs` as the local
   one does, without the lines on folders, which it has none of. `h5p_play` takes a source and
   checks it with the author package's check that reads no file (`check` with `unread`), since a
   source's files are in the chat's store: it answers with the problems by their paths, or with
@@ -249,6 +250,48 @@ command is that handler on a port. Its endpoint is `/mcp`.
   `libraries.test.ts` holds the choice of libraries, and that every folder of `MADE_BEFORE` is in
   the pack or kept; `play.test.ts` plays an Image Hotspots source with `color`, named in the
   address and by a message after the pack refused it; `card.test.ts` holds both ways of telling.
+- **A package the person has is opened by the card, and the chat changes its source: `h5p_edit`**
+  (the owner's, 2026-12-12). A person attaches an `.h5p` made elsewhere, or one they changed by
+  hand since the chat made it, and asks for a change. No server of ours reads the file, so the
+  model has not seen it, and a chat that writes the activity anew loses what the person changed.
+  - **First with the package alone.** The server checks nothing and answers that the card opens
+    it; the result names the package by its id (`_meta['h5p/package']`, with `h5p/open`), never
+    by its address. The card frames the page at `#package` and gives it the package's address,
+    asked of the chat as a file's is. Where the call carried none, or the chat gives no address,
+    the page asks the person to choose it: a chat that cannot pass a file, as only ChatGPT's
+    `openai/fileParams` is known to, calls the tool with nothing.
+  - **The page plays the package as it is, and reads it back.** Untrusted, with the pack's
+    libraries, as any package plays here; the read is the author package's, in the page
+    (`readPackage` of `./browser`). On the person's press, "Let the chat change it", the page
+    hands the source to the card (`hand`), which sends it to the chat in one message with the
+    read's notes and what to call next: ChatGPT's `sendFollowUpMessage`, or `ui/message`. On a
+    press, as the asking to fix is, and for its reason: a reply drawn again would send it again.
+    The press is also the person's word that the activity's text goes to the chat, and through
+    the chat's call to the server's check, as any source does. Its pictures and videos go nowhere.
+  - **Then with the changed source, whole, and the same package.** It is checked as `h5p_play`
+    checks one. The card gives the page the package for the names no attachment is for, once,
+    and the page takes those files out of it (`packageFiles`). A file the package lacks comes as
+    an attachment, or is asked of the person, who may choose the `.h5p` there too. What the
+    page's build then finds, the chat is asked to fix with `h5p_edit`, "with the same package".
+  - **The whole source, not a list of changes.** A chat keeps a reply and draws its card again,
+    and the server holds nothing, so each call carries all its card plays. A list of changes
+    needs the earlier source from somewhere: the model's memory, which is what loses a person's
+    edits, or the browser's storage, which a card drawn on another device has not.
+  - **A package that cannot be read back plays all the same**, and the page says why the chat
+    cannot change it: mostly one made for other minors of its libraries than the pack's. A
+    source over 60,000 characters is not handed over, and that is said: how long a message a
+    chat takes from a card was not probed.
+  - **On the 64 packages on the owner's computer** (2026-12-13, the real page framed by a
+    stand-in card): 60 play as opened; the other 4 are of types the pack has not, and say so. Of
+    the 60, 50 read back, their sources 261 to 23,044 characters, and 10 are refused for their
+    versions. Of the 50, 49 build again unchanged with their files taken out of the package;
+    one, an Image Choice example, has two problems, which the read's notes had named.
+  - **Not seen in a real chat.** Whether ChatGPT passes an `.h5p` to a tool as a file, how long
+    a message it takes from a card, and whether a model follows the two calls are not known:
+    every test is against a stand-in. Not built: the hand-over with no press; a way on for a
+    chat that takes no message from a card, or for the tab a chat's sandbox sends the page to,
+    which has no chat; a read at the package's own versions, which the 10 need; a tool of the
+    local server's, which has `h5p_read` and `h5p_build`.
 - **Where the page cannot play in the card's frame, the card offers the activity in a tab, and
   knows it from the browser** (#274), never from a chat's name. A card with no origin
   (`self.origin` is `"null"`) was sandboxed without one, and a sandbox passes to every frame
@@ -324,7 +367,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
   card's script is one function: a chat puts names of its own on the card's window.
 - **Tested as a host runs it.** `tests/app.test.ts` starts the command on a free port and asks it
   over HTTP with the SDK's own client: the two tools and their words, the file input's schema,
-  the card and its policy, a source checked, one refused, one sent as text, attachments handed to the card alone,
+  the card and its policy, a source checked, one refused, one sent as text, a package opened by its id and its changed source taken, attachments handed to the card alone,
   each once, a call whose files are no references, a body over 1 MB, and that nothing was written.
   `tests/card.test.ts` runs the card in a browser, the verifier's, in three chats that stand in
   for the ones it was written against: one that sandboxes it without an origin, under the policy
@@ -333,11 +376,11 @@ command is that handler on a port. Its endpoint is `/mcp`.
   the source streamed, a stopped call, a result with no input, a source that came as text, nothing for a while, a page
   that never speaks, attached files the page asks for, matched and handed over together with
   the one it does not name left unfetched, and the chat asked to fix what the page's build found:
-  by the protocol, ChatGPT's way, refused, and not offered where a chat takes no message. `app.test.ts` asks as a chat on protocol 2026-07-28 too, with and without
+  by the protocol, ChatGPT's way, refused, and not offered where a chat takes no message; and a package: its address given, none said, its source handed to the chat both ways, refused and too long, and the package given once for the files no attachment is. `app.test.ts` asks as a chat on protocol 2026-07-28 too, with and without
   cards.
   `tests/play.test.ts` serves the real play page from the command and plays it in a tab, framed
   by a stand-in card that hands it a file, one whose video is shorter than its question's time,
-  as a file and at Download, and in the card itself; in ChatGPT itself ran the
+  as a file and at Download, and in the card itself; and a package: fetched, played and handed over, a changed source built with its files taken out of it, one the person chose, one that cannot be read back, and a file that is none. In ChatGPT itself ran the
   probe's card, which this one is without its test parts.
 
 - **The card names an origin of its own in each chat's form** (#307, #329). MCP Apps leaves the
@@ -409,6 +452,13 @@ and another site's were the same file, so a change to the card's protocol took t
   words (`ask`) and says how it went (`asked`), an answer to an asking from before another build
   left unheard; with no such parent the build page is the way,
   as before. The card's side and the reasons are above, under *The app server*.
+- **A link may name a package to open in place of an activity** (`#package`, for `h5p_edit`).
+  The page asks its parent for it (`needs-package`), then the person, plays the one that comes
+  as it is, and reads it back. One that neither plays nor reads is said in the read's words; one
+  that reads and does not play is a package, so the trouble is the browser's, as with one built
+  here. It offers no download, the file being the person's own, and no build page, which takes
+  no package. A package given where a source's files are asked for, by the parent (`package`)
+  or chosen by the person, has those files taken out of it.
 - **A tab that only saves draws no player** (#104), and closes itself a few seconds after the save,
   counted only while it is seen and focused, since a question of the browser's may be over it.
   "Keep this tab open" stops it. It builds from files only, never from an address.
