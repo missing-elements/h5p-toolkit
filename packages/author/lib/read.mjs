@@ -8,6 +8,7 @@ import { SourceError } from './source-error.mjs'
 import { sourceSchema } from './source-schema.mjs'
 import { hasMarkup, wrapText } from './text.mjs'
 import { LAYOUTS, placesOf } from './types.mjs'
+import { upgradeContent } from './upgrade.mjs'
 
 /**
  * A package read back into a source (#236): the one a build would take to make it again. Fields
@@ -68,27 +69,38 @@ class SavedMedia extends MediaStore {
 }
 
 /**
- * A package's content and metadata read back into a source.
+ * A package's content and metadata read back into a source, made for the pack's versions of its
+ * libraries: content for an earlier minor is moved to the pack's first, by the library's own steps.
  * @param {import('./pack.mjs').Pack} pack the pack a build of the source would use
- * @param {{ manifest: unknown, content: unknown }} saved the package's `h5p.json` and
+ * @param {{ manifest: unknown, content: unknown }} file the package's `h5p.json` and
  *   `content/content.json`, parsed
+ * @param {import('./upgrade.mjs').Upgrades} upgrades the pack's steps, by folder
  * @returns {Promise<ReadContent>}
- * @throws {Error} where the package names no main library, or its content is for other versions
- *   of its libraries than the pack's
+ * @throws {Error} where the package names no main library, a step fails, or its content is for a
+ *   later minor of a library than the pack's, or one the pack has not
  */
-export async function readContent(pack, { manifest, content }) {
-  if (!isObject(manifest)) throw new Error('h5p.json is not an object')
-  if (!isObject(content)) throw new Error('content/content.json is not an object')
-  const main = typeof manifest.mainLibrary === 'string' ? manifest.mainLibrary : ''
-  const named = (Array.isArray(manifest.preloadedDependencies) ? manifest.preloadedDependencies : [])
+export async function readContent(pack, file, upgrades) {
+  if (!isObject(file.manifest)) throw new Error('h5p.json is not an object')
+  if (!isObject(file.content)) throw new Error('content/content.json is not an object')
+  const main = typeof file.manifest.mainLibrary === 'string' ? file.manifest.mainLibrary : ''
+  const named = (Array.isArray(file.manifest.preloadedDependencies) ? file.manifest.preloadedDependencies : [])
     .find((/** @type {unknown} */ each) => isObject(each) && each.machineName === main)
   if (!main || !named || !/^\d+$/.test(String(named.majorVersion)) || !/^\d+$/.test(String(named.minorVersion))) {
     throw new Error('h5p.json names no main library with its version: it is not an H5P package')
   }
-  const type = `${main} ${Number(named.majorVersion)}.${Number(named.minorVersion)}`
 
-  // The pack's versions only. A build makes content for those, and content for another minor is
-  // moved to the pack's by the library's own upgrade, which H5P runs as it plays or opens it.
+  /** @type {Problem[]} */
+  const notes = []
+  const note = (/** @type {string} */ path, /** @type {string} */ message) => notes.push({ path, message })
+
+  // Moved as an H5P site with the pack's versions moves it: a build makes content for those alone.
+  const upgraded = await upgradeContent(pack, upgrades, { library: `${main} ${Number(named.majorVersion)}.${Number(named.minorVersion)}`, params: file.content, metadata: file.manifest })
+  for (const { path, was, now } of upgraded.moved) note(path, `was made for ${was}: moved to ${now.split(' ')[1]}, the pack's, by the library's own upgrade, as an H5P site moves it`)
+  const type = upgraded.library
+  const manifest = { ...file.manifest, ...upgraded.metadata }
+  const content = upgraded.params
+  if (!isObject(content)) throw new Error(`${type}'s upgrade gave back content that is not an object`)
+
   /** @type {string[]} */
   const other = []
   for (const library of new Set([type, ...librariesIn(content)])) {
@@ -99,12 +111,8 @@ export async function readContent(pack, { manifest, content }) {
     else if (entry.minorVersion !== minor) other.push(`${library}, where the pack has ${major}.${entry.minorVersion}`)
   }
   if (other.length) {
-    throw new Error(`This package's content is made for other versions of its libraries than the library pack has: ${other.join('; ')}. A read takes content made for the pack's versions. H5P moves content to a newer version as it plays it, so the package, saved again on a site that has the pack's versions, reads.`)
+    throw new Error(`This package's content is made for other versions of its libraries than the library pack has: ${other.join('; ')}. A read moves content made for an earlier minor to the pack's, by the library's own upgrade; none moves it back from a later one, or to a library the pack has not.`)
   }
-
-  /** @type {Problem[]} */
-  const notes = []
-  const note = (/** @type {string} */ path, /** @type {string} */ message) => notes.push({ path, message })
 
   // The content's language: H5P's strings follow `defaultLanguage`, and the metadata's is `language`.
   const tags = [manifest.defaultLanguage, manifest.language].filter((each) => typeof each === 'string' && each.trim())

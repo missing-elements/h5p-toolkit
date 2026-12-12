@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BlobWriter, TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, configure } from '@zip.js/zip.js'
+import { runInNewContext } from 'node:vm'
+import { BlobWriter, TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, configure } from '@zip.js/zip.js'
 
 /**
  * Splits the pack into `parts/<folder>.h5p` and `parts/index.json`, so the player fetches only the
- * parts a package needs; also writes `index.js` and `install.js`, the modules a bundler resolves.
+ * parts a package needs; also writes the modules a bundler resolves, `index.js` and the rest.
  */
 
 configure({ useWebWorkers: false })
@@ -350,6 +351,54 @@ export declare const earlier: { libraries: PackLibrary[] }
   await writeFile(join(dir, 'install.d.ts'), installTypes)
   await writeFile(join(dir, 'earlier.js'), earlier)
   await writeFile(join(dir, 'earlier.d.ts'), earlierTypes)
+  await writeUpgrades(index, dir)
+}
+
+/**
+ * Writes `upgrades.js`, each part's `upgrades.js` as a function: a page whose policy runs no text as
+ * code takes its steps so (h5p-author's read). One that does not run in a module stops the writing.
+ * @param {Array<object>} index
+ * @param {string} dir the package directory, with the parts in `parts/`
+ */
+async function writeUpgrades(index, dir) {
+  const entries = []
+  for (const { folder, machineName } of [...index].sort((a, b) => a.folder.localeCompare(b.folder))) {
+    const reader = new ZipReader(new Uint8ArrayReader(new Uint8Array(await readFile(join(dir, 'parts', `${folder}.h5p`)))))
+    const script = (await reader.getEntries()).find((entry) => entry.filename === `${folder}/upgrades.js`)
+    const text = script ? await script.getData(new TextWriter()) : null
+    await reader.close()
+    if (text === null) {
+      entries.push(`  ${JSON.stringify(folder)}: null`)
+      continue
+    }
+    const body = `function (H5P) {\n    var H5PUpgrades = {}\n${text}\n    return H5PUpgrades[${JSON.stringify(machineName)}]\n  }`
+    let steps
+    try {
+      steps = runInNewContext(`'use strict'; (${body})`)({})
+    } catch (error) {
+      throw new Error(`${folder}/upgrades.js does not run in a module: ${error instanceof Error ? error.message : error}`, { cause: error })
+    }
+    if (!steps || typeof steps !== 'object') throw new Error(`${folder}/upgrades.js defines no steps for ${machineName}`)
+    entries.push(`  ${JSON.stringify(folder)}: ${body}`)
+  }
+  await writeFile(join(dir, 'upgrades.js'), `// Written by scripts/parts.mjs. Do not edit; run \`pnpm parts\` in packages/libraries.
+
+/**
+ * Each part's \`upgrades.js\` by folder, its library's code under the licence \`libraries.txt\` gives:
+ * a function that runs it and gives back the steps H5P runs to move older content; \`null\` for none.
+ */
+export const upgrades = {
+${entries.join(',\n')}
+}
+`)
+  await writeFile(join(dir, 'upgrades.d.ts'), `// Written by scripts/parts.mjs. Do not edit; run \`pnpm parts\` in packages/libraries.
+
+/** A library's steps, by major and then by the minor each moves content to: \`(params, finished, extras)\`, or \`{ contentUpgrade }\`. */
+export type UpgradeSteps = Record<string, Record<string, unknown>>
+
+/** Each part's \`upgrades.js\` by folder: a function that runs it, given what it takes of \`H5P\`; \`null\` where a part has none. */
+export declare const upgrades: Record<string, ((H5P: object) => UpgradeSteps | undefined) | null>
+`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

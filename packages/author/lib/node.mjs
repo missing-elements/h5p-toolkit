@@ -14,6 +14,7 @@ import { MediaStore } from './media.mjs'
 import { Pack } from './pack.mjs'
 import { readContent } from './read.mjs'
 import { keptFiles, openSaved } from './saved.mjs'
+import { pinnedUpgrades } from './upgrade.mjs'
 import { SourceError } from './source-error.mjs'
 
 /**
@@ -485,7 +486,7 @@ export async function readPackage(file, folder, options = {}) {
     const pack = await openPack(options.libraries)
     let read
     try {
-      read = await readContent(pack, saved)
+      read = await readContent(pack, saved, await pinnedUpgrades())
     } finally {
       await pack.close()
     }

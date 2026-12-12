@@ -28,6 +28,10 @@ the player never serves.
   played with it as it was made, as h5p-mcp-app plays a card a chat kept. The player asks for one
   only where the pack a page gives it names it, as h5p-mcp-app's does for such a card, never
   through the `pack` export. None is marked `installOnly`.
+- `upgrades.js`, imported as `@missing-elements/h5p-libraries/upgrades`: each part's `upgrades.js`
+  by folder, as a function that runs it and gives back the steps H5P runs to move content made for
+  an earlier minor to the part's; `null` for a part with none. For a page whose policy runs no
+  text as code, as h5p-author's read does in one.
 - `libraries.h5p`: the whole pack as one archive, `installOnly` libraries included (15.5 MB), for
   a `libraries` URL that takes it as any bundle.
 - `libraries.txt`: each library's version, licence and authors.

@@ -306,3 +306,12 @@ Which libraries a package plays with: the check that it has them, the sources in
   packs, 2026-12-12: 0.3.0 to 1.1.3 hold 160 distinct parts, 19.4 MB, against 15.7 MB for 1.1.3,
   and 1.1.0 to 1.1.3 have the same folders, 12 patches apart, so `earlier/` starts empty.
   `pack-earlier.test.ts` in the player splits three packs in a row.
+- **Each part's `upgrades.js` is in a module too, for a page that runs no text as code**
+  (2026-12-13, for h5p-author's read in h5p-mcp-app's play page, whose policy has no
+  `'unsafe-eval'`). The frame evaluates a part's script as it plays (frame.md); a read cannot.
+  `writePackModule` writes `upgrades.js`: by folder, each part's script in a function that runs it
+  and gives back its library's steps, or `null` for a part with none. The writing runs each in
+  strict mode, as a module runs it, and stops at one that does not run or defines no steps: of
+  pack 1.1.3's 146 parts, 49 have a script, 140 kB, and all run, none needing anything of `H5P`.
+  The comment check and the linter pass the file over, as others' code. A bundler that splits the
+  read emits it as a file of its own, 51 kB in h5p-mcp-app's page, fetched when a package is read.

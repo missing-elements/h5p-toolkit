@@ -46,7 +46,9 @@ The demo site serves the runtime's `dist/` as `/frame-assets/`, so the same file
 on it; `index.html`'s JSON-LD names MIT and its footer names the runtime's licence.
 `@missing-elements/h5p-libraries` is a third case: other people's libraries under their own
 licences (MIT mostly, two MPL, two GPL-3.0), so its `license` field says `SEE LICENSE IN
-libraries.txt` and that file lists every one.
+libraries.txt` and that file lists every one. Its `upgrades.js` is their code too, 49 libraries'
+scripts, none GPL: h5p-mcp-app's `NOTICE.txt` names the file a page bundles it into, and
+h5p-author's one-file tool, which inlines it, adds `libraries.txt` to its licences file.
 
 The VS Code extension is MIT and carries the runtime and the libraries as separate files beside its
 bundle, as the embed package's site and h5p-mcp-app's pages (`dist/`, with a `NOTICE.txt` of its own) do; its `NOTICE.txt`, written by its build, says which file is

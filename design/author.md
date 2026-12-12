@@ -401,6 +401,20 @@ plays every example untrusted.
     and CRC in their local headers**, so the player reads each one's size off its header on a
     host without `Range`. The CRC is the normalizer's, through `./crc32`. An mp4 is not moved to
     start in a page: that is the normalizer's, in Node.
+  - **Content made for an earlier minor is moved to the pack's first, by the libraries' own
+    steps** (the owner's, 2026-12-13, for the app's `h5p_edit`: a card a chat keeps plays from its
+    source with the libraries we serve, never with the person's file). `upgrade.mjs` runs each
+    library's `upgrades.js` as the frame does (*Content written for an older minor is upgraded* in
+    frame.md), written anew for this MIT package: the steps after the content's minor up to the
+    pack's, lowest first, the main library's, then each part's, found by its shape, then the parts
+    in what a step gave back. Each move is a note. The steps are the libraries package's
+    `upgrades` export, loaded when a read needs them. A later minor, or a library the pack has
+    not, is still refused, since no step moves content back; so is a read where a step fails or
+    a part's steps are not known. Of the 64 packages on the owner's computer (2026-12-13), the 8
+    made for earlier minors read: 5 build again unchanged and the verifier passes them; 2
+    Interactive Videos hold empty required fields as saved, and a Game Map a Drag and Drop its
+    Game Map 1.5 lists at 1.14 (#396). The 2 made for later minors, and 4 of types the pack has
+    not, are refused.
   - **A page reads a package back too, as Node does** (the owner's, 2026-12-12, for the app's
     `h5p_edit`: only the person's browser may open their file). `saved.mjs` holds what both reads
     do with an untrusted archive: its entries, the two JSON files under the player's limit, and
@@ -782,6 +796,6 @@ plays every example untrusted.
 
 Not built: changing a package in place, which a tool beside it does with `checkContent` as its
 check (a package is changed by reading it into a source and building that); reading content made
-for another version of a library than the pack's; layout for Crossword; and any
+for a later minor of a library than the pack's, which a pack with it would read; layout for Crossword; and any
 judgement of whether content is right beyond those notes, which stays the person's, in the
 verifier's preview.

@@ -7,6 +7,7 @@ import { MediaStore } from './media.mjs'
 import { Pack } from './pack.mjs'
 import { readContent } from './read.mjs'
 import { entryOf, keptFiles, openSaved } from './saved.mjs'
+import { pinnedUpgrades } from './upgrade.mjs'
 import { SourceError } from './source-error.mjs'
 
 export * from './core.mjs'
@@ -218,7 +219,7 @@ export async function readPackage(file, options) {
   try {
     const pack = libraries instanceof Pack ? libraries : await openPack(libraries)
     try {
-      const { source, media, notes } = keptFiles(await readContent(pack, saved), entries)
+      const { source, media, notes } = keptFiles(await readContent(pack, saved, await pinnedUpgrades()), entries)
       return { source, files: media.map((each) => each.path), notes }
     } finally {
       if (pack !== libraries) await pack.close()

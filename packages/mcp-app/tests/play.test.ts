@@ -85,18 +85,20 @@ beforeAll(async () => {
   CHAT = `http://localhost:${(chat.address() as AddressInfo).port}/`
   CARD = `http://127.0.0.1:${(chat.address() as AddressInfo).port}/card`
   browser = await (verify as unknown as { launch: () => Promise<Browser> }).launch()
-  // A package of the person's own, with a picture in it; the same as another site exports it, for a
-  // minor of its type the pack has not, which a read refuses.
+  // A package of the person's own, with a picture in it; the same as another site exports it, for an
+  // earlier minor of its type, which a read moves to the pack's, and for a later one, which it refuses.
   const dir = await mkdtemp(join(tmpdir(), 'h5p-play-'))
   try {
     await writeFile(join(dir, 'photo.png'), HELD['photo.png']!)
     await buildPackage(PICTURE, join(dir, 'rivers.h5p'), { base: dir })
     HELD['rivers.h5p'] = await readFile(join(dir, 'rivers.h5p'))
     READ = (await readPackage(join(dir, 'rivers.h5p'), join(dir, 'read'))).source as typeof READ
-    HELD['older.h5p'] = await exportedAs(HELD['rivers.h5p'], (manifest) => {
-      const main = manifest.preloadedDependencies.find((each: { machineName: string }) => each.machineName === 'H5P.Column')
-      main.minorVersion = Number(main.minorVersion) - 1
-    })
+    for (const [name, by] of [['older.h5p', -1], ['later.h5p', 1]] as const) {
+      HELD[name] = await exportedAs(HELD['rivers.h5p'], (manifest) => {
+        const main = manifest.preloadedDependencies.find((each: { machineName: string }) => each.machineName === 'H5P.Column')
+        main.minorVersion = Number(main.minorVersion) + by
+      })
+    }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -213,15 +215,32 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
     }
   })
 
-  it('plays a package it cannot read back, and says why the chat cannot change it; a file that is no package is said to be none, and another may be chosen', async () => {
+  it('reads a package made for an earlier minor at the pack\'s, and hands the chat that, with the move noted', async () => {
     const page = await browser.newPage()
     try {
       chatPage = packageCard(`${origin}/h5p/play/#package`, 'older.h5p')
       await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.waitForSelector('#hand:not([hidden])', { timeout: 90_000 })
+      await played.click('#hand')
+      await page.waitForFunction('window.heard.some((message) => message.type === "hand")')
+      const hand = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'hand')!
+      expect(JSON.parse(hand.text!)).toEqual(READ)
+      expect(hand.notes).toMatch(/^type: was made for H5P\.Column 1\.(\d+): moved to 1\.\d+, the pack's, by the library's own upgrade, as an H5P site moves it$/)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('plays a package it cannot read back, and says why the chat cannot change it; a file that is no package is said to be none, and another may be chosen', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = packageCard(`${origin}/h5p/play/#package`, 'later.h5p')
+      await page.goto(CHAT)
       await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
       const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
       await played.waitForSelector('#keep:not([hidden])')
-      expect(await played.textContent('#keep-label')).toMatch(/^The chat cannot change this activity: This package's content is made for other versions of its libraries than the library pack has: H5P\.Column 1\.\d+, where the pack has 1\.\d+\./)
+      expect(await played.textContent('#keep-label')).toMatch(/^The chat cannot change this activity: This package's content is made for other versions of its libraries than the library pack has: H5P\.Column 1\.\d+, where the pack has 1\.\d+\. A read moves content made for an earlier minor to the pack's/)
       expect(await played.isHidden('#hand')).toBe(true)
     } finally {
       await page.close()
