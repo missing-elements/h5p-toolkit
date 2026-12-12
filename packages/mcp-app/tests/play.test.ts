@@ -401,6 +401,21 @@ describe('the play page', () => {
     } finally {
       await page.close()
     }
+    // Named by the card where the player cannot start: the address it gives for a tab carries them.
+    page = await browser.newPage()
+    try {
+      // A browser that gives no Service Worker, as an app's built-in one may not.
+      await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'serviceWorker', { get() { throw new Error('none') } }))
+      chatPage = givingCard(cardLink(HOTSPOTS))
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "elsewhere")', undefined, { timeout: 90_000 })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      expect(await played.inputValue('#elsewhere-address')).not.toContain('libraries=')
+      await page.evaluate('window.say(["H5P.ImageHotspots-1.10"])')
+      await expect.poll(() => played.inputValue('#elsewhere-address')).toContain('&libraries=H5P.ImageHotspots-1.10')
+    } finally {
+      await page.close()
+    }
     // Named by the source itself, as a build writes it: they win over what the card says.
     page = await browser.newPage()
     try {

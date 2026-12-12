@@ -268,9 +268,13 @@ function cannotStart(): Why | null {
   }
 }
 
+/** Why the player cannot start here, once said, so that the way on can be written again. */
+let elsewhereWhy: Why | null = null
+
 /** The way on where the player cannot start here (#116): framed, a tab of this page's own; in a tab,
  * another browser. The address carries the files' addresses, never the wish to save. */
 function elsewhere(why: Why): void {
+  elsewhereWhy = why
   const given = Object.fromEntries(links)
   // `location.origin` is the page's own even in a frame with no origin (2026-11-25). A tab is sent to
   // https, where the player starts; a loopback address is secure on http already.
@@ -1078,6 +1082,8 @@ window.addEventListener('message', (event) => {
 function madeWithFromParent(said: string[] | 'before' | null): void {
   if (!said) return
   madeWith = said
+  // Shown before any build, the address of a tab is written again to carry them.
+  if (main.dataset.state === 'elsewhere' && elsewhereWhy) return elsewhere(elsewhereWhy)
   if (!builtWith || packsFor() === builtWith || packing || savingOnly) return
   const state = main.dataset.state
   if (state === 'building' || state === 'ready' || state === 'error') void play()
