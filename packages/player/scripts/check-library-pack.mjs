@@ -1,5 +1,5 @@
 /**
- * Refuses a player whose pack version is not on npm (the weekly bump can merge before its publish,
+ * Refuses a player whose pack version is not on npm (the monthly bump can merge before its publish,
  * a 404) or was published from another index than the worker's `PACK_INDEX`: it checks every hash.
  */
 import { readFile } from 'node:fs/promises'

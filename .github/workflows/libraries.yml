@@ -1,11 +1,13 @@
 name: Library pack
 
-# Rebuilds packages/libraries from the H5P hub every week and opens a pull request when a library
-# changed, saying whether every content type and h5p-author's examples play against it.
+# Rebuilds packages/libraries from the H5P hub on the 1st of each month and opens a pull request
+# when a library changed, saying whether every content type and h5p-author's examples play against it.
 
 on:
   schedule:
-    - cron: '0 6 * * 1'
+    # Early on the day Moodle's own task takes the hub's content types, so a pack is seldom ahead
+    # of a Moodle site that runs it; not ensured (design/libraries.md, *The pack follows Moodle*).
+    - cron: '0 0 1 * *'
   workflow_dispatch:
 
 permissions:
@@ -123,7 +125,7 @@ jobs:
           fi
 
           body=$(printf '%s\n' \
-            "The weekly rebuild of the library pack found changes on the H5P hub." \
+            "The monthly rebuild of the library pack found changes on the H5P hub." \
             "" \
             "Before merging: play a package exported without its libraries against the new pack:" \
             "" \

@@ -457,7 +457,7 @@ plays every example untrusted.
   holds hand-written notes, an example, and the type's fields between two markers, written by
   `schemaOf(…, { markdown: true })`: names, kinds, defaults, options, list sizes, a markup field's
   tags, the sub-content the pack has, the editor's `important` syntax, `showWhen` conditions;
-  interface texts and the fields a layout sets are left out. The weekly pack refresh runs
+  interface texts and the fields a layout sets are left out. The monthly pack refresh runs
   `sync:skill`, and `apps/skills`' test fails on a file out of date and builds and plays every
   example. 29 content types have files, and so do the parts other content holds (Text,
   AdvancedText, Image, Video); any other type's fields are one `h5p-author schema` away. Where
@@ -466,9 +466,9 @@ plays every example untrusted.
   and failed.
 - **The editor is pinned, and watched** (the owner's call, 2026-12-08; before, it was not
   watched). Nothing the editor does decides whether a package plays: the libraries and the
-  platforms' validator do. The pack is refreshed here weekly, and the content check's port of the
+  platforms' validator do. The pack is refreshed here monthly, and the content check's port of the
   validator is checked against upstream weekly and ported by hand (design/security.md). A change in a library reaches the author
-  with the weekly pack refresh, which runs the author's tests and `apps/skills`' against the new
+  with the monthly pack refresh, which runs the author's tests and `apps/skills`' against the new
   pack, so a renamed field, a new required one or a new hidden one fails there by name. So do an
   editor the pack carries newer than the one a rule or a layout follows, and a library asking for
   a newer H5P core than the runtime vendors or than `CORE_RELEASES` names a release for

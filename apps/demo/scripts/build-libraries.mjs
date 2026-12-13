@@ -187,7 +187,7 @@ if (unknown.length > 0) {
 }
 
 // A fixed date (`FIXED_DATE`) and a library's entries kept from the committed pack while its files
-// are the same: the bytes change only where a library does, so the weekly refresh stays quiet.
+// are the same: the bytes change only where a library does, so the refresh stays quiet.
 const previous = await readFile(join(outDir, 'libraries.h5p')).then((bytes) => new Uint8Array(bytes), () => undefined)
 const pack = await writePack(libraries, previous)
 await writeFile(join(outDir, 'libraries.h5p'), pack)

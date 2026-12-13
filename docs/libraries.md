@@ -22,7 +22,10 @@ pack's index. An archive is kept on the device and shared by every package that 
 kept, it is used with no request, online or offline.
 
 Each player release pins one version of the pack, carries its index, and fetches its archives
-from jsDelivr. The pack is rebuilt from the hub weekly.
+from jsDelivr. The pack is rebuilt from the hub early on the 1st of each month, the day Moodle sites
+take the hub's new versions, so that a package built with it is seldom newer than a Moodle site,
+which a teacher's upload there needs. A site whose administrator turned that task off, or one on
+an H5P core older than 1.28, can still be behind.
 
 ## Newer versions of the libraries a package carries
 

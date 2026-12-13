@@ -142,7 +142,7 @@ Not built, deliberately: steps that click through the content and check the xAPI
 content digest for reviewing what was generated. A check of library versions against the hub's
 catalogue, the commonest reason a package that plays here is refused on upload (h5p-cli builds
 from GitHub `master`, and h5p.com carries the hub's versions), is not built either; the default
-checks them against the pack's, which follows the hub weekly.
+checks them against the pack's, which follows the hub monthly, as Moodle does.
 The tests need the player built (`pnpm build`); the package's `test` script does that first.
 The repository's own sweep does click through content and read its statements (*The content-type
 sweep*, in [testing.md](testing.md)), for packages it makes; the verifier, which is handed a
