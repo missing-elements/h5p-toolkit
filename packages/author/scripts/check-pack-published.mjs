@@ -20,6 +20,10 @@ if (!response.ok) {
   console.error(`[library-pack] @missing-elements/h5p-libraries@${version} is not on npm (${response.status}). Publish it from packages/libraries first: the author package pins it.`)
   process.exit(1)
 }
+if (!(await response.json()).exports?.['./upgrades']) {
+  console.error(`[library-pack] @missing-elements/h5p-libraries@${version} on npm does not export ./upgrades, which a read imports: bump the pack's version, publish it, and publish the author package against that.`)
+  process.exit(1)
+}
 const index = await served(`https://cdn.jsdelivr.net/npm/@missing-elements/h5p-libraries@${version}/parts/index.json`, `h5p-libraries@${version}/parts/index.json on jsDelivr`, { until })
 stopUnlessAnswered(index, `h5p-libraries@${version}/parts/index.json on jsDelivr`)
 const local = await readFile(resolve(packages, 'libraries', 'parts', 'index.json'), 'utf8')

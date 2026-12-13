@@ -5,6 +5,7 @@
     "packages/runtime/vendor/**",
     "packages/libraries/index.js",
     "packages/libraries/install.js",
+    "packages/libraries/upgrades.js",
     "packages/embed/scorm/lz-string.js"
   ],
   "rules": {

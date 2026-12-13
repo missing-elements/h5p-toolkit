@@ -132,6 +132,9 @@ const { blob, notes } = await buildPackage(source, { libraries, files: { 'volga.
 - **`readPackage(file, { libraries })`** reads a package, a `File` or a `Blob`, into its source,
   as Node's does: `{ source, files, notes }`, where `files` are the paths of the media the source
   names. It reads the package's two JSON files and nothing else, so a large package reads at once.
+  Content made for an earlier minor of a library is first moved to the pack's minor of it, by the
+  library's own steps, which load only then (`@missing-elements/h5p-libraries/upgrades`), and each
+  move is a note.
 - **`packageFiles(file, paths)`** takes those media out of the package, as a `Map` of `File`s by
   path: what `buildPackage` is given as `files` to build the source again, changed or not. A path
   the package does not hold is left out.

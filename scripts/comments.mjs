@@ -10,7 +10,7 @@ const MOST = 2
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CODE = /\.(ts|mts|mjs|js|cjs|css|html|jsonc|ya?ml|sh)$/
 // Others' code and what a build writes: not ours to shorten.
-const SKIPPED = /(^|\/)(node_modules|dist|dist-demo|vendor|public|cmi5-catapult|parts|staged)\/|\.d\.m?ts$|(^|\/)pnpm-lock\.yaml$/
+const SKIPPED = /(^|\/)(node_modules|dist|dist-demo|vendor|public|cmi5-catapult|parts|staged)\/|\.d\.m?ts$|(^|\/)pnpm-lock\.yaml$|(^|\/)packages\/libraries\/upgrades\.js$/
 // A line a tool reads is not prose, and a licence notice is kept whole.
 const DIRECTIVE = /^(@ts-|@vitest-|v8 ignore|c8 ignore|prettier-ignore|eslint-|#region|#endregion|<reference)/
 const NOTICE = /copyright \(c\)|spdx-license-identifier|@license|@preserve|permission is hereby granted/i

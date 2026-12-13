@@ -31,6 +31,10 @@
       "types": "./earlier.d.ts",
       "default": "./earlier.js"
     },
+    "./upgrades": {
+      "types": "./upgrades.d.ts",
+      "default": "./upgrades.js"
+    },
     "./parts/*": "./parts/*",
     "./earlier/*": "./earlier/*",
     "./libraries.h5p": "./libraries.h5p",
@@ -46,6 +50,8 @@
     "earlier",
     "earlier.js",
     "earlier.d.ts",
+    "upgrades.js",
+    "upgrades.d.ts",
     "libraries.h5p",
     "libraries.txt"
   ],
@@ -58,7 +64,7 @@
   "scripts": {
     "build": "node ../../apps/demo/scripts/build-libraries.mjs",
     "parts": "node scripts/parts.mjs",
-    "test": "node -e \"const { statSync } = require('node:fs'); for (const file of ['libraries.h5p', 'parts/index.json', 'index.js', 'install.js']) if (statSync(file).size < 1e3) throw new Error(file + ' is missing or empty')\""
+    "test": "node -e \"const { statSync } = require('node:fs'); for (const file of ['libraries.h5p', 'parts/index.json', 'index.js', 'install.js', 'upgrades.js']) if (statSync(file).size < 1e3) throw new Error(file + ' is missing or empty')\""
   },
   "devDependencies": {
     "@zip.js/zip.js": "^2.25.1"

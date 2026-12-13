@@ -88,7 +88,8 @@ library's `editorDependencies` and `dynamicDependencies` beside its `preloadedDe
 library folder that leaves the pack, as one does when its library moves to a newer minor, is kept in
 `earlier/`, at the patch it left with, and the `./earlier` export lists those; none is removed
 again but one the pack takes back, or one taken out by hand for a fault, its part and its line in
-`earlier/index.json`, which a later refresh leaves out.
+`earlier/index.json`, which a later refresh leaves out. After 1.1.3 the `./upgrades` export gives
+each part's upgrade steps by folder.
 
 ### The app server, `@missing-elements/h5p-mcp-app`
 
@@ -161,7 +162,8 @@ Since 1.0.0:
   editor would let an author save, written as the
   [README](https://github.com/missing-elements/h5p-toolkit/tree/main/packages/author#the-source)
   says. The quiz format the skill published first is still taken, and a source `read` wrote
-  builds again.
+  builds again. After 1.4.3 a read moves content made for an earlier minor of a library to the
+  pack's, by the library's own steps, and notes each move.
 - **The commands and options**: `build` (with `--check`), `read`, `media`, `schema` (with `--all`
   and `--markdown`), `bundle` (with `--all`), `--libraries`, `-h` and `-v`, and the exit codes: 0
   done, 1 not. What they print is for people, and its wording may change.

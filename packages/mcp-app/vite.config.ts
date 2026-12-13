@@ -43,7 +43,7 @@ function licenceFiles(): Plugin {
         source: [
           'The play page and the build page of @missing-elements/h5p-mcp-app, MIT. Beside them, as separate files:',
           `- the H5P core runtime, @missing-elements/h5p-runtime ${version(runtime)}, GPL-3.0-only: ${ASSETS}/runtime-LICENSE.txt and ${ASSETS}/runtime-NOTICE.txt;`,
-          `- the H5P libraries (the .h5p parts), @missing-elements/h5p-libraries ${version(libraries)}, each under its own licence: ${ASSETS}/libraries-LICENSES.txt;`,
+          `- the H5P libraries (the .h5p parts, and their upgrade scripts in ${ASSETS}/upgrades-*.js), @missing-elements/h5p-libraries ${version(libraries)}, each under its own licence: ${ASSETS}/libraries-LICENSES.txt;`,
           `- the packages bundled into the pages' scripts, with their licences: ${ASSETS}/pages-LICENSES.txt.`,
           ''
         ].join('\n')

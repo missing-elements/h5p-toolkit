@@ -2,14 +2,20 @@ import { BlobWriter, TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter,
 
 /**
  * A package as another site exports it, without its libraries: its `h5p.json` as `change` leaves
- * it, its content and its files. For a test of what reads or plays a package made elsewhere.
+ * it, its content as `rewrite` does, and its files. For a test of what reads a package made elsewhere.
  */
-export async function exportedAs(bytes: Uint8Array, change: (manifest: any) => void = () => {}): Promise<Uint8Array> {
+export async function exportedAs(bytes: Uint8Array, change: (manifest: any) => void = () => {}, rewrite?: (content: any) => void): Promise<Uint8Array> {
   const reader = new ZipReader(new Uint8ArrayReader(bytes))
   const writer = new ZipWriter(new BlobWriter())
   try {
     for (const entry of await reader.getEntries()) {
       if (entry.directory || !(entry.filename === 'h5p.json' || entry.filename.startsWith('content/'))) continue
+      if (entry.filename === 'content/content.json' && rewrite) {
+        const content = JSON.parse(await (entry as FileEntry).getData(new TextWriter()))
+        rewrite(content)
+        await writer.add(entry.filename, new TextReader(JSON.stringify(content)))
+        continue
+      }
       if (entry.filename !== 'h5p.json') {
         await writer.add(entry.filename, new Uint8ArrayReader(await (entry as FileEntry).getData(new Uint8ArrayWriter())))
         continue

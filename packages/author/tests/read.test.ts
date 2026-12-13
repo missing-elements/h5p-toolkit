@@ -277,16 +277,64 @@ describe('a package read back', () => {
     expect(again.notes).toEqual([])
   })
 
-  it('refuses content made for another version of a library than the pack has, naming both', async () => {
+  it('moves content made for an earlier minor to the pack\'s, its parts too, by the libraries\' own steps, and says so', async () => {
     const at = await folder()
-    const { output } = await elsewhere(at)
+    const { output, image } = await elsewhere(at)
+    const now = await readPackage(output, join(at, 'now'))
     const { manifest, content } = await opened(output)
     const main = manifest.preloadedDependencies.find((each: { machineName: string }) => each.machineName === 'H5P.QuestionSet')
-    const minor = Number(main.minorVersion)
+    const [major, minor] = [Number(main.majorVersion), Number(main.minorVersion)]
     main.minorVersion = String(minor - 1)
+    const part = content.questions[0]
+    const [name, version] = part.library.split(' ')
+    const [partMajor, partMinor] = version.split('.').map(Number)
+    part.library = `${name} ${partMajor}.${partMinor - 1}`
     const older = join(at, 'older.h5p')
-    await exported(older, manifest, content)
-    await expect(readPackage(older, join(at, 'read'))).rejects.toThrow(`H5P.QuestionSet ${main.majorVersion}.${minor - 1}, where the pack has ${main.majorVersion}.${minor}`)
+    await exported(older, manifest, content, { [image]: (await entryOf(output, `content/${image}`))! })
+    const read = await readPackage(older, join(at, 'read'))
+    expect(read.source).toEqual(now.source)
+    expect(read.notes).toEqual([
+      { path: 'type', message: `was made for H5P.QuestionSet ${major}.${minor - 1}: moved to ${major}.${minor}, the pack's, by the library's own upgrade, as an H5P site moves it` },
+      { path: 'params.questions[0]', message: `was made for ${name} ${partMajor}.${partMinor - 1}: moved to ${partMajor}.${partMinor}, the pack's, by the library's own upgrade, as an H5P site moves it` },
+      ...now.notes
+    ])
+    const pack = await openPack()
+    try {
+      expect(await readInPage(new File([await readFile(older)], 'older.h5p'), { libraries: pack })).toEqual({ source: read.source, files: read.files, notes: read.notes })
+    } finally {
+      await pack.close()
+    }
+    // None moves content back from a later minor.
+    main.minorVersion = String(minor + 1)
+    const later = join(at, 'later.h5p')
+    await exported(later, manifest, content)
+    await expect(readPackage(later, join(at, 'later'))).rejects.toThrow(`H5P.QuestionSet ${major}.${minor + 1}, where the pack has ${major}.${minor}. A read moves content made for an earlier minor to the pack's`)
+    expect(await exists(join(at, 'later'))).toBe(false)
+  })
+
+  it('runs what a step changes: Image Hotspots 1.10\'s colour is 1.11\'s globalColor (#392)', async () => {
+    const source = await exampleOf('H5P.ImageHotspots.md')
+    const at = await folder()
+    for (const path of paths(source.params)) await writeFile(join(at, path), sample(path))
+    await buildPackage({ ...source, params: { ...source.params, globalColor: '#123456' } }, join(at, 'hotspots.h5p'), { base: at })
+    const { manifest, content } = await opened(join(at, 'hotspots.h5p'))
+    manifest.preloadedDependencies.find((each: { machineName: string }) => each.machineName === 'H5P.ImageHotspots').minorVersion = 10
+    const { globalColor, ...rest } = content
+    expect(globalColor).toBe('#123456')
+    const media = Object.fromEntries(await Promise.all(paths(content).map(async (path) => [path, (await entryOf(join(at, 'hotspots.h5p'), `content/${path}`))!])))
+    await exported(join(at, 'older.h5p'), manifest, { ...rest, color: '#123456' }, media)
+    const read = await readPackage(join(at, 'older.h5p'), join(at, 'read'))
+    expect(read.source.params?.globalColor).toBe('#123456')
+    expect(read.source.params).not.toHaveProperty('color')
+    expect(read.notes.map(({ path }) => path)).toEqual(['type'])
+  })
+
+  it('stops a step that a package\'s content makes loop for good, and refuses the package', async () => {
+    const at = await folder()
+    // Memory Game's step to 1.1 loops to `cards.length`: an object with a length stands in for the array.
+    const manifest = { title: 'Pairs', language: 'en', mainLibrary: 'H5P.MemoryGame', embedTypes: ['iframe'], license: 'U', preloadedDependencies: [{ machineName: 'H5P.MemoryGame', majorVersion: 1, minorVersion: 0 }] }
+    await exported(join(at, 'endless.h5p'), manifest, { cards: { length: 1e12 } })
+    await expect(readPackage(join(at, 'endless.h5p'), join(at, 'read'))).rejects.toThrow(/^H5P\.MemoryGame 1\.0 cannot be moved to H5P\.MemoryGame 1\.\d+: the library's step to 1\.1 failed: Script execution timed out after 1000ms$/)
     expect(await exists(join(at, 'read'))).toBe(false)
   })
 

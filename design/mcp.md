@@ -278,21 +278,26 @@ command is that handler on a port. Its endpoint is `/mcp`.
     and the server holds nothing, so each call carries all its card plays. A list of changes
     needs the earlier source from somewhere: the model's memory, which is what loses a person's
     edits, or the browser's storage, which a card drawn on another device has not.
-  - **A package refused for its libraries' versions plays all the same**, and the page says why
-    the chat cannot change it: one made for other minors of its libraries than the pack's. One
-    that neither plays nor reads, as a file that is no zip, is said, and the person may choose
-    another. A source over 60,000 characters is not handed over, and that is said: how long a
+  - **A package made for earlier minors is read at the pack's**, where the pack has each of its
+    libraries, moved by their own
+    steps (*Content made for an earlier minor is first moved* in author.md), so its source plays with
+    what this server serves, for as long as a chat keeps the card; the moves are among the notes
+    handed over. **One refused, made for a later minor, plays all the same**, and the page says
+    why the chat cannot change it. One that neither plays nor reads, as a file that is no zip, is
+    said, and the person may choose another. A source over 60,000 characters is not handed over, and that is said: how long a
     message a chat takes from a card was not probed.
   - **On the 64 packages on the owner's computer** (2026-12-13, the real page framed by a
     stand-in card): 60 play as opened; the other 4 are of types the pack has not, and say so. Of
-    the 60, 50 read back, their sources 261 to 23,044 characters, and 10 are refused for their
-    versions. Of the 50, 49 build again unchanged with their files taken out of the package;
-    one, an Image Choice example, has two problems, which the read's notes had named.
+    the 60, 58 read back, 8 of them moved from earlier minors, their sources 261 to 32,876
+    characters, and 2 made for later minors are refused. Of the 58, 54 build again unchanged with
+    their files taken out of the package; the other 4 have problems the read's notes had named:
+    an Image Choice example, 2 Interactive Videos with empty required fields as saved, and a Game
+    Map whose Drag and Drop its Game Map 1.5 lists at an earlier minor (#396).
   - **Not seen in a real chat.** Whether ChatGPT passes an `.h5p` to a tool as a file, how long
     a message it takes from a card, and whether a model follows the two calls are not known:
     every test is against a stand-in. Not built: the hand-over with no press; a way on for a
     chat that takes no message from a card, or for the tab a chat's sandbox sends the page to,
-    which has no chat; a read at the package's own versions, which the 10 need; a tool of the
+    which has no chat; a read of content made for a later minor than the pack's; a tool of the
     local server's, which has `h5p_read` and `h5p_build`.
 - **Where the page cannot play in the card's frame, the card offers the activity in a tab, and
   knows it from the browser** (#274), never from a chat's name. A card with no origin
