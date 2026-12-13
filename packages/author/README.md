@@ -144,9 +144,10 @@ one. `-h` shows the help, and `-v` this package's version and the pack's.
 and of the content only what differs from the defaults. Positions and sizes are kept, and each
 part gets a new id when it is built again.
 
-- Content made for an earlier minor of a library is moved to the pack's first, by the library's
-  own upgrade steps, as an H5P site moves it, and each move is a note. Content made for a later
-  minor, or for a library the pack has not, is refused, naming both versions.
+- Content made for an earlier minor of a library is first moved to the pack's minor of it, by the
+  library's own upgrade steps, as an H5P site moves it, and each move is a note. Content made for
+  a later minor is refused, naming both versions, and so is content for a library the pack has
+  not, naming it.
 - What a source has no field for is said and left out: a part's own licence or authors, and a
   file's licence that H5P does not list. A picture's, a video's or a recording's part's licence is
   read as its file's copyright.

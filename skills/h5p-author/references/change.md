@@ -18,8 +18,8 @@ the package with the tool of the first route that holds, below for `course.h5p`:
 
 The read writes `read/course.source.json`, and the files it names beside it. Pass its notes on to
 the user: what a source cannot hold, left out, and a library moved to the tool's version. A
-package made for later versions of its libraries than the tool's is refused, both named: say so,
-and offer to make it anew.
+package made for later versions of its libraries than the tool's, or for a library the tool has
+not, is refused, each named: say so, and offer to make it anew.
 
 Read the type's file, `references/types/<Type>.md`, change the source as the user asked, and keep
 the rest as it is. Build it by the same route from `read/`, where its files are, such as

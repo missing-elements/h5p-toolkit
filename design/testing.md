@@ -11,8 +11,8 @@ the packages (the lockfile, a workflow, the root's `package.json`) tests every p
 is one of the docs below. The player, the verifier, the skills, the embed package and the learner
 journeys take most of the time, so each tests in a job of its own, side by side, and the rest in
 one more. Every package that has a `typecheck` script runs it whatever the change, since each
-package's check writes the types the next one reads. So does `pnpm parts`, which fails the run
-when the library pack's parts and modules, `upgrades.js` among them, differ from what it writes from
+package's check writes the types the next one reads. So does the library package's `pnpm parts`
+(`pnpm --filter @missing-elements/h5p-libraries parts` from the root), which fails the run when the library pack's parts and modules, `upgrades.js` among them, differ from what it writes from
 `libraries.h5p`. A change to `design/`, `docs/`, a root `.md`, `LICENSE` or `.coderabbit.yaml` alone starts
 no run of `ci.yml`, whose `scope` job decides. `docs.yml` runs for every pull request and push to main, whatever it changes: it is
 `pnpm docs:check` alone, the docs held to the code (`design/build.md`).

@@ -401,7 +401,7 @@ plays every example untrusted.
     and CRC in their local headers**, so the player reads each one's size off its header on a
     host without `Range`. The CRC is the normalizer's, through `./crc32`. An mp4 is not moved to
     start in a page: that is the normalizer's, in Node.
-  - **Content made for an earlier minor is moved to the pack's first, by the libraries' own
+  - **Content made for an earlier minor is first moved to the pack's minor, by the libraries' own
     steps** (the owner's, 2026-12-13, for the app's `h5p_edit`: a card a chat keeps plays from its
     source with the libraries we serve, never with the person's file). `upgrade.mjs` runs each
     library's `upgrades.js` as the frame does (*Content written for an older minor is upgraded* in

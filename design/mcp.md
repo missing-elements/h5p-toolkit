@@ -278,8 +278,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
     and the server holds nothing, so each call carries all its card plays. A list of changes
     needs the earlier source from somewhere: the model's memory, which is what loses a person's
     edits, or the browser's storage, which a card drawn on another device has not.
-  - **A package made for earlier minors is read at the pack's**, moved by the libraries' own
-    steps (*Content made for an earlier minor is moved* in author.md), so its source plays with
+  - **A package made for earlier minors is read at the pack's**, where the pack has each of its
+    libraries, moved by their own
+    steps (*Content made for an earlier minor is first moved* in author.md), so its source plays with
     what this server serves, for as long as a chat keeps the card; the moves are among the notes
     handed over. **One refused, made for a later minor, plays all the same**, and the page says
     why the chat cannot change it. One that neither plays nor reads, as a file that is no zip, is

@@ -10,7 +10,10 @@
  * @typedef {{ newest(machineName: string, major?: number): { folder: string, minorVersion: number } | null }} Newest
  */
 
-/** How long a step may take to call back: a step rewrites the parameters at once, and one that never calls back would hold the read. */
+/**
+ * How long a step may take to call back, so one that never does cannot hold a read. One that blocks
+ * is not stopped: the steps are the pack's own code, and a package gives them only its content.
+ */
 const STEP_MS = 3000
 
 /** How deep sub-content is looked for, past any content H5P's editor makes. */
@@ -26,9 +29,8 @@ export const pinnedUpgrades = async () => /** @type {Upgrades} */ ((await import
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /**
- * The content, and every part in it, moved to the pack's minor of its library where it was made for
- * an earlier one: the main library's steps first, then each part's in what they gave back. A later
- * minor, or a library the pack has not, is left as it is.
+ * The content and every part in it, moved to the pack's minor where made for an earlier one: the
+ * main library's steps first, then each part's. A later minor, or a library the pack has not, is left.
  * @param {Newest} pack
  * @param {Upgrades} upgrades
  * @param {{ library: string, params: unknown, metadata: Record<string, unknown> }} main its library as

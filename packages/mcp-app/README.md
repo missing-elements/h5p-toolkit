@@ -54,7 +54,8 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   person to choose it. One made for earlier versions of its libraries is moved to the pack's by
   their own upgrade steps, so the changed activity plays with what the server serves. One made for
   later versions plays, and the page says the chat cannot change it, as it does for a source over
-  60,000 characters, more than one message to a chat is known to carry.
+  60,000 characters, more than one message to a chat is known to carry. One of a content type
+  the server has not does not play, and the page says so.
 - **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.
