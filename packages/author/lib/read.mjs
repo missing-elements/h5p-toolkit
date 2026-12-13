@@ -75,11 +75,12 @@ class SavedMedia extends MediaStore {
  * @param {{ manifest: unknown, content: unknown }} file the package's `h5p.json` and
  *   `content/content.json`, parsed
  * @param {import('./upgrade.mjs').Upgrades} upgrades the pack's steps, by folder
+ * @param {import('./upgrade.mjs').Bounded} [bounded] calls a step where one that blocks can be stopped
  * @returns {Promise<ReadContent>}
  * @throws {Error} where the package names no main library, a step fails, or its content is for a
  *   later minor of a library than the pack's, or one the pack has not
  */
-export async function readContent(pack, file, upgrades) {
+export async function readContent(pack, file, upgrades, bounded) {
   if (!isObject(file.manifest)) throw new Error('h5p.json is not an object')
   if (!isObject(file.content)) throw new Error('content/content.json is not an object')
   const main = typeof file.manifest.mainLibrary === 'string' ? file.manifest.mainLibrary : ''
@@ -94,10 +95,12 @@ export async function readContent(pack, file, upgrades) {
   const note = (/** @type {string} */ path, /** @type {string} */ message) => notes.push({ path, message })
 
   // Moved as an H5P site with the pack's versions moves it: a build makes content for those alone.
-  const upgraded = await upgradeContent(pack, upgrades, { library: `${main} ${Number(named.majorVersion)}.${Number(named.minorVersion)}`, params: file.content, metadata: file.manifest })
+  const upgraded = await upgradeContent(pack, upgrades, { library: `${main} ${Number(named.majorVersion)}.${Number(named.minorVersion)}`, params: file.content, metadata: file.manifest }, bounded)
   for (const { path, was, now } of upgraded.moved) note(path, `was made for ${was}: moved to ${now.split(' ')[1]}, the pack's, by the library's own upgrade, as an H5P site moves it`)
   const type = upgraded.library
   const manifest = { ...file.manifest, ...upgraded.metadata }
+  // Interactive Video's step to 1.20 takes its start screen's title, as on an H5P site: said, not silent.
+  if (typeof file.manifest.title === 'string' && manifest.title !== file.manifest.title) note('title', `was ${JSON.stringify(file.manifest.title)}: the library's own upgrade gave ${JSON.stringify(manifest.title)}, as an H5P site's does`)
   const content = upgraded.params
   if (!isObject(content)) throw new Error(`${type}'s upgrade gave back content that is not an object`)
 

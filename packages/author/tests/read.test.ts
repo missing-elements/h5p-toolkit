@@ -329,6 +329,15 @@ describe('a package read back', () => {
     expect(read.notes.map(({ path }) => path)).toEqual(['type'])
   })
 
+  it('stops a step that a package\'s content makes loop for good, and refuses the package', async () => {
+    const at = await folder()
+    // Memory Game's step to 1.1 loops to `cards.length`: an object with a length stands in for the array.
+    const manifest = { title: 'Pairs', language: 'en', mainLibrary: 'H5P.MemoryGame', embedTypes: ['iframe'], license: 'U', preloadedDependencies: [{ machineName: 'H5P.MemoryGame', majorVersion: 1, minorVersion: 0 }] }
+    await exported(join(at, 'endless.h5p'), manifest, { cards: { length: 1e12 } })
+    await expect(readPackage(join(at, 'endless.h5p'), join(at, 'read'))).rejects.toThrow(/^H5P\.MemoryGame 1\.0 cannot be moved to H5P\.MemoryGame 1\.\d+: the library's step to 1\.1 failed: Script execution timed out after 1000ms$/)
+    expect(await exists(join(at, 'read'))).toBe(false)
+  })
+
   it('in a page: the source, files and notes Node\'s read gives, with the files taken out by their names', async () => {
     const at = await folder()
     const { output, image } = await elsewhere(at)

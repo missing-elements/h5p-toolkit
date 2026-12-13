@@ -6,6 +6,7 @@ import { BlockList, isIP } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { runInNewContext } from 'node:vm'
 import { Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { normalizeArchive } from '@missing-elements/h5p-normalize'
 import { composePackage, sourceOf, typeNames, writePackage } from './build.mjs'
@@ -486,7 +487,8 @@ export async function readPackage(file, folder, options = {}) {
     const pack = await openPack(options.libraries)
     let read
     try {
-      read = await readContent(pack, saved, await pinnedUpgrades())
+      // A package's content can make a library's step loop for good: `{ length: 1e12 }` for an array.
+      read = await readContent(pack, saved, await pinnedUpgrades(), (call) => void runInNewContext('call()', { call }, { timeout: 1000 }))
     } finally {
       await pack.close()
     }

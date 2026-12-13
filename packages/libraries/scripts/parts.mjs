@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { BlobWriter, TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, configure } from '@zip.js/zip.js'
 
@@ -392,6 +392,8 @@ export const upgrades = {
 ${entries.join(',\n')}
 }
 `)
+  // A script takes what a module refuses, `<!--` for one, so the module as written is loaded too.
+  await import(`${pathToFileURL(join(dir, 'upgrades.js')).href}?${Date.now()}`)
   await writeFile(join(dir, 'upgrades.d.ts'), `// Written by scripts/parts.mjs. Do not edit; run \`pnpm parts\` in packages/libraries.
 
 /** A library's steps, by major and then by the minor each moves content to: \`(params, finished, extras)\`, or \`{ contentUpgrade }\`. */

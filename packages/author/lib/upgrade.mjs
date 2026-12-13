@@ -8,11 +8,12 @@
  *   each part's steps by folder, as `@missing-elements/h5p-libraries/upgrades` gives them
  * @typedef {{ path: string, was: string, now: string }} Moved a library moved, where it is in the source
  * @typedef {{ newest(machineName: string, major?: number): { folder: string, minorVersion: number } | null }} Newest
+ * @typedef {(call: () => void) => void} Bounded calls a step, and throws where it blocks too long
  */
 
 /**
  * How long a step may take to call back, so one that never does cannot hold a read. One that blocks
- * is not stopped: the steps are the pack's own code, and a package gives them only its content.
+ * is stopped only where `bounded` can stop it: Node's read gives one, and a page has none.
  */
 const STEP_MS = 3000
 
@@ -35,10 +36,11 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
  * @param {Upgrades} upgrades
  * @param {{ library: string, params: unknown, metadata: Record<string, unknown> }} main its library as
  *   `H5P.ImageHotspots 1.10`, its parameters, and its metadata, as `h5p.json` holds it
+ * @param {Bounded} [bounded] calls a step where one that blocks can be stopped
  * @returns {Promise<{ library: string, params: unknown, metadata: Record<string, unknown>, moved: Moved[] }>}
  * @throws {Error} where a step fails, or the steps of a part the pack has are not known
  */
-export async function upgradeContent(pack, upgrades, main) {
+export async function upgradeContent(pack, upgrades, main, bounded = (call) => call()) {
   /** @type {Moved[]} */
   const moved = []
   /** @type {Map<string, Record<string, Record<string, unknown>> | undefined>} */
@@ -65,7 +67,7 @@ export async function upgradeContent(pack, upgrades, main) {
     const due = Object.keys(minors).filter((key) => Number(key) > minor && Number(key) <= entry.minorVersion).sort((a, b) => Number(a) - Number(b))
     for (const key of due) {
       try {
-        ;({ params, metadata } = await step(minors[key], params, metadata))
+        ;({ params, metadata } = await step(minors[key], params, metadata, bounded))
       } catch (error) {
         throw new Error(`${library} cannot be moved to ${now}: the library's step to ${major}.${key} failed: ${error instanceof Error ? error.message : error}`, { cause: error })
       }
@@ -104,9 +106,10 @@ export async function upgradeContent(pack, upgrades, main) {
  * @param {unknown} entry
  * @param {unknown} params
  * @param {Record<string, unknown> | undefined} metadata
+ * @param {Bounded} bounded
  * @returns {Promise<{ params: unknown, metadata: Record<string, unknown> | undefined }>}
  */
-function step(entry, params, metadata) {
+function step(entry, params, metadata, bounded) {
   const run = typeof entry === 'function' ? entry : isObject(entry) ? entry.contentUpgrade : undefined
   if (typeof run !== 'function') return Promise.reject(new Error('it is not a function'))
   return new Promise((resolve, reject) => {
@@ -117,16 +120,17 @@ function step(entry, params, metadata) {
       settled = true
       clearTimeout(timer)
       if (result) resolve(result)
-      else reject(error instanceof Error ? error : new Error(String(error)))
+      // An error of the place a step was bounded in is no Error here, and has its message all the same.
+      else reject(error instanceof Error ? error : new Error(isObject(error) && typeof error.message === 'string' ? error.message : String(error)))
     }
     const timer = setTimeout(() => end(new Error(`it did not call back in ${STEP_MS} ms`)), STEP_MS)
     try {
-      run(params, (/** @type {unknown} */ error, /** @type {unknown} */ upgraded, /** @type {{ metadata?: unknown } | undefined} */ extras) => {
+      bounded(() => run(params, (/** @type {unknown} */ error, /** @type {unknown} */ upgraded, /** @type {{ metadata?: unknown } | undefined} */ extras) => {
         if (error) return end(error)
         // One that gives back nothing would leave the content with no parameters at all.
         if (upgraded === undefined || upgraded === null) return end(new Error('it gave back no parameters'))
         end(undefined, { params: upgraded, metadata: isObject(extras?.metadata) ? extras.metadata : metadata })
-      }, { metadata })
+      }, { metadata }))
     } catch (error) {
       end(error)
     }

@@ -410,7 +410,12 @@ plays every example untrusted.
     in what a step gave back. Each move is a note. The steps are the libraries package's
     `upgrades` export, loaded when a read needs them. A later minor, or a library the pack has
     not, is still refused, since no step moves content back; so is a read where a step fails or
-    a part's steps are not known. Of the 64 packages on the owner's computer (2026-12-13), the 8
+    a part's steps are not known. A package's content can make a step loop for good, an object
+    with a `length` of 1e12 where Memory Game's step expects a list: Node's read calls each
+    step under a `vm` limit of 1 s, which stopped that one at 317 MB, and a page has no such
+    place, as the frame has none for the same step when it plays the package. Where a step
+    changes the title, as Interactive Video's to 1.20 takes its start screen's, a note says
+    so. Of the 64 packages on the owner's computer (2026-12-13), the 8
     made for earlier minors read: 5 build again unchanged and the verifier passes them; 2
     Interactive Videos hold empty required fields as saved, and a Game Map a Drag and Drop its
     Game Map 1.5 lists at 1.14 (#396). The 2 made for later minors, and 4 of types the pack has
