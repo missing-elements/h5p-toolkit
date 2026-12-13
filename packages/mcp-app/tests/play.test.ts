@@ -236,7 +236,8 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await page.waitForFunction('window.heard.some((message) => message.type === "hand")')
       const hand = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'hand')!
       expect(JSON.parse(hand.text!)).toEqual(READ)
-      expect(hand.notes).toMatch(/^type: was made for H5P\.Column 1\.(\d+): moved to 1\.\d+, the pack's, by the library's own upgrade, as an H5P site moves it$/)
+      // First the core a build of it asks of a site, whole: the person's own may be older.
+      expect(hand.notes).toMatch(/^type: is built with the pack's versions of its libraries, newer than the package's: the site the package came from may not take that build, which needs H5P core 1\.\d+ or newer on a site it is uploaded to(?:: [^\n]+)?\. An older site refuses it\ntype: was made for H5P\.Column 1\.(\d+): moved to 1\.\d+, the pack's, by the library's own upgrade, as an H5P site moves it$/)
     } finally {
       await page.close()
     }
@@ -255,7 +256,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       const source = JSON.parse(hand.text!) as { params: Record<string, unknown> }
       expect(source.params.globalColor).toBe('#123456')
       expect(source.params).not.toHaveProperty('color')
-      expect(hand.notes).toMatch(/^type: was made for H5P\.ImageHotspots 1\.10: moved to 1\.\d+, the pack's, /)
+      expect(hand.notes).toMatch(/^type: was made for H5P\.ImageHotspots 1\.10: moved to 1\.\d+, the pack's, /m)
     } finally {
       await page.close()
     }

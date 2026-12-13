@@ -88,13 +88,21 @@ export function coreApiOf(libraries) {
 const CORE_RELEASES = new Map([['1.28', 'Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later']])
 
 /**
+ * What a site needs to take a package asking for `core`, to follow "Needs" or "which needs".
+ * @param {CoreApi} core
+ */
+export function coreNeed(core) {
+  const version = `${core.majorVersion}.${core.minorVersion}`
+  const releases = CORE_RELEASES.get(version)
+  return `H5P core ${version} or newer on a site it is uploaded to${releases ? `: ${releases}` : ''}. An older site refuses it`
+}
+
+/**
  * The line a build says of the core a site needs to take its package (`coreApiOf`).
  * @param {CoreApi} core
  */
 export function coreApiLine(core) {
-  const version = `${core.majorVersion}.${core.minorVersion}`
-  const releases = CORE_RELEASES.get(version)
-  return `Needs H5P core ${version} or newer on a site it is uploaded to${releases ? `: ${releases}` : ''}. An older site refuses it.`
+  return `Needs ${coreNeed(core)}.`
 }
 
 /** @typedef {{ majorVersion: number, minorVersion: number }} CoreApi a core API version, as a `library.json` names one */
