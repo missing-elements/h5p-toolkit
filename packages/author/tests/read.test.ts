@@ -293,14 +293,14 @@ describe('a package read back', () => {
     await exported(older, manifest, content, { [image]: (await entryOf(output, `content/${image}`))! })
     const read = await readPackage(older, join(at, 'read'))
     expect(read.source).toEqual(now.source)
-    // The last says the core a build of the source asks of a site: the package's own may be older.
+    // The first says the core a build of the source asks of a site: the package's own may be older.
     const need = coreApiLine((await buildPackage(read.source, undefined, { base: join(at, 'read'), check: true })).coreApi).slice('Needs '.length, -1)
-    expect(need).toMatch(/^H5P core 1\.\d+ or newer on a site it is uploaded to/)
+    expect(need).toMatch(/^H5P core 1\.\d+ or newer on a site it is uploaded to.*\. An older site refuses it$/)
     expect(read.notes).toEqual([
+      { path: 'type', message: `is built with the pack's versions of its libraries, newer than the package's: the site the package came from may not take that build, which needs ${need}` },
       { path: 'type', message: `was made for H5P.QuestionSet ${major}.${minor - 1}: moved to ${major}.${minor}, the pack's, by the library's own upgrade, as an H5P site moves it` },
       { path: 'params.questions[0]', message: `was made for ${name} ${partMajor}.${partMinor - 1}: moved to ${partMajor}.${partMinor}, the pack's, by the library's own upgrade, as an H5P site moves it` },
-      ...now.notes,
-      { path: 'type', message: `is built with the pack's versions of its libraries, newer than the package's: the site the package came from may not take that build, which needs ${need}` }
+      ...now.notes
     ])
     const pack = await openPack()
     try {
@@ -330,7 +330,7 @@ describe('a package read back', () => {
     const read = await readPackage(join(at, 'older.h5p'), join(at, 'read'))
     expect(read.source.params?.globalColor).toBe('#123456')
     expect(read.source.params).not.toHaveProperty('color')
-    // The move, and what a build of the source then asks of a site.
+    // What a build of the source asks of a site, and the move.
     expect(read.notes.map(({ path }) => path)).toEqual(['type', 'type'])
   })
 

@@ -189,10 +189,8 @@ describe('the quiz format', () => {
     // A minor left out is 0, and what is not two whole numbers is passed over: never "2.NaN".
     expect(coreApiOf([{ coreApi: { majorVersion: 2 } }])).toEqual({ majorVersion: 2, minorVersion: 0 })
     expect(coreApiOf([{ coreApi: { majorVersion: 2, minorVersion: 'x' } }, { coreApi: { majorVersion: 1.5, minorVersion: 1 } }])).toEqual({ majorVersion: 1, minorVersion: 0 })
-    expect(coreApiLine({ majorVersion: 1, minorVersion: 28 })).toBe('Needs H5P core 1.28 or newer on a site it is uploaded to: Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later. An older site refuses it; the Lumi desktop app, up to its 1.0.3, has core 1.27.')
-    expect(coreApiLine({ majorVersion: 1, minorVersion: 29 })).toBe('Needs H5P core 1.29 or newer on a site it is uploaded to. An older site refuses it; the Lumi desktop app, up to its 1.0.3, has core 1.27.')
-    // Lumi is named only for a core past its own.
-    expect(coreApiLine({ majorVersion: 1, minorVersion: 27 })).toBe('Needs H5P core 1.27 or newer on a site it is uploaded to. An older site refuses it.')
+    expect(coreApiLine({ majorVersion: 1, minorVersion: 28 })).toBe('Needs H5P core 1.28 or newer on a site it is uploaded to: Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later. An older site refuses it.')
+    expect(coreApiLine({ majorVersion: 1, minorVersion: 29 })).toBe('Needs H5P core 1.29 or newer on a site it is uploaded to. An older site refuses it.')
   })
 
   it('builds standalone Multiple Choice, escapes markup, and preserves false and zero values', async () => {

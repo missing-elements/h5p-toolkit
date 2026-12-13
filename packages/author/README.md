@@ -25,7 +25,7 @@ npx @missing-elements/h5p-author@latest build rivers.json rivers.h5p
 
 ```
 Built /work/rivers.h5p: H5P.Blanks, 9 libraries from the library pack 1.1.2, 3 more for installing on an H5P site.
-Needs H5P core 1.28 or newer on a site it is uploaded to: Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later. An older site refuses it; the Lumi desktop app, up to its 1.0.3, has core 1.27.
+Needs H5P core 1.28 or newer on a site it is uploaded to: Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later. An older site refuses it.
 Its source, naming the 9 libraries it was built with, H5P.Blanks 1.14 first, is /work/rivers.source.json: hand it over with the package.
 H5P.Blanks 1.14: interface texts from its translation language/de.json.
 Not verified: run npx @missing-elements/h5p-verify@latest on it and look at its screenshot before handing it over.

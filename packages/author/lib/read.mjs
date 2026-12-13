@@ -175,8 +175,8 @@ export async function readContent(pack, file, upgrades, bounded) {
     }
   }
 
-  // Said once, with the core where a build could be made: the package's own site may be older.
-  if (upgraded.moved.length) note('type', `is built with the pack's versions of its libraries, newer than the package's: the site the package came from may not take that build${core ? `, which needs ${coreNeed(core)}` : ''}`)
+  // First, since the card hands a chat only the start of a long list: the package's own site may be older.
+  if (upgraded.moved.length) notes.unshift({ path: 'type', message: `is built with the pack's versions of its libraries, newer than the package's: the site the package came from may not take that build${core ? `, which needs ${coreNeed(core)}` : ''}` })
 
   const files = [...new Set(generator.stored.map((file) => String(file.path)))].filter((path) => !/^[a-z][a-z0-9+.-]*:/i.test(path))
   return { source, files, notes }
