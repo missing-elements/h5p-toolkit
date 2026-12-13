@@ -374,8 +374,9 @@ async function writeUpgrades(index, dir) {
     const body = `function (H5P) {\n    var H5PUpgrades = {}\n${text}\n    return H5PUpgrades[${JSON.stringify(machineName)}]\n  }`
     let steps
     try {
-      // Called inside the context, so the limit holds the script's own code: a refresh fetches it.
-      steps = runInNewContext(`'use strict'; (${body})({})`, {}, { timeout: 3000 })
+      // Called inside the context, its promise callbacks run before the return, so the limit holds
+      // all of the script's own code: a refresh fetches it.
+      steps = runInNewContext(`'use strict'; (${body})({})`, {}, { timeout: 3000, microtaskMode: 'afterEvaluate' })
     } catch (error) {
       throw new Error(`${folder}/upgrades.js does not run in a module: ${error instanceof Error ? error.message : error}`, { cause: error })
     }
