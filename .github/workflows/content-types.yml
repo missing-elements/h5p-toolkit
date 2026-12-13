@@ -1,7 +1,7 @@
 name: Content types
 
 # Plays every content type in the library pack, untrusted and trusted, and fails when one does not
-# reach `ready` or errors while booting. Runs after the pack's refresh, which runs it too.
+# reach `ready` or errors while booting. The pack's monthly refresh and the core's weekly one run it too.
 
 on:
   schedule:
