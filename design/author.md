@@ -491,7 +491,11 @@ plays every example untrusted.
   package carries to have its preloaded, dynamic and editor dependencies with it at the exact
   major.minor, or installed on the site; a fresh Moodle refused 28 of 32 examples without them (see
   *The pack carries what an H5P site's upload check wants* in libraries.md). The owner's call:
-  always carry them. `lib/install.mjs` walks from the selected parts over the pack's index at
+  always carry them. They install only for a user who may update libraries (`mayUpdateLibraries`,
+  in Moodle a manager); for any other, as a teacher, the check reads no library folder and wants
+  `h5p.json`'s libraries installed at their major.minor, or a newer minor of the main one (read in
+  H5P core's source, 2026-12-13, not tried). So the hand-over (`built-here.md`) says what a
+  teacher's administrator does when Moodle refuses the file. `lib/install.mjs` walks from the selected parts over the pack's index at
   exact versions (`installClosure`), and `writePackage` writes them after the content and the
   media, where nothing reads them as the package plays; `h5p.json` lists what plays, as the
   platforms' exports do. A package with media then goes through the normalizer told to write that

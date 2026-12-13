@@ -36,10 +36,13 @@ Not verified: run npx @missing-elements/h5p-verify@latest on it and look at its 
   each part checked against the pack's SHA-256 index. What the source leaves out comes from the
   libraries' own defaults, and their translation for the content's language.
 - **An H5P site takes it.** It carries the editor libraries a site's upload check asks for: a
-  Moodle 4.5.15 with no library installed accepted every type's example (Moodle was the one
-  site tried; WordPress and Drupal run the same check). They add 120 kB to a Question Set and
-  several MB to a Course Presentation. The site needs the H5P core that the
-  build's second line names.
+  Moodle 4.5.15 with no library installed accepted every type's example from its administrator
+  (Moodle was the one site tried; WordPress and Drupal run the same check). They add 120 kB to a
+  Question Set and several MB to a Course Presentation. The site needs the H5P core that the
+  build's second line names. A teacher may not install libraries, so a teacher's upload passes
+  only where the site has the package's versions; where Moodle refuses it for a missing library,
+  the administrator uploads it once or runs the task "Download available H5P content types from
+  h5p.org".
 - **The source is written beside it**, as `rivers.source.json`, with one field more: `builtWith`,
   the libraries it plays with and their versions, the type first. Keep it to change the package
   later. A build with a newer version of any of them says so, since a field may have changed.
