@@ -5,8 +5,8 @@ name: Library pack
 
 on:
   schedule:
-    # Before Moodle's own task takes the hub's content types that day, so no pack is ahead of a
-    # Moodle site that runs it (design/libraries.md, *The pack follows Moodle*).
+    # Early on the day Moodle's own task takes the hub's content types, so a pack is seldom ahead
+    # of a Moodle site that runs it; not ensured (design/libraries.md, *The pack follows Moodle*).
     - cron: '0 0 1 * *'
   workflow_dispatch:
 

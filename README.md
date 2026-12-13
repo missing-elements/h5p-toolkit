@@ -292,9 +292,9 @@ says where it goes in each app.
   telemetry. The library pack comes from jsDelivr unless you serve a copy, and the hosted demo
   counts page views, with no cookies ([privacy](docs/privacy.md)).
 - **Kept current.** On the 1st of each month, as Moodle takes the H5P hub's content types, CI
-  rebuilds the library pack from the hub; every week it takes H5P's interface strings from
-  Moodle's translations. Each opens a pull request when something changed, and plays every
-  content type in the pack, trusted and untrusted. The player, `h5p-embed` and `h5p-verify` are at
+  rebuilds the library pack from the hub, plays every content type in it, trusted and untrusted,
+  and opens a pull request when a library changed. Every week it takes H5P's interface strings
+  from Moodle's translations, and opens a pull request when one changed. The player, `h5p-embed` and `h5p-verify` are at
   version 2 and the other npm packages at 1, except `h5p-mcp`, `h5p-mcp-app` and H5P Preview, which
   are 0.x; [Compatibility](docs/compatibility.md) says what a version number promises.
 

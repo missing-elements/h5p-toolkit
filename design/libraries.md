@@ -292,15 +292,16 @@ Which libraries a package plays with: the check that it has them, the sources in
   refreshed every Monday). Moodle's task `h5p_get_content_types_task`, on by default, runs at a
   random hour on the 1st (`lib/db/tasks.php`) and installs each content type's newest version on
   the hub that the site has not, skipping one that asks for a newer core than the site's
-  (`core::fetch_latest_content_types`). Only a manager may install libraries from a file
-  (`moodle/h5p:updatelibraries`), so a teacher's upload passes the check above only where the
+  (`core::fetch_latest_content_types`). Installing libraries from a file takes the capability
+  `moodle/h5p:updatelibraries`, which Moodle gives the manager role alone by default
+  (`lib/db/access.php`), so a teacher's upload passes the check above only where the
   site has every library at the package's version, or a newer minor of its main library
   (`libraryHasUpgrade`): a package newer than the site is refused. Refreshed weekly, a pack and
   every package built from it were ahead of such a site for up to a month after a hub release; a
-  pack taken before the sites' run is not. Read in Moodle 4.5's and H5P core's source on
-  2026-12-13, not run on a site. Still behind it: a site with the task off, one on a core before
-  1.28, which skips the types that ask for it, and one east of UTC whose run falls before ours
-  with a hub release in between. A hub fix reaches the pack up to a month later; a refresh by
+  pack taken before the sites' run seldom is: the order is not ensured. Read in Moodle 4.5's and
+  H5P core's source on 2026-12-13, not run on a site. Still behind it: a site with the task off,
+  one on a core before 1.28, which skips the types that ask for it, and one whose run falls before
+  ours, east of UTC or ours delayed by GitHub's scheduler, with a hub release in between. A hub fix reaches the pack up to a month later; a refresh by
   hand (`workflow_dispatch`) takes it at once, and is ahead of Moodle until the next 1st.
 - **A folder that leaves the pack is kept, in `earlier/`** (#392, the owner's call, 2026-12-12:
   a card a chat kept plays with the libraries it was made with, *A card plays with the libraries it

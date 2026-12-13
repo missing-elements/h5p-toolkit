@@ -15,9 +15,9 @@ backend, and no service of ours or H5P Group's between your learners and your co
 
 Version 2; [Compatibility](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/compatibility.md)
 says what a version number promises. **On the 1st of each month**, as Moodle takes the H5P hub's
-content types, a job rebuilds the library pack from the hub, and **every week** another takes the
-interface strings from Moodle's translations. Each opens a pull request when something changed,
-and plays every content type in the pack, trusted and untrusted.
+content types, a job rebuilds the library pack from the hub, plays every content type in it,
+trusted and untrusted, and opens a pull request when a library changed. **Every week** another
+takes the interface strings from Moodle's translations, and opens a pull request when one changed.
 
 ## Features
 
