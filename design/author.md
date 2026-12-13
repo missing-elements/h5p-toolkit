@@ -515,6 +515,14 @@ plays every example untrusted.
   up to its 1.0.3 (`config/h5p-config.ts`, read 2026-12-13), and `checkCoreVersion` in the
   `@lumieducation/h5p-server` 9.3.3 it pins refuses a newer `coreApi`. H5P.com is not tested,
   and is no target (the owner's, 2026-12-13): the people this is for use the free services.
+- **No build for older sites** (the owner's, 2026-12-13). A site on a core before 1.28 is told
+  what a package needs, and no package is built at older library versions for it. Of the 140,416
+  registered sites on a Moodle with H5P built in (stats.moodle.org, read 2026-12-13), 33% are
+  surely on 1.28 (5.2, 5.3, and 4.5, 5.0 and 5.1 from the releases above) and 31% surely older,
+  nearly all on 4.4 or before, which never get it. The other 36% are recorded as 4.5.0, 5.0.0 or
+  5.1.0, which reads as a point release not recorded. A source for such a build exists: those
+  sites ask `api.h5p.org`, which still serves a bundle for 53 of 55 content types asked for, none
+  needing more than 1.27 (downloaded 2026-12-13). Nothing was built from them or uploaded.
 - **Where `npx` cannot install, a page builds.** ChatGPT's sandbox reaches npm only through
   OpenAI's mirror, which refuses or hangs, and nothing in the skill can fix that. So the skill
   hands over the source for the build page, `https://missing-elements.github.io/h5p/build/`,
