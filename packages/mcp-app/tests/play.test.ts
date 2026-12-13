@@ -236,7 +236,8 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await page.waitForFunction('window.heard.some((message) => message.type === "hand")')
       const hand = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'hand')!
       expect(JSON.parse(hand.text!)).toEqual(READ)
-      expect(hand.notes).toMatch(/^type: was made for H5P\.Column 1\.(\d+): moved to 1\.\d+, the pack's, by the library's own upgrade, as an H5P site moves it$/)
+      // Then the core a build of it asks of a site: the person's own may be older.
+      expect(hand.notes).toMatch(/^type: was made for H5P\.Column 1\.(\d+): moved to 1\.\d+, the pack's, by the library's own upgrade, as an H5P site moves it\ntype: is built with the pack's versions of its libraries, newer than the package's: the site the package came from may not take that build, which needs H5P core 1\.\d+ or newer on a site it is uploaded to.*$/)
     } finally {
       await page.close()
     }

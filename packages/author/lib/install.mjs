@@ -88,13 +88,29 @@ export function coreApiOf(libraries) {
 const CORE_RELEASES = new Map([['1.28', 'Moodle 4.5.11, 5.0.7 or 5.1.4 and later, or the WordPress H5P plugin 1.17 and later']])
 
 /**
+ * The Lumi desktop app's core, and the newest release that has it: read in its source on 2026-12-13
+ * (`config/h5p-config.ts` at v1.0.3). Said of a package that asks for a newer core.
+ */
+const LUMI = { majorVersion: 1, minorVersion: 27, release: '1.0.3' }
+
+/**
+ * What a site needs to take a package asking for `core`, to follow "Needs" or "which needs".
+ * @param {CoreApi} core
+ */
+export function coreNeed(core) {
+  const version = `${core.majorVersion}.${core.minorVersion}`
+  const releases = CORE_RELEASES.get(version)
+  const past = core.majorVersion > LUMI.majorVersion || (core.majorVersion === LUMI.majorVersion && core.minorVersion > LUMI.minorVersion)
+  const lumi = past ? `; the Lumi desktop app, up to its ${LUMI.release}, has core ${LUMI.majorVersion}.${LUMI.minorVersion}` : ''
+  return `H5P core ${version} or newer on a site it is uploaded to${releases ? `: ${releases}` : ''}. An older site refuses it${lumi}`
+}
+
+/**
  * The line a build says of the core a site needs to take its package (`coreApiOf`).
  * @param {CoreApi} core
  */
 export function coreApiLine(core) {
-  const version = `${core.majorVersion}.${core.minorVersion}`
-  const releases = CORE_RELEASES.get(version)
-  return `Needs H5P core ${version} or newer on a site it is uploaded to${releases ? `: ${releases}` : ''}. An older site refuses it.`
+  return `Needs ${coreNeed(core)}.`
 }
 
 /** @typedef {{ majorVersion: number, minorVersion: number }} CoreApi a core API version, as a `library.json` names one */

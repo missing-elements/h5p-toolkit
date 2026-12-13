@@ -415,7 +415,9 @@ plays every example untrusted.
     step under a `vm` limit of 1 s, which stopped that one at 317 MB, and a page has no such
     place, as the frame has none for the same step when it plays the package. Where a step
     changes the title, as Interactive Video's to 1.20 takes its start screen's, a note says
-    so. Of the 64 packages on the owner's computer (2026-12-13), the 8
+    so. A last note says that a build of the source is for newer versions than the package's,
+    which its own site may not take, and the core it needs (`coreNeed`, the build's line):
+    the card shows no build's line, so the note is where a chat learns it. Of the 64 packages on the owner's computer (2026-12-13), the 8
     made for earlier minors read: 5 build again unchanged and the verifier passes them; 2
     Interactive Videos hold empty required fields as saved, and a Game Map a Drag and Drop its
     Game Map 1.5 lists at 1.14 (#396). The 2 made for later minors, and 4 of types the pack has
@@ -505,7 +507,12 @@ plays every example untrusted.
   on 2026-11-19, Moodle has 1.28 from 4.5.11, 5.0.7 and 5.1.4 (2026-04-16), and the WordPress
   plugin from 1.17. `coreApiOf` takes the newest over the parts a package carries. A build from
   the command line (not `build --check`, which writes no package) and `h5p_build` print
-  `coreApiLine`, which names those releases for 1.28 and only the version for any other.
+  `coreApiLine`, which names those releases for 1.28 and only the version for any other. For a
+  core past 1.27 it also says that the Lumi desktop app has 1.27 up to its 1.0.3, the newest:
+  read on 2026-12-13 in Lumi's `config/h5p-config.ts` at that tag and on its main branch, with
+  `checkCoreVersion` in the `@lumieducation/h5p-server` 9.3.3 it pins refusing a newer
+  `coreApi`. Not run: no package of ours has been imported into Lumi, nor uploaded to H5P.com,
+  which the line does not name.
 - **Where `npx` cannot install, a page builds.** ChatGPT's sandbox reaches npm only through
   OpenAI's mirror, which refuses or hangs, and nothing in the skill can fix that. So the skill
   hands over the source for the build page, `https://missing-elements.github.io/h5p/build/`,

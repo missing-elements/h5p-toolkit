@@ -1,6 +1,7 @@
 import { composePackage, sourceOf, typeNames } from './build.mjs'
 import { checkContent, layoutContext, valueAt } from './check.mjs'
 import { ContentGenerator, librariesIn } from './generator.mjs'
+import { coreNeed } from './install.mjs'
 import { loadLibraries } from './libraries.mjs'
 import { MediaStore, writtenCopyright } from './media.mjs'
 import { CC_VERSIONS, LICENSES, ROLES } from './metadata.mjs'
@@ -145,10 +146,13 @@ export async function readContent(pack, file, upgrades, bounded) {
   const saved = new Map(generator.stored.map((file) => [String(file.path), file]))
   const read = sourceOf(source, typeNames(pack))
   for (const { path, message } of read.problems) note(path, message)
+  /** @type {import('./install.mjs').CoreApi | undefined} */
+  let core
   for (let round = 0; round < 2; round++) {
     let built
     try {
       built = await composePackage(read.source, pack, new SavedMedia(saved), [])
+      core = built.coreApi
     } catch (error) {
       if (!(error instanceof SourceError)) throw error
       for (const { path, message } of error.problems) note(path, `${message}: a build of this source asks for it`)
@@ -170,6 +174,9 @@ export async function readContent(pack, file, upgrades, bounded) {
       break
     }
   }
+
+  // Said once, with the core where a build could be made: the package's own site may be older.
+  if (upgraded.moved.length) note('type', `is built with the pack's versions of its libraries, newer than the package's: the site the package came from may not take that build${core ? `, which needs ${coreNeed(core)}` : ''}`)
 
   const files = [...new Set(generator.stored.map((file) => String(file.path)))].filter((path) => !/^[a-z][a-z0-9+.-]*:/i.test(path))
   return { source, files, notes }
