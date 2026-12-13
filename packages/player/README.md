@@ -14,9 +14,10 @@ backend, and no service of ours or H5P Group's between your learners and your co
 [VS Code extension](https://marketplace.visualstudio.com/items?itemName=MissingElements.h5p-preview)
 
 Version 2; [Compatibility](https://github.com/missing-elements/h5p-toolkit/blob/main/docs/compatibility.md)
-says what a version number promises. **Every week** a job rebuilds the library pack from the H5P
-hub and the interface strings from Moodle's translations, opens a pull request when either
-changed, and plays every content type in the pack, trusted and untrusted.
+says what a version number promises. **On the 1st of each month**, as Moodle takes the H5P hub's
+content types, a job rebuilds the library pack from the hub, and **every week** another takes the
+interface strings from Moodle's translations. Each opens a pull request when something changed,
+and plays every content type in the pack, trusted and untrusted.
 
 ## Features
 

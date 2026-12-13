@@ -97,7 +97,7 @@ Which libraries a package plays with: the check that it has them, the sources in
   accepted: a page writing it fails on that address, named in the error, rather than playing
   something it did not name. Pinned rather than `@0`, so a player release always plays against the
   same libraries, and `check-library-pack.mjs` in the player's `prepublishOnly` refuses a version
-  not on npm, or one whose `parts/index.json` on jsDelivr is not this checkout's: the weekly
+  not on npm, or one whose `parts/index.json` on jsDelivr is not this checkout's: the monthly
   refresh (`.github/workflows/libraries.yml`) bumps the pack on a branch and stamps the player —
   version and `pack-index.ts` — in the same change, and a player published after merging it but
   before the pack would send every stripped export to a 404, or have every part refused for its
@@ -120,7 +120,7 @@ Which libraries a package plays with: the check that it has them, the sources in
   in place of a package's older ones.** `packages/libraries/parts/` holds one archive per library
   folder, each with a minimal `h5p.json` of its own, which the reader requires, its entries copied
   from the pack as they are (zip.js `passThrough`), so a part's bytes change only when its
-  library does and the weekly refresh commits only those; `parts/index.json` says each library's
+  library does and the refresh commits only those; `parts/index.json` says each library's
   full version, dependencies and addon patterns and its archive's size and SHA-256. Every entry of
   the pack and its parts carries `FIXED_DATE` (`scripts/parts.mjs`), built from local fields,
   since a zip records a wall-clock time and zip.js reads the Date's local ones; built from UTC
@@ -287,6 +287,21 @@ Which libraries a package plays with: the check that it has them, the sources in
   offered and without. Over a host without `Range` the frame boots before the run arrives: the
   author writes it after the content, and a package with media goes through the normalizer, which
   the author's Node build and the demo's script tell to write it after the media (`last`).
+- **The pack follows Moodle: it is refreshed at 00:00 UTC on the 1st of each month** (the
+  owner's call, 2026-12-13: Moodle is where most of the packages built here go; before, it was
+  refreshed every Monday). Moodle's task `h5p_get_content_types_task`, on by default, runs at a
+  random hour on the 1st (`lib/db/tasks.php`) and installs each content type's newest version on
+  the hub that the site has not, skipping one that asks for a newer core than the site's
+  (`core::fetch_latest_content_types`). Only a manager may install libraries from a file
+  (`moodle/h5p:updatelibraries`), so a teacher's upload passes the check above only where the
+  site has every library at the package's version, or a newer minor of its main library
+  (`libraryHasUpgrade`): a package newer than the site is refused. Refreshed weekly, a pack and
+  every package built from it were ahead of such a site for up to a month after a hub release; a
+  pack taken before the sites' run is not. Read in Moodle 4.5's and H5P core's source on
+  2026-12-13, not run on a site. Still behind it: a site with the task off, one on a core before
+  1.28, which skips the types that ask for it, and one east of UTC whose run falls before ours
+  with a hub release in between. A hub fix reaches the pack up to a month later; a refresh by
+  hand (`workflow_dispatch`) takes it at once, and is ahead of Moodle until the next 1st.
 - **A folder that leaves the pack is kept, in `earlier/`** (#392, the owner's call, 2026-12-12:
   a card a chat kept plays with the libraries it was made with, *A card plays with the libraries it
   was made with* in mcp.md). A refresh that moves a library to a newer minor drops the older folder

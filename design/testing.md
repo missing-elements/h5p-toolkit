@@ -262,7 +262,7 @@ minutes locally, five on CI.
   browser context, so the pack is downloaded once; four plays at a time.
 - **It runs in CI** (`.github/workflows/content-types.yml`) every Monday and by hand, with the
   report as the run's summary and the packages and screenshots as an artifact; and the pack's
-  weekly refresh and the core's each run it against the new pack or core and put the report in
+  monthly refresh and the core's weekly one each run it against the new pack or core and put the report in
   their pull request. GitHub holds the CI of a pull request a workflow opened until a maintainer
   approves it, so each starts CI on its branch (`gh workflow run ci.yml`): every package in Chromium, and the player's browser
   suite, the app's tests and the learner journeys in Firefox and WebKit.

@@ -82,7 +82,7 @@ Applied to this repository:
   there (`.brand-by`, so the bar is no wider; one line in an installed window's title bar), in
   every page's `og:site_name`, in the front page's `WebSite` name and on the social card;
 - the header of the pack's `libraries.txt`, which the pages link, says it too, in step with its
-  generator so that the weekly refresh sees no change.
+  generator so that the refresh sees no change.
 
 Left as they are: the npm names, whose scope names the author, and which the policy treats as
 names in code, and so the repository's name, `missing-elements/h5p-toolkit`; descriptive uses
