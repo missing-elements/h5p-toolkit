@@ -62,9 +62,10 @@ Deliver:
   LMS;
 - that it carries the editor libraries an H5P site's upload check asks for, so a Moodle with no
   library installed accepts it from its administrator (the one site tried). A teacher may not
-  install libraries, so a teacher's upload passes only where the site already has the file's
+  install libraries, so a teacher's upload passes where the site already has the file's
   versions. If Moodle says "Missing required library …" or "Missing main library …", the
-  administrator uploads the file once, which installs them, or runs the scheduled task "Download
-  available H5P content types from h5p.org", which takes the H5P hub's newest, as the file has;
+  administrator uploads the file once, which installs them. The scheduled task "Download
+  available H5P content types from h5p.org" may be enough instead: it takes the H5P hub's newest
+  versions, which a file built from an older release lacks;
 - that it carries H5P's libraries, each under its own licence, most MIT, so the user checks those
   terms before they distribute it.
