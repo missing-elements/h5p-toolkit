@@ -183,6 +183,8 @@ export interface FrameOptions {
   reportingIsEnabled?: boolean
   /** The id statements carry as their object. Default: the package URL, or the frame's own for a file. */
   activityId?: string
+  /** One colour, `#rrggbb`, that the frame turns into the H5P theme's main colour and its steps. */
+  themeColor?: string
 }
 
 /** The learner, as H5P names the xAPI actor; h5p-standalone's `user`. */

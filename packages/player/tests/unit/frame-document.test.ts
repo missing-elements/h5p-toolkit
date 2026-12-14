@@ -425,6 +425,17 @@ describe('the host’s frame options', () => {
     expect(html).not.toContain('"downloadUrl"')
   })
 
+  it('carry a hex theme-color, with its variables for the boot script, and nothing for another value (#379)', () => {
+    const config = bootConfigOf(withOptions({ themeColor: '#B00020' }))
+    expect(config.options).toEqual({ themeColor: '#b00020' })
+    expect(config.theme['--h5p-theme-main-cta-base']).toBe('#b00020')
+    for (const themeColor of ['red', '#b00020; } body { display: none', 7]) {
+      const refused = bootConfigOf(withOptions({ themeColor }))
+      expect(refused.options).toBeUndefined()
+      expect(refused.theme).toBeUndefined()
+    }
+  })
+
   it('let the custom stylesheets and scripts load from their own origins, as the frame assets do', () => {
     const csp = buildContentSecurityPolicy({
       ...options,

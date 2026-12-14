@@ -293,7 +293,7 @@ export function startEmbed({ packBase = null, pack = null, librariesPack = null,
     // Content made for a newer version than any source has plays at the older one, unless the
     // embedding page would rather have it refused.
     if (params.get('downgrade-libraries') === 'off') player.setAttribute('downgrade-libraries', 'off')
-    for (const name of ['activity-id', 'custom-css']) {
+    for (const name of ['activity-id', 'custom-css', 'theme-color']) {
       const value = params.get(name)?.trim()
       if (value) player.setAttribute(name, value)
     }

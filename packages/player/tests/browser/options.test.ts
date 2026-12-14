@@ -1,6 +1,7 @@
 import { type H5PPlayerElement } from '../../src/h5p-offline-player'
 import { describe, expect, it, vi } from 'vitest'
 import '../../src/h5p-offline-player'
+import { themeVariables } from '../../src/shared/theme'
 import { FIXTURES, createPlayer, frameDocument, frameWindow, play, waitForEvent } from './utils'
 
 /**
@@ -107,6 +108,28 @@ describe('the display and loading options', () => {
     // may still be on its way; on CI it was, once.
     await vi.waitFor(() => expect(getComputedStyle(doc.body).getPropertyValue('--h5p-test-custom').trim()).toBe('applied'), { timeout: 5_000 })
     expect((frameWindow(player) as unknown as { __h5pCustom?: string }).__h5pCustom).toBe('ran')
+  })
+
+  /** A theme variable as the frame's content reads it, H5P's `:root` rules and the host's included. */
+  const themed = (player: H5PPlayerElement, name: string) => getComputedStyle(frameDocument(player).documentElement).getPropertyValue(`--h5p-theme-${name}`).trim()
+
+  it('themes the content in theme-color over H5P\'s colours, and a custom stylesheet wins over it (#379)', async () => {
+    const player = await play(FIXTURES.basic, { 'theme-color': '#B00020', 'custom-css': '/tests/browser/custom/theme.css' })
+    // Stylesheets are not waited for before `ready`.
+    await vi.waitFor(() => expect(themed(player, 'main-cta-dark')).toBe('#123456'), { timeout: 5_000 })
+    expect(themed(player, 'main-cta-base')).toBe('#b00020')
+    expect(themed(player, 'contrast-cta')).toBe(themeVariables('#b00020')['--h5p-theme-contrast-cta'])
+  })
+
+  it('keeps H5P\'s colours for a theme-color that is not a hex colour, and says so (#379)', async () => {
+    const warn = vi.spyOn(console, 'warn')
+    try {
+      const player = await play(FIXTURES.basic, { 'theme-color': 'red' })
+      await vi.waitFor(() => expect(themed(player, 'main-cta-base')).toBe('#006FBF'), { timeout: 5_000 })
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('theme-color takes a hex colour, such as #b00020, not "red"'))
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('turns the submit button on with reporting, where the content reads it: the integration and the instance', async () => {

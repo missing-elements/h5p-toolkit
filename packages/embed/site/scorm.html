@@ -65,6 +65,11 @@
           <label class="scorm-check"><input type="checkbox" id="completion-score" aria-describedby="completion-score-hint" /> Count content that finishes without a score as 100</label>
           <span class="step-hint" id="completion-score-hint">For a gradebook that needs a number: a questionnaire, submitted, records 100. Content that never finishes, such as an Accordion or a presentation without questions, stays incomplete.</span>
         </p>
+        <p>
+          <label for="theme-color">Colour of buttons and links</label>
+          <input type="text" id="theme-color" placeholder="H5P's blue" pattern="\s*#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\s*" spellcheck="false" autocomplete="off" aria-describedby="theme-color-hint" />
+          <span class="step-hint" id="theme-color-hint">A hex colour, such as #b00020; a pale one is darkened until text reads on it. Some content types keep their own colours, such as Branching Scenario and Timeline.</span>
+        </p>
       </section>
 
       <section class="step" data-step="download" hidden>

@@ -269,8 +269,8 @@ row there.
   always resumes, and an accessibility check, which would need knowledge of each content type.
 - **SCORM 2004, a pass mark, completion only and completion as 100, each an option.** Options,
   page-wide on the page and a flag each on the command (`--scorm-version 2004`, `--pass-mark`,
-  `--completion-only`, `--completion-score`),
-  the defaults unchanged, and each offered for the LMSs it was checked in. A zip written with none
+  `--completion-only`, `--completion-score`), the defaults unchanged, and each offered for the
+  LMSs it was checked in; the colour, below, in none yet. A zip written with none
   has the manifest, launch page and notice of a zip written before the options existed; only the
   bridge is new code, which plays a page that names no option as it did. The bridge learns the
   options from the launch page: a `<meta>` after the build's for each one set
@@ -312,6 +312,10 @@ row there.
     beside it, since it would grade what this never grades; on the page, ticking it sets the mark
     aside, kept. Frappe completes a lesson on `passed` alone, so there it is never done. The values
     are those a default zip sends for a result with no verdict; it has run in no real LMS.
+  - **A colour** (#379). The element's `theme-color`, written on the launch page's `<h5p-player>`
+    as `#rrggbb`; checked by `scormOptions` as the element reads it, the `#` optional, since a
+    shell takes `#b00020` for a comment. The bridge is not told of it, so a template needs only
+    `%LIBRARIES%` for it, and one without is refused rather than written with no colour.
   - **Completion as 100.** A result with no score, neither `scaled` nor `raw` over a `max` above 0,
     as a questionnaire or a branching scenario without scoring finishes, is reported as 100
     (`scaled` 1) beside completed, and passes a mark. H5P invents no score, so this is off unless

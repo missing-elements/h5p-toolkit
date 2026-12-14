@@ -8,7 +8,7 @@ import { buildScorm } from '../lib/scorm.mjs'
 const USAGE = `Usage: h5p-embed [folder] [options]
        h5p-embed --scorm <package.h5p> [zip] [--title <text>] [--scorm-version 2004]
                  [--pass-mark <0-100> | --completion-only] [--completion-score]
-                 [--trusted] [--force]
+                 [--theme-color <hex>] [--trusted] [--force]
 
 Writes the H5P embed page as a static site, ready to deploy to a player domain of your own.
 The folder defaults to ./h5p-player.
@@ -29,6 +29,8 @@ Options:
                          practice; the score is still sent. Not with --pass-mark
   --completion-score     with --scorm, count content that finishes without a score, such as a
                          questionnaire, as 100
+  --theme-color <hex>    with --scorm, the colour of the content's buttons and links, such as
+                         b00020; a pale one is darkened until text reads. Default: H5P's blue
   --trusted              with --scorm, play the package's own code, and take from the pack only
                          the libraries it does not carry: for a package you made or trust
   --packages <origins>   play packages, and fetch library bundles, only from these origins
@@ -66,6 +68,7 @@ try {
       'pass-mark': { type: 'string' },
       'completion-score': { type: 'boolean' },
       'completion-only': { type: 'boolean' },
+      'theme-color': { type: 'string' },
       trusted: scormMode ? { type: 'boolean' } : { type: 'string', multiple: true },
       packages: { type: 'string', multiple: true },
       ancestors: { type: 'string', multiple: true },
@@ -104,7 +107,7 @@ const shown = (path) => {
 }
 
 // The zip's own options shape a SCORM package, and nothing in a site.
-const scormOnly = ['title', 'scorm-version', 'pass-mark', 'completion-score', 'completion-only'].filter((name) => values[name] !== undefined)
+const scormOnly = ['title', 'scorm-version', 'pass-mark', 'completion-score', 'completion-only', 'theme-color'].filter((name) => values[name] !== undefined)
 if (scormOnly.length > 0 && values.scorm === undefined) {
   console.error(`h5p-embed: ${scormOnly.map((name) => `--${name}`).join(', ')} only with --scorm, which names the package\n\n${USAGE}`)
   process.exit(2)
@@ -137,6 +140,7 @@ if (values.scorm !== undefined) {
       passMark,
       completionScore: values['completion-score'] ?? false,
       completionOnly: values['completion-only'] ?? false,
+      themeColor: values['theme-color'],
       trusted: values.trusted === true
     })
     const count = zip.libraries.length
@@ -146,7 +150,8 @@ if (values.scorm !== undefined) {
     const graded = [
       zip.passMark !== null ? `pass mark ${zip.passMark}` : null,
       zip.completionOnly ? 'completion only, never failed' : null,
-      zip.completionScore ? 'completion counts as 100' : null
+      zip.completionScore ? 'completion counts as 100' : null,
+      zip.themeColor ? `colour ${zip.themeColor}` : null
     ].filter(Boolean)
     // As the element says it when it plays one so: the content was made for a newer version.
     const older = zip.downgraded.length

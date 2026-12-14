@@ -1,6 +1,6 @@
 import { BlobReader, TextReader, TextWriter, ZipReader } from '@zip.js/zip.js'
 import { crc32 } from '@missing-elements/h5p-normalize/crc32'
-import { PARSED_MAX_SIZE, dependenciesIn, indexLibraryFolders, librariesNamedIn, olderThanAsked, ownLibraries, planPack, reachableFolder, walkDependencies } from '@missing-elements/h5p-offline-player/plan'
+import { PARSED_MAX_SIZE, dependenciesIn, indexLibraryFolders, librariesNamedIn, olderThanAsked, ownLibraries, planPack, reachableFolder, themeColor as readColor, walkDependencies } from '@missing-elements/h5p-offline-player/plan'
 import { EmbedError, PLAYER_FILES } from './shared.mjs'
 
 /**
@@ -56,18 +56,18 @@ function languageTag(value) {
 }
 
 /**
- * What a zip is written as: the SCORM version, a pass mark out of 100 or `null`, completion only,
- * and whether a finish without a score counts as 100. None set, the zip is as before they existed.
- * @typedef {{ scormVersion: '1.2' | '2004', passMark: number | null, completionScore: boolean, completionOnly: boolean }} ScormOptions
+ * What a zip is written as: the SCORM version, a pass mark, completion only, completion as 100 and
+ * the content's colour. None set, the zip is as before they existed.
+ * @typedef {{ scormVersion: '1.2' | '2004', passMark: number | null, completionScore: boolean, completionOnly: boolean, themeColor: string | null }} ScormOptions
  */
 
 /**
- * The options as given, checked: an unknown version, a pass mark outside 0 to 100, or one beside
- * completion only, which reports no pass, is refused; the pass mark is kept to the hundredth.
- * @param {{ scormVersion?: unknown, passMark?: unknown, completionScore?: unknown, completionOnly?: unknown }} [given]
+ * The options as given, checked: an unknown version, a pass mark outside 0 to 100, one beside
+ * completion only, or a colour that is not hex, is refused; the pass mark is kept to the hundredth.
+ * @param {{ scormVersion?: unknown, passMark?: unknown, completionScore?: unknown, completionOnly?: unknown, themeColor?: unknown }} [given]
  * @returns {ScormOptions}
  */
-export function scormOptions({ scormVersion, passMark, completionScore, completionOnly } = {}) {
+export function scormOptions({ scormVersion, passMark, completionScore, completionOnly, themeColor } = {}) {
   const version = scormVersion ?? '1.2'
   if (version !== '1.2' && version !== '2004') throw new EmbedError(`The SCORM version is 1.2 or 2004, not ${typeof version === 'string' ? JSON.stringify(version) : String(version)}.`)
   const mark = passMark ?? null
@@ -75,7 +75,18 @@ export function scormOptions({ scormVersion, passMark, completionScore, completi
     throw new EmbedError(`The pass mark is a number from 0 to 100, not ${typeof mark === 'string' ? JSON.stringify(mark) : String(mark)}.`)
   }
   if (mark !== null && completionOnly === true) throw new EmbedError('Completion only reports no pass or fail, so it takes no pass mark: give one or the other.')
-  return { scormVersion: version, passMark: mark === null ? null : Math.round(mark * 100) / 100, completionScore: completionScore === true, completionOnly: completionOnly === true }
+  // Read as the element reads `theme-color`, so the zip carries no colour it would ignore.
+  const color = themeColor == null ? null : readColor(themeColor) ?? null
+  if (themeColor != null && color === null) {
+    throw new EmbedError(`The theme colour is a hex colour, such as #b00020, not ${typeof themeColor === 'string' ? JSON.stringify(themeColor) : String(themeColor)}.`)
+  }
+  return {
+    scormVersion: version,
+    passMark: mark === null ? null : Math.round(mark * 100) / 100,
+    completionScore: completionScore === true,
+    completionOnly: completionOnly === true,
+    themeColor: color
+  }
 }
 
 /**
@@ -432,9 +443,9 @@ export async function readPackage(blob, name, pack, { trusted = false, useWebWor
 export function scormEntries({ manifest, source, title, build, version, packVersion, parts, trusted = false, files, options = scormOptions() }) {
   const pack = parts.length > 0 ? packVersion ?? 'unknown' : null
   const told = optionsMeta(options)
-  // A template from before the options, as a page that bundles the launch files may give, has no
-  // place for them, and its bridge would play a 2004 zip as 1.2: refused, rather than written so.
-  if (told && !files.launch.includes('%SCORM%')) {
+  // A template with no place for an option, as an older one a page bundles may be, is refused: its
+  // bridge would play a 2004 zip as 1.2, and a page without `%LIBRARIES%` would drop the colour.
+  if ((told && !files.launch.includes('%SCORM%')) || (options.themeColor && !files.launch.includes('%LIBRARIES%'))) {
     throw new EmbedError("The launch page's template is older than the SCORM options and cannot carry them; give the one this version of h5p-embed ships, scorm/index.html.")
   }
   const page = files.launch
@@ -445,7 +456,7 @@ export function scormEntries({ manifest, source, title, build, version, packVers
     .replace('%SCORM%', () => told)
     // The element plans from the zip's index what the writer planned; trusted, it also plays the
     // package's own libraries as they are.
-    .replace('%LIBRARIES%', `${trusted ? ' trusted' : ''}${pack ? ` libraries="pack" pack-base="./${LIBRARIES}/" refresh-libraries="off"` : ''}`)
+    .replace('%LIBRARIES%', `${trusted ? ' trusted' : ''}${pack ? ` libraries="pack" pack-base="./${LIBRARIES}/" refresh-libraries="off"` : ''}${options.themeColor ? ` theme-color="${options.themeColor}"` : ''}`)
     // Without the compressor, which a page that bundles the launch files may not give, the page
     // names none, rather than a script the zip lacks.
     .replace(/\n[ \t]*<script src="\.\/lz-string\.js"><\/script>/, (line) => (files.lz ? line : ''))

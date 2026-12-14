@@ -74,6 +74,7 @@ async function filesUnder(dir) {
  *   hundredth; `null` for the content's own result
  * @property {boolean} completionScore whether content that finishes without a score counts as 100
  * @property {boolean} completionOnly whether every finish reports completed, never passed or failed
+ * @property {string | null} themeColor the content's colour, `#rrggbb`, or `null` for H5P's own
  * @property {boolean} trusted whether it plays with the package's own code
  * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries it plays at an
  *   older minor than the content names, since the pack has no newer: `library`, `from`, `to`
@@ -99,14 +100,16 @@ async function filesUnder(dir) {
  *   off by default
  * @param {boolean} [options.completionOnly] report every finish as completed, never passed or
  *   failed, the score still sent; off by default, and refused beside a pass mark
+ * @param {string | null} [options.themeColor] a hex colour for the content's buttons and links, as
+ *   the element's `theme-color`; H5P's own by default
  * @param {boolean} [options.trusted] play the package's own code, for a package you made or trust;
  *   off by default. A refusal that only this would avoid has `carried` set
  * @returns {Promise<BuiltScorm>}
  */
-export async function buildScorm({ h5p, out, force = false, title: chosen, scormVersion, passMark, completionScore, completionOnly, trusted = false }) {
+export async function buildScorm({ h5p, out, force = false, title: chosen, scormVersion, passMark, completionScore, completionOnly, themeColor, trusted = false }) {
   if (!h5p) throw new EmbedError('No package given.')
   if (!out) throw new EmbedError('No output file given.')
-  const options = scormOptions({ scormVersion, passMark, completionScore, completionOnly })
+  const options = scormOptions({ scormVersion, passMark, completionScore, completionOnly, themeColor })
   const source = resolve(h5p)
   const target = resolve(out)
   if (source === target) throw new EmbedError(`${out} is the package itself. Name another file to write.`)

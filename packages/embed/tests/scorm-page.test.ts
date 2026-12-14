@@ -290,6 +290,7 @@ describe('the SCORM page', () => {
     expect(await page.locator('#pass-mark').inputValue()).toBe('')
     expect(await page.locator('#completion-score').isChecked()).toBe(false)
     expect(await page.locator('#completion-only').isChecked()).toBe(false)
+    expect(await page.locator('#theme-color').inputValue()).toBe('')
 
     await page.locator('input[name="scorm-version"][value="2004"]').check()
     await page.locator('#pass-mark').fill('120')
@@ -303,6 +304,13 @@ describe('the SCORM page', () => {
     expect(await page.locator('#build').isDisabled()).toBe(true)
     expect(await page.locator('#pass-mark').getAttribute('aria-invalid')).toBe('true')
     await page.locator('#pass-mark').fill('80')
+    // A colour that is not hex holds the build back too, in its own words (#379).
+    await page.locator('#theme-color').fill('red')
+    expect(await page.locator('#build').isDisabled()).toBe(true)
+    expect(await page.locator('#theme-color').getAttribute('aria-invalid')).toBe('true')
+    expect(await page.locator('#status').textContent()).toMatch(/^The colour is a hex colour, such as #b00020/)
+    // Pasted with spaces, it is taken as the page trims it.
+    await page.locator('#theme-color').fill(' #B00020 ')
     await page.locator('#completion-score').check()
     expect(await page.locator('#build').isDisabled()).toBe(false)
     await page.locator('#build').click()
@@ -315,6 +323,7 @@ describe('the SCORM page', () => {
     const launchPage = await zip.text('index.html')
     expect(launchPage).toContain('<meta name="h5p-scorm-version" content="2004" />')
     expect(launchPage).toContain('<meta name="h5p-scorm-completion-score" content="100" />')
+    expect(launchPage).toContain(' theme-color="#b00020"')
     await zip.close()
 
     // Back to 1.2: every zip written before is taken back, to be built again.

@@ -1,0 +1,2 @@
+/* Served to the browser suite: a host's stylesheet setting one theme variable, which beats theme-color's. */
+:root { --h5p-theme-main-cta-dark: #123456; }

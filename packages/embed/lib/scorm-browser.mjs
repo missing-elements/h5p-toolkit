@@ -29,6 +29,8 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  *   by default
  * @property {boolean} [completionOnly] report every finish as completed, never passed or failed,
  *   the score still sent; off by default, and refused beside a pass mark
+ * @property {string | null} [themeColor] a hex colour for the content's buttons and links, as the
+ *   element's `theme-color`; H5P's own by default
  * @property {boolean} [trusted] play the package's own code, for a package you made or trust; off
  *   by default. A refusal that only this would avoid has `carried` set
  * @property {string | URL} [base] the folder with the player's files, `frame-assets/` and, unless
@@ -57,6 +59,7 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  * @property {number | null} passMark the pass mark it holds a score to, as `buildScorm` returns it
  * @property {boolean} completionScore whether content that finishes without a score counts as 100
  * @property {boolean} completionOnly whether every finish reports completed, never passed or failed
+ * @property {string | null} themeColor the content's colour, `#rrggbb`, or `null` for H5P's own
  * @property {boolean} trusted whether it plays with the package's own code
  * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries it plays at an
  *   older minor than the content names, as `buildScorm` returns them
@@ -80,7 +83,7 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries the zip will
  *   play at an older minor than the content names, since the pack has no newer
  * @property {number} librariesSize their archives' size in bytes, as the pack's index gives it
- * @property {(options?: { title?: string, scormVersion?: '1.2' | '2004', passMark?: number | null, completionScore?: boolean, completionOnly?: boolean, onProgress?: (progress: ScormProgress) => void }) => Promise<PageScorm>} write
+ * @property {(options?: { title?: string, scormVersion?: '1.2' | '2004', passMark?: number | null, completionScore?: boolean, completionOnly?: boolean, themeColor?: string | null, onProgress?: (progress: ScormProgress) => void }) => Promise<PageScorm>} write
  *   fetches the files and writes the zip, with the plan's title and options unless given
  */
 
