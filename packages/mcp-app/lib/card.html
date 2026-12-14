@@ -481,7 +481,7 @@ function hand({ id, title, name, text, notes }) {
   const steps = [
     'Where the person has said what to change in the activity, change that in the source and keep the rest as it is. Where they have not, ask them what to change, in one line, and wait for their answer.',
     'Call h5p_edit with source, the whole source with the change in it, and package, the same .h5p file: the card builds the changed activity and plays it. Never open, check or repack the .h5p file yourself.',
-    ...(noted ? ['Then tell the person, in one line, a note that matters where they use the file, as the H5P version a site needs; the others not at all.'] : [])
+    ...(noted ? ['Then tell the person, in a line or two, the notes that matter to them: what the changed file leaves out or shows otherwise, and what a site needs to take it, as the H5P version. Leave out the rest.'] : [])
   ]
   toChat(`The card read ${named}${file}, the person's H5P package, in the browser, and plays it as it is. Its source:\n${fenced('json', text)}${said}\nWhat to do now:\n${steps.map((step, i) => `${i + 1}. ${step}`).join('\n')}\nAnswer in the language of this chat.`, told)
 }
