@@ -58,6 +58,8 @@ interface BootConfig {
    * the served semantics first. Absent from a worker older than the check.
    */
   untrusted?: boolean
+  /** The theme's variables for the host's `theme-color`; absent from a worker older than it. */
+  theme?: Record<string, string>
 }
 
 /**
@@ -115,6 +117,7 @@ interface FrameOptions {
   customJs?: string[]
   reportingIsEnabled?: boolean
   activityId?: string
+  themeColor?: string
 }
 
 interface UserDataEntry {
@@ -288,6 +291,21 @@ var addStyles = function (urls: string[]) {
     link.dataset.h5p = url;
     document.head.appendChild(link);
   });
+};
+
+/**
+ * The host's colour as the theme's variables, after the libraries' styles and before `custom-css`,
+ * so that it wins over H5P's own and a host's stylesheet wins over it.
+ */
+var addTheme = function (theme: Record<string, string> | undefined) {
+  var rules = Object.keys(theme || {}).filter(function (name) {
+    return /^--h5p-theme-[a-z-]+$/.test(name) && /^#[0-9a-f]{6}$/.test((theme as Record<string, string>)[name]);
+  }).map(function (name) { return name + ': ' + (theme as Record<string, string>)[name] + ';'; });
+  if (!rules.length) return;
+  var style = document.createElement('style');
+  style.dataset.h5pTheme = '';
+  style.textContent = ':root { ' + rules.join(' ') + ' }';
+  document.head.appendChild(style);
 };
 
 /**
@@ -610,7 +628,11 @@ var bootCore = function (preload: UserDataPreload | null): Promise<void> {
     window.H5P.preventInit = true;
     mountContent(integration);
     var content = integration.contents[Object.keys(integration.contents)[0]];
-    addStyles(integration.core.styles.concat(content.styles as string[]));
+    var styles = integration.core.styles.concat(content.styles as string[]);
+    var hosts = (custom.customCss || []).length;
+    addStyles(styles.slice(0, styles.length - hosts));
+    addTheme(config.theme);
+    addStyles(styles.slice(styles.length - hosts));
     return addScripts(integration.core.scripts.concat(content.scripts as string[]));
   });
 };

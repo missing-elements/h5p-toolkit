@@ -179,9 +179,25 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   the loaded URL as the embed code (per load, since it names the package; off for a picked file).
   `/embed` passes
   `frame`, `copyright`, `export`, `icon`, `reporting`, `fullscreen=off`, `activity-id`,
-  `custom-css` and `lang` through from its query string, and not `custom-js`, `embed-code` or
+  `custom-css`, `theme-color` and `lang` through from its query string, and not `custom-js`, `embed-code` or
   `user`: a script is a capability on this origin a link should not hand out, and a learner's name
   has no place in a URL.
+- **`theme-color` themes the content, below `custom-css`** (#379). H5P core 1.28 draws content
+  from `--h5p-theme-*` variables at `:root` (`h5p-theme-variables.css`, in the runtime's
+  `h5p.css`); 38 of the pack's 146 libraries read them. One hex colour sets the seven of the main
+  colour, the ones the libraries read for buttons, links and focus: `main-cta-base`, `-light` and
+  `-dark` at 1.1 and 0.9 of its lightness, as h5p-theme-picker rebuilds H5P.com's setting;
+  `contrast-cta`, the text on them, a tint or a shade of the hue, whichever reads better on all
+  three, the colour moved a step of lightness at a time where neither reaches 4.5:1;
+  `contrast-cta-white`, the colour as text on white, darkened to 4.5:1 where it has to be;
+  `contrast-cta-light`, a tenth of it on white; and `focus`. The rest stay H5P's. The element
+  passes the colour in the record, `sanitizeFrameOptions` keeps only `#rrggbb`, and the worker
+  writes the variables into the boot config (`shared/theme.ts`, MIT); the boot script writes them
+  as a `<style>` after the libraries' stylesheets and before the host's, so they win over H5P's own
+  `:root` rule and a `custom-css` that sets one wins over them. A value that is not hex is left
+  out, said in the console. Types not on the theme keep their colours: of the 33 the author's notes
+  cover, 12 (Branching Scenario, Dictation, Timeline, Image Pair and others, measured 2026-12-10).
+  `unit/theme.test.ts` holds 4.5:1 over 4,096 colours, `options.test.ts` the order in a frame.
 - **The frame uses `embedType: 'div'`.** With the default `iframe` type, H5P core creates an inner
   `about:blank` frame, and whether that child inherits the Service Worker controller differs
   between browsers.

@@ -9,7 +9,7 @@ keyboard-only run found.
 | Part | What it covers | Whose |
 |---|---|---|
 | The host page | headings, landmarks, where the player sits, how errors are shown | yours |
-| The player (`<h5p-player>`) | one iframe and no controls of its own: whether focus can get into the content and out again, the frame's accessible name, fullscreen, how failures are reported | this project |
+| The player (`<h5p-player>`) | one iframe and no controls of its own: whether focus can get into the content and out again, the frame's accessible name, fullscreen, how failures are reported, and with `theme-color` the colours it sets, each text colour at 4.5:1 on what it is drawn on | this project |
 | The content type | every control, label, focus order, keyboard interaction, live region, caption and colour inside the frame | H5P, per content type and **per library version** |
 
 The player serves the files in the package to the H5P runtime unmodified. Played untrusted, the

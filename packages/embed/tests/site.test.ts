@@ -154,7 +154,7 @@ beforeAll(async () => {
   trusting = await host(trustingDir, '127.0.0.1')
 
   pages.set('/open.html', snippet(open.origin, `src=${open.origin}/quiz.h5p&xapi=${embedding.origin}`))
-  pages.set('/open-de.html', snippet(open.origin, `src=${open.origin}/quiz.h5p&lang=de`))
+  pages.set('/open-de.html', snippet(open.origin, `src=${open.origin}/quiz.h5p&lang=de&theme-color=b00020`))
   pages.set('/locked.html', snippet(locked.origin, `src=${embedding.origin}/quiz.h5p`))
   pages.set('/locked-own.html', snippet(locked.origin, `src=${locked.origin}/quiz.h5p`))
   pages.set('/preview-elsewhere.html', snippet(previewing.origin, `src=${embedding.origin}/own-code.h5p&downgrade-libraries=off`))
@@ -239,7 +239,7 @@ describe('a written site, framed from another site', () => {
     await page.close()
   })
 
-  it('hands the element the language the address names, and shows H5P\'s own strings in the content\'s', async () => {
+  it('hands the element the language and the colour the address names, and shows H5P\'s own strings in the content\'s', async () => {
     const page = await browser.newPage()
     await page.goto(`${embedding.origin}/open-de.html`)
     const frame = await playerFrame(page, open.origin)
@@ -249,11 +249,12 @@ describe('a written site, framed from another site', () => {
       const player = document.querySelector('h5p-player')!
       const inner = player.shadowRoot!.querySelector('iframe')!
       const core = (inner.contentWindow as unknown as { H5P: { t(key: string): string } }).H5P
-      return { element: player.getAttribute('lang'), lang: inner.contentDocument!.documentElement.lang, fullscreen: core.t('fullscreen') }
+      const color = getComputedStyle(inner.contentDocument!.documentElement).getPropertyValue('--h5p-theme-main-cta-base').trim()
+      return { element: player.getAttribute('lang'), lang: inner.contentDocument!.documentElement.lang, fullscreen: core.t('fullscreen'), color }
     })
     // The quiz says it is English, so its buttons are too, on a German page: the address's
-    // language is for a package that names none (#55).
-    expect(seen).toEqual({ element: 'de', lang: 'en', fullscreen: 'Fullscreen' })
+    // language is for a package that names none (#55). The colour, its `#` left out (#379).
+    expect(seen).toEqual({ element: 'de', lang: 'en', fullscreen: 'Fullscreen', color: '#b00020' })
     await page.close()
   })
 

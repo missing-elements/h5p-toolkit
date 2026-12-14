@@ -11,7 +11,7 @@ import { EmbedError } from '../lib/shared.mjs'
 /**
  * What `buildScormInPage` is given beside the file: where the player's files and the pack are,
  * the versions for the zip's notice, and `trusted` for a page without the `#trusted` switch.
- * @typedef {Omit<import('../lib/scorm-browser.mjs').PageScormOptions, 'file' | 'name' | 'title' | 'onProgress' | 'scormVersion' | 'passMark' | 'completionScore' | 'completionOnly'>} ScormPageOptions
+ * @typedef {Omit<import('../lib/scorm-browser.mjs').PageScormOptions, 'file' | 'name' | 'title' | 'onProgress' | 'scormVersion' | 'passMark' | 'completionScore' | 'completionOnly' | 'themeColor'>} ScormPageOptions
  */
 
 /** What a page in steps calls the zip that holds the others. */
@@ -179,6 +179,7 @@ function inSteps(options, list, button) {
   const passMarkField = /** @type {HTMLInputElement | null} */ (document.querySelector('#pass-mark'))
   const completionField = /** @type {HTMLInputElement | null} */ (document.querySelector('#completion-score'))
   const onlyField = /** @type {HTMLInputElement | null} */ (document.querySelector('#completion-only'))
+  const themeField = /** @type {HTMLInputElement | null} */ (document.querySelector('#theme-color'))
   const optionsStep = /** @type {HTMLElement | null} */ ((passMarkField ?? completionField ?? onlyField ?? versions[0])?.closest('[data-step]') ?? null)
   const trustField = /** @type {HTMLInputElement | null} */ (document.querySelector('#trusted'))
   /** Whether packages play with their own code: the switch where the page has one, else the page's option. */
@@ -190,18 +191,20 @@ function inSteps(options, list, button) {
   }
 
   /**
-   * The options as the page holds them, page-wide; `null` while the pass mark is not one, which
-   * the field's own limits, 0 to 100, decide. Completion only sets the pass mark aside.
+   * The options as the page holds them, page-wide; `null` while the pass mark or the colour is not
+   * one, which the fields' own limits decide. Completion only sets the pass mark aside.
    */
   const chosen = () => {
     const completionOnly = onlyField?.checked ?? false
     if (!completionOnly && passMarkField && !passMarkField.checkValidity()) return null
+    if (themeField && !themeField.checkValidity()) return null
     const mark = completionOnly ? '' : (passMarkField?.value.trim() ?? '')
     return {
       scormVersion: /** @type {'1.2' | '2004'} */ (versions.find((radio) => radio.checked)?.value === '2004' ? '2004' : '1.2'),
       passMark: mark === '' ? null : Number(mark),
       completionScore: completionField?.checked ?? false,
-      completionOnly
+      completionOnly,
+      themeColor: themeField?.value.trim() || null
     }
   }
   /**
@@ -315,16 +318,18 @@ function inSteps(options, list, button) {
     if (optionsStep) optionsStep.hidden = buildable.length === 0
     if (downloadStep) downloadStep.hidden = buildable.length === 0
     const count = pending.length || buildable.length
-    for (const field of [...versions, completionField, onlyField, trustField]) if (field) field.disabled = busy
+    for (const field of [...versions, completionField, onlyField, themeField, trustField]) if (field) field.disabled = busy
     // Completion only sets the mark aside, kept; before `chosen()`, as a disabled field passes its check.
     if (passMarkField) passMarkField.disabled = busy || (onlyField?.checked ?? false)
     const options = chosen()
     button.textContent = several ? `Build ${count} SCORM ${count === 1 ? 'package' : 'packages'}` : 'Build the SCORM package'
     button.disabled = busy || pending.length === 0 || options === null || rows.some((entry) => !entry.plan && !entry.error)
-    if (passMarkField) passMarkField.setAttribute('aria-invalid', String(options === null))
+    const markWrong = Boolean(passMarkField && !passMarkField.checkValidity())
+    if (passMarkField) passMarkField.setAttribute('aria-invalid', String(markWrong))
+    if (themeField) themeField.setAttribute('aria-invalid', String(!themeField.checkValidity()))
     if (!busy && options === null) {
       mark('idle')
-      say('The pass mark is a number from 0 to 100, or nothing for the content’s own result.')
+      say(markWrong ? 'The pass mark is a number from 0 to 100, or nothing for the content’s own result.' : 'The colour is a hex colour, such as #b00020, or nothing for H5P’s own.')
     } else if (!busy) {
       const failed = pending.filter((entry) => entry.error).length
       const waiting = pending.length - failed
@@ -477,8 +482,8 @@ function inSteps(options, list, button) {
   })
   button.addEventListener('click', () => void build())
   // An option changed takes back every zip written before it: they were written without it.
-  for (const field of [...versions, passMarkField, completionField, onlyField]) {
-    field?.addEventListener(field.type === 'number' ? 'input' : 'change', () => {
+  for (const field of [...versions, passMarkField, completionField, onlyField, themeField]) {
+    field?.addEventListener(field.type === 'number' || field.type === 'text' ? 'input' : 'change', () => {
       for (const entry of rows) forget(entry)
       void refresh()
     })

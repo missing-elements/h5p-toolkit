@@ -51,6 +51,7 @@ import { packageLockName } from './shared/locks.js'
 import { filePkgId, loadKey, partPkgId, randomHex, remotePkgId } from './shared/pkg-id.js'
 import { platformOf, withProvenance } from './shared/revision.js'
 import { probeSource } from './shared/source.js'
+import { themeColor } from './shared/theme.js'
 import { loadSegment, routesFor, type LoadRef, type Routes } from './sw/routes.js'
 import { adoptRevision, clearUserData, readUserData, removeUserData, writeUserData } from './user-data-store.js'
 
@@ -1153,6 +1154,9 @@ export class H5PPlayerElement extends HTMLElement {
     // The package URL: the frame's own carries the package hash and changes with every build.
     const activityId = text('activity-id') ?? sourceUrl
     if (activityId) options.activityId = activityId
+    const color = text('theme-color')
+    if (color && themeColor(color)) options.themeColor = themeColor(color)
+    else if (color) console.warn(`[h5p-player] theme-color takes a hex colour, such as #b00020, not ${JSON.stringify(color)}: the content keeps H5P's colours.`)
     return Object.keys(options).length ? options : undefined
   }
 

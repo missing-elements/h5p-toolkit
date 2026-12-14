@@ -2,6 +2,7 @@ import { randomHex } from '../shared/pkg-id.js'
 import type { FrameAssets, FrameFont, FrameOptions } from '../shared/protocol.js'
 import { contentMetadata, type ContentMetadata } from '../shared/metadata.js'
 import { isEnglish, LANGUAGE_TAG } from '../shared/language.js'
+import { themeColor, themeVariables } from '../shared/theme.js'
 
 /**
  * The frame document, generated per request: H5P core assumes it owns the page, so it gets one of
@@ -229,6 +230,8 @@ function sanitizeFrameOptions(options: FrameOptions | undefined): FrameOptions |
   if (customCss.length) out.customCss = customCss
   const customJs = customUrls(options.customJs)
   if (customJs.length) out.customJs = customJs
+  const color = themeColor(options.themeColor)
+  if (color) out.themeColor = color
   return Object.keys(out).length ? out : undefined
 }
 
@@ -324,6 +327,7 @@ export function buildFrameDocument(options: FrameDocumentOptions): string {
   // `boot` is in every document: a page open across an upgrade runs the new script, which needs it.
   const loader = assets.mainJs
 
+  const frameOptions = sanitizeFrameOptions(options.frameOptions)
   // A JSON block, not a script: data needs no nonce, so `frame-boot.js` is the same bytes for every
   // package. `<` is escaped so no value can end the block early.
   const bootConfig = JSON.stringify({
@@ -335,7 +339,9 @@ export function buildFrameDocument(options: FrameDocumentOptions): string {
     title: options.title,
     // Checked again on the way out, as the options are: the record came back from IndexedDB.
     metadata: contentMetadata(options.metadata),
-    options: sanitizeFrameOptions(options.frameOptions),
+    options: frameOptions,
+    // The theme's variables for `theme-color`, which the boot script writes before `custom-css`.
+    theme: frameOptions?.themeColor ? themeVariables(frameOptions.themeColor) : undefined,
     upgrades: loader ? options.upgrades : undefined,
     // What the boot script picks H5P's own strings by, when it has the runtime's translations.
     language: l10nJs ? language : undefined,

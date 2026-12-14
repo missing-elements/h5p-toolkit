@@ -210,12 +210,13 @@ describe('the package', () => {
 
   it('writes none of the options unless asked: SCORM 1.2, the content\'s own result, and nothing in the page', async () => {
     const out = join(dir, 'plain-options.zip')
-    expect(await buildScorm({ h5p: quiz, out })).toMatchObject({ scormVersion: '1.2', passMark: null, completionScore: false, completionOnly: false })
+    expect(await buildScorm({ h5p: quiz, out })).toMatchObject({ scormVersion: '1.2', passMark: null, completionScore: false, completionOnly: false, themeColor: null })
     const zip = await entriesOf(out)
     const xml = await zip.text('imsmanifest.xml')
     expect(xml).toContain('<schemaversion>1.2</schemaversion>')
     expect(xml).not.toContain('masteryscore')
     expect(await zip.text('index.html')).not.toContain('h5p-scorm')
+    expect(await zip.text('index.html')).not.toContain('theme-color')
     expect(await zip.text('NOTICE.txt')).toMatch(/^This is a SCORM 1\.2 package/)
     await zip.close()
   })
@@ -259,6 +260,18 @@ describe('the package', () => {
 
     const refused = join(dir, 'practice-graded.zip')
     await expect(buildScorm({ h5p: quiz, out: refused, completionOnly: true, passMark: 80 })).rejects.toThrow('Completion only reports no pass or fail, so it takes no pass mark: give one or the other.')
+    expect(existsSync(refused)).toBe(false)
+  })
+
+  it('hands the element the theme colour, written as #rrggbb, and refuses one that is not hex (#379)', async () => {
+    const out = join(dir, 'coloured.zip')
+    expect(await buildScorm({ h5p: quiz, out, themeColor: 'B02' })).toMatchObject({ themeColor: '#bb0022' })
+    const zip = await entriesOf(out)
+    expect(await zip.text('index.html')).toMatch(/<h5p-player [^>]*theme-color="#bb0022"><\/h5p-player>/)
+    await zip.close()
+
+    const refused = join(dir, 'coloured-red.zip')
+    await expect(buildScorm({ h5p: quiz, out: refused, themeColor: 'red' })).rejects.toThrow('The theme colour is a hex colour, such as #b00020, not "red".')
     expect(existsSync(refused)).toBe(false)
   })
 
@@ -383,20 +396,21 @@ describe('the command', () => {
       expect(failure.stderr).toContain(said)
     }
     expect(existsSync(join(cwd, 'refused.zip'))).toBe(false)
-    const site = await run(process.execPath, [bin, 'site', '--pass-mark', '80', '--completion-score', '--completion-only'], { cwd }).catch((error) => error)
+    const site = await run(process.execPath, [bin, 'site', '--pass-mark', '80', '--completion-score', '--completion-only', '--theme-color', 'b00020'], { cwd }).catch((error) => error)
     expect(site.code).toBe(2)
-    expect(site.stderr).toContain('--pass-mark, --completion-score, --completion-only only with --scorm')
+    expect(site.stderr).toContain('--pass-mark, --completion-score, --completion-only, --theme-color only with --scorm')
   })
 
   it('writes completion only as --completion-only says, and refuses it beside --pass-mark (#381)', async () => {
     const cwd = join(dir, 'cli-practice')
     await mkdir(cwd)
-    const practice = await run(process.execPath, [bin, '--scorm', quiz, '--completion-only'], { cwd })
-    expect(practice.stdout).toContain('"Do you know what just happened?" as a SCORM 1.2 package (completion only, never failed)')
+    const practice = await run(process.execPath, [bin, '--scorm', quiz, '--completion-only', '--theme-color', 'b00020'], { cwd })
+    expect(practice.stdout).toContain('"Do you know what just happened?" as a SCORM 1.2 package (completion only, never failed, colour #b00020)')
     expect(practice.stdout).toContain('The LMS gets the content\'s score and that it was completed,')
     expect(practice.stdout).not.toContain('whether it passed')
     const zip = await entriesOf(join(cwd, 'quiz.scorm.zip'))
     expect(await zip.text('index.html')).toContain('<meta name="h5p-scorm-completion-only" content="completed" />')
+    expect(await zip.text('index.html')).toContain(' theme-color="#b00020"')
     await zip.close()
 
     const failure = await run(process.execPath, [bin, '--scorm', quiz, 'refused.zip', '--completion-only', '--pass-mark', '80'], { cwd }).catch((error) => error)
