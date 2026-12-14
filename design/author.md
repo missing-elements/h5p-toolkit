@@ -350,13 +350,14 @@ plays every example untrusted.
 - **A part keeps its id from one build to the next** (#378). The core names a part's statements
   by its `subContentId`, so a new one makes an LRS count the question as new. A source may write
   a part's id, and a build keeps it unless H5P would not, or an earlier part has it, which is a
-  note; a part a source gives none gets a random one. A read writes each part's id in the
-  source, and a build writes the ids it gave into the source it hands over (`withIds`), where the
-  source has the part at the content's place: a read and a build, or a change to the source kept
-  with the package, keep them. A model writing a source needs none. Every zip entry has the pack's
-  parts' date (`ZIP_OPTIONS`), so a source with its ids builds the same bytes each time. Of every
-  type's example, built, read and built again, each part keeps its id but Interactive Video's
-  summary task as the editor starts it, which a read leaves out and which holds no question.
+  note; a part a source gives none gets a random one, and a field's default content, which a
+  source does not write (Interactive Video's summary task), one worked out from its place
+  (`placeId`). A read writes each part's id in the source, and a build writes the ids it gave into
+  the source it hands over (`withIds`), where the source has the part at the content's place: a
+  read and a build, or a change to the source kept with the package, keep them. A model writing a
+  source needs none. Every zip entry has the pack's parts' date (`ZIP_OPTIONS`), so a source with
+  its ids builds the same bytes each time. Every type's example, built, read and built again, is
+  the same content, every part's id too.
 - **A package reads back into a source, by the generator's own rules walked back** (#236, step 3
   of #219). `readPackage` and `h5p-author read` write the source a build would take to make the
   package again, its media beside it at the paths the source names them by.

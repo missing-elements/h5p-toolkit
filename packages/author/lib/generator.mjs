@@ -19,6 +19,20 @@ const MAX_DEPTH = 4
  */
 const SUB_CONTENT_ID = /^\{?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\}?$/
 
+/**
+ * An id in the form H5P keeps, worked out from a part's place: FNV-1a, four rounds for 128 bits,
+ * with a UUID's version and variant bits. @param {string} path
+ */
+function placeId(path) {
+  let hex = ''
+  for (let round = 0; round < 4; round++) {
+    let hash = 0x811c9dc5
+    for (const char of `${round}:${path}`) hash = Math.imul(hash ^ /** @type {number} */ (char.codePointAt(0)), 0x01000193)
+    hex += (hash >>> 0).toString(16).padStart(8, '0')
+  }
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${(8 | (parseInt(hex[16], 16) & 3)).toString(16)}${hex.slice(17, 20)}-${hex.slice(20)}`
+}
+
 /** A saved part's id, as a source writes it so a build keeps it (#378); none where H5P would not keep it. @param {Record<string, any>} part */
 const keptId = (part) => typeof part.subContentId === 'string' && SUB_CONTENT_ID.test(part.subContentId) ? { subContentId: part.subContentId } : {}
 
@@ -718,7 +732,8 @@ export class ContentGenerator {
           // One the pack has at another minor than listed is left out, as a site would remove it (#302).
           const given = /^\s*(\S+?)(?:\s+(\d+)\.\d+)?\s*$/.exec(field.default.library)
           if (!given || !this.#offMinor(field, given[1], given[2] === undefined ? undefined : Number(given[2]))) {
-            return this.#quietly(() => this.writtenLibrary(structuredClone(field.default), stack, path, null))
+            // Its id worked out from its place, which a source cannot write: the same on every build (#378).
+            return this.#quietly(() => this.writtenLibrary({ ...structuredClone(field.default), subContentId: placeId(path) }, stack, path, null))
           }
         }
         return optional ? undefined : this.missing(field, stack, path)

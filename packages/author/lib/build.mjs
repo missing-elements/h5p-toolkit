@@ -267,7 +267,11 @@ function stamped(source, builtWith) {
  * @returns {unknown}
  */
 function withIds(written, built) {
-  if (Array.isArray(written)) return written.map((each, i) => withIds(each, Array.isArray(built) ? built[i] : undefined))
+  if (Array.isArray(written)) {
+    // A null item is left out of the content: the items after it are a place earlier there.
+    let at = 0
+    return written.map((each) => each === null || each === undefined ? each : withIds(each, Array.isArray(built) ? built[at++] : undefined))
+  }
   if (!isObject(written) || !isObject(built)) return written
   const out = Object.fromEntries(Object.entries(written).map(([key, each]) => [key, withIds(each, built[key])]))
   const name = (/** @type {unknown} */ library) => typeof library === 'string' ? library.trim().split(/\s+/)[0] : undefined

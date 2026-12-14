@@ -71,18 +71,6 @@ function withoutIds(value: unknown): unknown {
   return value
 }
 
-/** Each part's id, by its path. */
-function partIds(value: unknown, path = 'params', found: Record<string, unknown> = {}): Record<string, unknown> {
-  if (Array.isArray(value)) value.forEach((each, i) => partIds(each, `${path}[${i}]`, found))
-  else if (value && typeof value === 'object') {
-    for (const [key, each] of Object.entries(value)) {
-      if (key === 'subContentId') found[path] = each
-      else partIds(each, `${path}.${key}`, found)
-    }
-  }
-  return found
-}
-
 /** A package's `h5p.json` and content, as a build wrote them. */
 async function opened(path: string) {
   const reader = new ZipReader(new BlobReader(new Blob([await readFile(path)])))
@@ -135,10 +123,7 @@ describe.concurrent('every type file', () => {
     // Each file as the package holds it, at the path the source names it by.
     for (const path of read.files) expect(new Uint8Array(await readFile(join(at, 'read', path))), path).toEqual(await entryOf(join(at, 'example.h5p'), `content/${path}`))
     const again = await buildPackage(read.source, undefined, { base: join(at, 'read'), check: true })
-    expect(withoutIds(again.content)).toEqual(withoutIds(first.content))
-    // Interactive Video's summary task as the editor starts it is left out of a source, and holds no question.
-    const kept = (content: unknown) => Object.fromEntries(Object.entries(partIds(content)).filter(([path]) => !path.endsWith('.summary.task')))
-    expect(kept(again.content)).toEqual(kept(first.content))
+    expect(again.content).toEqual(first.content)
   })
 })
 
