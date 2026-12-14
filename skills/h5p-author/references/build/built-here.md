@@ -60,12 +60,16 @@ Deliver:
 - the build's notes;
 - what a pass means: it starts and draws, not that it is accurate, accessible or right for every
   LMS;
-- that it carries the editor libraries an H5P site's upload check asks for, so a Moodle with no
-  library installed accepts it from its administrator (the one site tried). A teacher may not
-  install libraries, so a teacher's upload passes where the site already has the file's
-  versions. If Moodle says "Missing required library …" or "Missing main library …", the
-  administrator uploads the file once, which installs them. The scheduled task "Download
-  available H5P content types from h5p.org" may be enough instead: it takes the H5P hub's newest
-  versions, which a file built from an older release lacks;
+- that it carries the editor libraries an H5P site's upload check asks for, so a Moodle or a
+  WordPress with no library installed accepts it from its administrator. A teacher, or a
+  WordPress editor or author, may not install libraries: their upload passes only where the site
+  has the file's versions, else Moodle says "you're not allowed to upload new libraries" and
+  WordPress "Missing main library …". The administrator installs them once. On Moodle: upload
+  the file in Site administration › H5P › Manage H5P content types (a content bank upload
+  installs nothing until it is opened), or run the scheduled task "Download available H5P
+  content types from h5p.org", which takes the H5P hub's newest versions, enough unless the file
+  was built from an older release or needs a newer H5P core than the site has. On WordPress: add
+  it as new H5P content. WordPress's default PHP upload limit of 2 MB drops a bigger file with no
+  message;
 - that it carries H5P's libraries, each under its own licence, most MIT, so the user checks those
   terms before they distribute it.
