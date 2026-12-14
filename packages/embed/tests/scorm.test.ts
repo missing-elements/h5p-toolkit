@@ -1185,8 +1185,9 @@ describe('in an LMS', () => {
     expect((await values(page))['cmi.core.lesson_status']).toBe('completed')
     await context.close()
 
-    // In 2004, completion alone: success stays unknown, whatever the content says.
+    // In 2004, completion alone: success is unknown, whatever the content or the LMS said before.
     const other = await lmsPage('/lms2004.html')
+    await holding(other.page, { 'cmi.success_status': 'failed' })
     const launched = await launch(other.page, '/s2004-practice/index.html')
     await finish(launched.sco, { score: { raw: 0, max: 9, scaled: 0 }, success: false })
     expect(await values(other.page)).toMatchObject({ 'cmi.completion_status': 'completed', 'cmi.success_status': 'unknown', 'cmi.score.raw': '0', 'cmi.score.scaled': '0' })

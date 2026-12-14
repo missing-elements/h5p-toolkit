@@ -54,8 +54,8 @@ row there.
   `incomplete`. On each `finished`:
   - the score out of 100, as `score.raw` with `min` 0 and `max` 100, from `scaled`, else from
     `raw` over `max`;
-  - `passed` or `failed` by the content's `success`, else `completed`, and `completed` alone in a
-    zip written for completion only;
+  - `passed` or `failed` by the pass mark where the result has a score, else by the content's
+    `success`, else `completed`; `completed` alone in a zip written for completion only;
   - the session time, then `LMSCommit`.
 
   The last `finished` counts, as `setFinished` does on an H5P site. On `beforeunload` it sets the

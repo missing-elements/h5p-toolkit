@@ -513,6 +513,8 @@ player.addEventListener('finished', (event) => {
     // success unknown.
     set('cmi.completion_status', 'completed')
     if (passed !== null) set('cmi.success_status', passed ? 'passed' : 'failed')
+    // A verdict the LMS kept from before, such as a graded zip's, is not this zip's to keep.
+    else if (completionOnly) set('cmi.success_status', 'unknown')
   } else {
     set('cmi.core.lesson_status', passed === true ? 'passed' : passed === false ? 'failed' : 'completed')
   }
