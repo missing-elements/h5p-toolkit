@@ -492,13 +492,20 @@ plays every example untrusted.
   major.minor, or installed on the site; a fresh Moodle refused 28 of 32 examples without them (see
   *The pack carries what an H5P site's upload check wants* in libraries.md). The owner's call:
   always carry them. They install only for a user who may update libraries (`mayUpdateLibraries`,
-  in Moodle a manager); for any other, as a teacher, the check reads no library folder and wants
-  `h5p.json`'s libraries installed at their major.minor, unless the site has a newer version of
-  the main library, major or minor, which excuses every missing one: a check of the upload, not
-  of whether it then plays (read in H5P core's and Moodle's source, 2026-12-13, not tried). So the
-  hand-over (`built-here.md`) says what a teacher's administrator does when Moodle refuses the
-  file: upload it once. Moodle's task brings the hub's newest versions, which a package built
-  from an older pack, or needing a newer core than the site's, does not get from it. `lib/install.mjs` walks from the selected parts over the pack's index at
+  in Moodle a manager, in WordPress an administrator); for any other, as a teacher, the check
+  reads no library folder and wants `h5p.json`'s libraries installed at their major.minor, unless
+  the site has a newer version of the main library, major or minor, which excuses every missing
+  one (read in H5P core's source, 2026-12-13). Tried on 2026-12-14 with every type's example, on
+  Moodle 4.5.17 and WordPress 7.2 with H5P 1.17.10: on a fresh site a teacher, editor or author
+  was refused 33 of 33, and WordPress's administrator accepted 33 of 33 (Moodle 4.5.15's did in
+  #146); once the site had the libraries the others were accepted 33 of 33, and every one drew.
+  A Moodle administrator's content bank upload installs nothing until the item is opened
+  (`save_h5p` runs at the first view); "Manage H5P content types" installs at once, and so does Moodle's task "Download available H5P content
+  types from h5p.org", which brings the hub's newest versions, what a package built from an
+  older pack, or needing a newer core than the site's, does not get from it. A WordPress
+  administrator's upload installs at once. So the hand-over (`built-here.md`) says how a
+  teacher's administrator installs them. WordPress's default PHP upload limit, 2 MB, drops the
+  four biggest examples with no message. `lib/install.mjs` walks from the selected parts over the pack's index at
   exact versions (`installClosure`), and `writePackage` writes them after the content and the
   media, where nothing reads them as the package plays; `h5p.json` lists what plays, as the
   platforms' exports do. A package with media then goes through the normalizer told to write that
