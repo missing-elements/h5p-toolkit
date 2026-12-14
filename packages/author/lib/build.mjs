@@ -271,7 +271,8 @@ function withIds(written, built) {
   if (!isObject(written) || !isObject(built)) return written
   const out = Object.fromEntries(Object.entries(written).map(([key, each]) => [key, withIds(each, built[key])]))
   const name = (/** @type {unknown} */ library) => typeof library === 'string' ? library.trim().split(/\s+/)[0] : undefined
-  if (typeof built.subContentId === 'string' && out.subContentId === undefined && name(written.library) === name(built.library)) out.subContentId = built.subContentId
+  // Over one the build replaced too, another part's or one H5P would not keep: the next build keeps it.
+  if (typeof built.subContentId === 'string' && name(written.library) === name(built.library)) out.subContentId = built.subContentId
   return out
 }
 

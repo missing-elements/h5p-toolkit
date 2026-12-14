@@ -1509,6 +1509,8 @@ describe('a part\'s id, kept from one build to the next (#378)', () => {
     expect(ids(shared.content)[0]).toBe(id)
     expect(ids(shared.content)[1]).not.toBe(id)
     expect(shared.notes).toContainEqual({ path: 'params.questions[1].subContentId', message: 'is another part\'s id too, so this part has a new one' })
+    // The source handed over carries the new one, which the next build keeps.
+    expect(ids(shared.source.params)).toEqual(ids(shared.content))
     const named = await buildPackage({ ...quiz, params: { questions: [{ ...one, subContentId: 'question-1' }] } }, undefined, { check: true })
     expect(named.notes).toContainEqual({ path: 'params.questions[0].subContentId', message: 'is not an id H5P keeps, so the part has a new one' })
   })
