@@ -68,7 +68,8 @@ Deliver:
   the file in Site administration › H5P › Manage H5P content types (a content bank upload
   installs nothing until it is opened), or run the scheduled task "Download available H5P
   content types from h5p.org", which takes the H5P hub's newest versions, enough unless the file
-  was built from an older release. On WordPress: add it as new H5P content. WordPress's default
-  PHP upload limit of 2 MB drops a bigger file with no message;
+  was built from an older release or needs a newer H5P core than the site has. On WordPress: add
+  it as new H5P content. WordPress's default PHP upload limit of 2 MB drops a bigger file with no
+  message;
 - that it carries H5P's libraries, each under its own licence, most MIT, so the user checks those
   terms before they distribute it.
