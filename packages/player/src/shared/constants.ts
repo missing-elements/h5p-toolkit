@@ -1,5 +1,5 @@
 /** Version of the element/worker pair. Kept in sync with package.json by scripts/sync-h5p-assets.mjs. */
-export const VERSION = '2.0.2'
+export const VERSION = '2.1.0'
 
 /** Major version. Cache names carry it, so a major bump discards every cached package. */
 export const MAJOR_VERSION = 2
@@ -8,7 +8,7 @@ export const MAJOR_VERSION = 2
  * The version of `@missing-elements/h5p-libraries` that `libraries="pack"` plays against. Stamped
  * from the checkout by scripts/sync-h5p-assets.mjs, so each player release pins one pack.
  */
-export const LIBRARY_PACK_VERSION = '1.1.3'
+export const LIBRARY_PACK_VERSION = '1.2.0'
 
 /**
  * `libraries="pack"` with no copy of the host's own: one archive per hub library under `parts/`
