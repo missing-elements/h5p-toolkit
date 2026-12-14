@@ -357,8 +357,9 @@ plays every example untrusted.
     `showWhen` reads them as it reads a source. The libraries are loaded in the content's
     language, so an interface text equal to its translation drops out as any default does; so
     does one equal to the library's English, which an editor set to English saves in content of
-    another language, with one note counting them (#380). A build then writes the content's
-    language, and an English word an author kept on purpose there is lost with them.
+    another language, and so does a group left with nothing else, with one note counting them
+    (#380). A build then writes the content's language, and an English word an author kept on
+    purpose there is lost with them.
   - The content first gets the three repairs H5P's core makes each time it shows it, by shape, as
     the player's trusted boot makes them (`repairContent` in security.md), each noted (#377): a
     slot left empty is left out, and a build asks for one a field requires; a path's `#tmp`, and

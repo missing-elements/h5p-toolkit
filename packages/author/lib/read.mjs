@@ -142,7 +142,7 @@ export async function readContent(pack, file, upgrades, bounded) {
   const params = generator.written(libraries.main, checked.params)
   for (const { path, message } of generator.notes) note(path, message)
   const english = generator.english.length
-  if (english) note('params', `holds ${english} interface text${english === 1 ? '' : 's'} as the libraries give ${english === 1 ? 'it' : 'them'} in English, where the content is in ${language}: left out, so a build writes ${language}'s, and the package built reads differently`)
+  if (english) note('params', `holds ${english} interface text${english === 1 ? '' : 's'} as the libraries give ${english === 1 ? 'it' : 'them'} in English, where the content is in ${language}: left out, so a build writes the ${language} translation in place of the English`)
   const layout = layoutContext(libraries.entries, () => {}, note)
   for (const place of placesOf(main, params)) LAYOUTS[place.library]?.read?.(place.params, place.path, layout(place.library))
 

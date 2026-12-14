@@ -470,7 +470,7 @@ describe('a package read back', () => {
     expect(read.source.params).toEqual({ questions: [{ ...params.questions[0], params: { ...params.questions[0].params, l10n: { trueText: 'Yes' } } }, params.questions[1]] })
     expect(read.notes).toHaveLength(1)
     expect(read.notes[0].path).toBe('params')
-    expect(read.notes[0].message).toMatch(/^holds \d+ interface texts as the libraries give them in English, where the content is in fr: left out, so a build writes fr's/)
+    expect(read.notes[0].message).toMatch(/^holds \d+ interface texts as the libraries give them in English, where the content is in fr: left out, so a build writes the fr translation in place of the English$/)
     const french = await buildPackage(read.source, undefined, { check: true })
     expect(french.notes).toEqual([])
     const trueText = (built: unknown) => (built as { questions: { params: { l10n: { trueText: string } } }[] }).questions[1].params.l10n.trueText
