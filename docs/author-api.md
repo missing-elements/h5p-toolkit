@@ -51,7 +51,7 @@ Its result:
 | Field | Meaning |
 |---|---|
 | `output` | The package's path |
-| `source`, `builtWith` | The source as built, naming every library it plays with in its `builtWith`, and the content type's version, `H5P.Blanks 1.14`, the first of them. `buildPackage` writes the package alone: write the source beside it, as the command line does |
+| `source`, `builtWith` | The source as built, naming every library it plays with in its `builtWith`, and the content type's version, `H5P.Blanks 1.14`, the first of them, and each part's `subContentId`, which a build of it keeps. `buildPackage` writes the package alone: write the source beside it, as the command line does |
 | `manifest`, `content` | The package's `h5p.json` and `content.json` |
 | `libraries`, `install` | The library folders the package plays with, and those carried for a site's upload check |
 | `coreApi` | The newest H5P core they ask for, `{ majorVersion, minorVersion }` |

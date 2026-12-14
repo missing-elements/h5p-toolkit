@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { normalizeArchive } from '@missing-elements/h5p-normalize'
-import { composePackage, sourceOf, typeNames, writePackage } from './build.mjs'
+import { composePackage, sourceOf, typeNames, writePackage, ZIP_OPTIONS } from './build.mjs'
 import { bundleLibraries, contentTypes } from './bundle.mjs'
 import { MediaStore } from './media.mjs'
 import { Pack } from './pack.mjs'
@@ -394,7 +394,7 @@ export async function buildPackage(input, output, options = {}) {
     const staged = join(temporary, 'package.h5p')
     const file = await open(staged, 'wx')
     try {
-      const writer = new ZipWriter(Writable.toWeb(file.createWriteStream()), { useWebWorkers: false })
+      const writer = new ZipWriter(Writable.toWeb(file.createWriteStream()), { useWebWorkers: false, ...ZIP_OPTIONS })
       await writePackage(writer, built, pack, async () => {
         for (const item of media.files) {
           await writer.add(`content/${item.name}`, /** @type {ReadableStream<Uint8Array>} */ (Readable.toWeb(createReadStream(item.from))), { level: 0 })
@@ -554,9 +554,6 @@ export async function readPackage(file, folder, options = {}) {
   }
 }
 
-/** The date on every entry of a bundle, as on the pack's parts: a bundle of the same pack is the same bytes. */
-const BUNDLE_DATE = new Date(2000, 0, 1, 2)
-
 /**
  * A type's bundle (`bundleLibraries`) written to a new `output`: a zip of `parts/` (the whole
  * index, the parts the type reads) and `libraries.txt`. Bundles of one pack unzip into one folder.
@@ -658,7 +655,7 @@ async function writeZip(pack, { index, licences }, parts, output) {
     try {
       const { dev, ino } = await file.stat({ bigint: true })
       made = { dev, ino }
-      const writer = new ZipWriter(Writable.toWeb(file.createWriteStream()), { useWebWorkers: false, lastModDate: BUNDLE_DATE, extendedTimestamp: false })
+      const writer = new ZipWriter(Writable.toWeb(file.createWriteStream()), { useWebWorkers: false, ...ZIP_OPTIONS })
       await writer.add('parts/index.json', new Uint8ArrayReader(index))
       // A part is a zip already: stored as it is, the bytes checked against the index as it opened.
       for (const entry of parts) await writer.add(`parts/${entry.folder}.h5p`, pack.archiveOf(entry), { level: 0 })

@@ -48,6 +48,10 @@ Not verified: run npx @missing-elements/h5p-verify@latest on it and look at its 
 - **The source is written beside it**, as `rivers.source.json`, with one field more: `builtWith`,
   the libraries it plays with and their versions, the type first. Keep it to change the package
   later. A build with a newer version of any of them says so, since a field may have changed.
+  Each part in it carries the `subContentId` the build gave it, which a build of the source
+  keeps, so a learner's results stay with the same question after a change. An id another part
+  has, or one H5P would not keep, is replaced, with a note, and the source written carries the
+  new one. Built again with the same files, that source gives the same bytes.
 - **No file is written over.** An existing output is refused. The one exception is the source
   file being built, which is kept up to date.
 
@@ -146,8 +150,8 @@ object, are each taken and named once with what to write.
 one. `-h` shows the help, and `-v` this package's version and the pack's.
 
 **`read`** writes what a build takes to make the package again: the content type, the metadata,
-and of the content only what differs from the defaults. Positions and sizes are kept, and each
-part gets a new id when it is built again.
+and of the content only what differs from the defaults. Positions and sizes are kept, and so is
+each part's id, which a build of the source keeps.
 
 - Content made for an earlier minor of a library is first moved to the pack's minor of it, by the
   library's own upgrade steps, as an H5P site moves it, and each move is a note. Content made for

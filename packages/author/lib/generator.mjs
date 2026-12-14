@@ -20,6 +20,23 @@ const MAX_DEPTH = 4
 const SUB_CONTENT_ID = /^\{?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\}?$/
 
 /**
+ * An id in the form H5P keeps, worked out from a part's place: FNV-1a, four rounds for 128 bits,
+ * with a UUID's version and variant bits. @param {string} path
+ */
+function placeId(path) {
+  let hex = ''
+  for (let round = 0; round < 4; round++) {
+    let hash = 0x811c9dc5
+    for (const char of `${round}:${path}`) hash = Math.imul(hash ^ /** @type {number} */ (char.codePointAt(0)), 0x01000193)
+    hex += (hash >>> 0).toString(16).padStart(8, '0')
+  }
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${(8 | (parseInt(hex[16], 16) & 3)).toString(16)}${hex.slice(17, 20)}-${hex.slice(20)}`
+}
+
+/** A saved part's id, as a source writes it so a build keeps it (#378); none where H5P would not keep it. @param {Record<string, any>} part */
+const keptId = (part) => typeof part.subContentId === 'string' && SUB_CONTENT_ID.test(part.subContentId) ? { subContentId: part.subContentId } : {}
+
+/**
  * What the platforms keep of a saved file beside `path`, `mime` and `copyright`, by its field's
  * type (H5PContentValidator's `_validateFilelike`); a field's `extraAttributes` add to it.
  * @type {Record<string, string[]>}
@@ -358,7 +375,7 @@ export class ContentGenerator {
         }
         if (!isObject(value)) return structuredClone(value)
         if (field.widget && field.widget !== 'showWhen' && field.widget !== 'none') this.#draw(children)
-        return this.#writtenFields(children, value, stack, path)
+        return { ...this.#writtenFields(children, value, stack, path), ...(field.isSubContent ? keptId(value) : {}) }
       }
       case 'list': {
         if (!Array.isArray(value)) return structuredClone(value)
@@ -411,7 +428,7 @@ export class ContentGenerator {
     }
     const title = isObject(value.metadata) ? value.metadata.title : undefined
     const own = typeof title === 'string' && title.trim() !== '' && title !== escapeText(String(entry.library.title ?? match[1]))
-    return { library, params, ...(own ? { metadata: { title } } : {}) }
+    return { library, params, ...(own ? { metadata: { title } } : {}), ...keptId(value) }
   }
 
   /**
@@ -438,14 +455,14 @@ export class ContentGenerator {
   }
 
   /**
-   * The id of a part: the saved one unless H5P would not keep it or another part took it, else
-   * a new one as the editor does (h5peditor-library.js, h5peditor-group.js).
+   * The id of a part: the saved or written one unless H5P would not keep it or another part took
+   * it, else a new one as the editor does (h5peditor-library.js, h5peditor-group.js); see #378.
    * @param {unknown} saved
    * @param {string} path the part's
    */
   #id(saved, path) {
-    let id = this.saved && typeof saved === 'string' && SUB_CONTENT_ID.test(saved) && !this.taken.has(saved) ? saved : undefined
-    if (this.saved && saved !== undefined && id === undefined) {
+    let id = typeof saved === 'string' && SUB_CONTENT_ID.test(saved) && !this.taken.has(saved) ? saved : undefined
+    if (saved !== undefined && id === undefined) {
       this.note(`${path}.subContentId`, typeof saved === 'string' && this.taken.has(saved)
         ? 'is another part\'s id too, so this part has a new one'
         : 'is not an id H5P keeps, so the part has a new one')
@@ -496,6 +513,8 @@ export class ContentGenerator {
       if (this.lenient) {
         if (value !== null) out[key] = value
       } else if (this.saved && kept.includes(key)) out[key] = value
+      // A source's id for a sub-content group, which the group gives it (#378).
+      else if (key === 'subContentId' && kept.includes(key)) continue
       else if (this.saved && this.#other) {
         out[key] = value
         this.note(`${path}.${key}`, otherMinor(this.#other))
@@ -713,7 +732,8 @@ export class ContentGenerator {
           // One the pack has at another minor than listed is left out, as a site would remove it (#302).
           const given = /^\s*(\S+?)(?:\s+(\d+)\.\d+)?\s*$/.exec(field.default.library)
           if (!given || !this.#offMinor(field, given[1], given[2] === undefined ? undefined : Number(given[2]))) {
-            return this.#quietly(() => this.writtenLibrary(structuredClone(field.default), stack, path, null))
+            // Its id worked out from its place, which a source cannot write: the same on every build (#378).
+            return this.#quietly(() => this.writtenLibrary({ ...structuredClone(field.default), subContentId: placeId(path) }, stack, path, null))
           }
         }
         return optional ? undefined : this.missing(field, stack, path)
@@ -914,13 +934,13 @@ export class ContentGenerator {
       written = { ...omit(written, ['title']), metadata: { title: written.title } }
     }
     for (const key of Object.keys(written)) {
-      if (!['library', 'params', 'metadata'].includes(key)) this.report(`${path}.${key}`, 'is not part of sub-content; write library, params and metadata')
+      if (!['library', 'params', 'metadata', 'subContentId'].includes(key)) this.report(`${path}.${key}`, 'is not part of sub-content; write library, params and metadata')
     }
     if (written.metadata !== undefined && !isObject(written.metadata)) this.report(`${path}.metadata`, 'expected an object, such as { "title": "…" }')
     else if (isObject(written.metadata)) {
       for (const key of Object.keys(written.metadata)) if (key !== 'title') this.report(`${path}.metadata.${key}`, 'is not set per sub-content here; write only its title, the rest comes from the source')
     }
-    return this.subContent(entry, written.params, written.metadata, stack, path, { at })
+    return this.subContent(entry, written.params, written.metadata, stack, path, { id: written.subContentId, at })
   }
 
   /**

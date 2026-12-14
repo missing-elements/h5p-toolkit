@@ -109,7 +109,7 @@ async function exported(path: string, manifest: unknown, content: unknown, media
 const exists = (path: string) => lstat(path).then(() => true, () => false)
 
 describe.concurrent('every type file', () => {
-  it.each(files)('%s: its example, built, read and built again, is the same content but for the ids', async (file) => {
+  it.each(files)('%s: its example, built, read and built again, is the same content, its parts\' ids too (#378)', async (file) => {
     const source = await exampleOf(file)
     const at = await folder()
     for (const path of paths(source.params)) if (!/^https?:/.test(path)) await writeFile(join(at, path), sample(path))
@@ -123,7 +123,7 @@ describe.concurrent('every type file', () => {
     // Each file as the package holds it, at the path the source names it by.
     for (const path of read.files) expect(new Uint8Array(await readFile(join(at, 'read', path))), path).toEqual(await entryOf(join(at, 'example.h5p'), `content/${path}`))
     const again = await buildPackage(read.source, undefined, { base: join(at, 'read'), check: true })
-    expect(withoutIds(again.content)).toEqual(withoutIds(first.content))
+    expect(again.content).toEqual(first.content)
   })
 })
 
@@ -256,7 +256,7 @@ describe('a package read back', () => {
     const { output, image } = await elsewhere(at)
     const read = await readPackage(output, join(at, 'read'))
     expect(read.source).toMatchObject({ type: 'H5P.QuestionSet', title: 'Example', language: 'en', license: 'CC BY', authors: [{ name: 'Unknown', role: 'Author' }] })
-    expect(read.source.params).toEqual({
+    expect(withoutIds(read.source.params)).toEqual({
       questions: [
         {
           library: 'H5P.MultiChoice',
@@ -467,7 +467,7 @@ describe('a package read back', () => {
     await exported(join(at, 'french.h5p'), { ...manifest, language: 'fr', defaultLanguage: 'fr' }, content)
     const read = await readPackage(join(at, 'french.h5p'), join(at, 'read'))
     expect(read.source.language).toBe('fr')
-    expect(read.source.params).toEqual({ questions: [{ ...params.questions[0], params: { ...params.questions[0].params, l10n: { trueText: 'Yes' } } }, params.questions[1]] })
+    expect(withoutIds(read.source.params)).toEqual({ questions: [{ ...params.questions[0], params: { ...params.questions[0].params, l10n: { trueText: 'Yes' } } }, params.questions[1]] })
     expect(read.notes).toHaveLength(1)
     expect(read.notes[0].path).toBe('params')
     expect(read.notes[0].message).toMatch(/^holds \d+ interface texts as the libraries give them in English, where the content is in fr: left out, so a build writes the fr translation in place of the English$/)
