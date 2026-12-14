@@ -293,9 +293,16 @@ command is that handler on a port. Its endpoint is `/mcp`.
     their files taken out of the package; the other 4 have problems the read's notes had named:
     an Image Choice example, 2 Interactive Videos with empty required fields as saved, and a Game
     Map whose Drag and Drop its Game Map 1.5 lists at an earlier minor (#396).
-  - **Not seen in a real chat.** Whether ChatGPT passes an `.h5p` to a tool as a file, how long
-    a message it takes from a card, and whether a model follows the two calls are not known:
-    every test is against a stand-in. Not built: the hand-over with no press; a way on for a
+  - **The message says what the notes are, and numbers what to do.** The notes are how a file
+    built from the source differs from the person's and what a build asks for: none is a change
+    asked for, and one is fixed only where `h5p_edit` refuses the source for it. Under "What the
+    read left out or could not keep", ChatGPT offered the note of the pack's versions as the
+    change to make, opened the file itself, and never called again (2026-12-15).
+  - **Seen in ChatGPT in part** (the owner's, 2026-12-15, with 0.6.0): a quiz made in the chat
+    was changed through both calls, and a message of 33,541 characters, a Drag and Drop's source
+    of 32,691 in it, came through from the card. Not seen: the message as it now reads, a source
+    that long written back by a model, and whether the chat passed the `.h5p` to the tool or the
+    person chose it in the card; every other test is against a stand-in. Not built: the hand-over with no press; a way on for a
     chat that takes no message from a card, or for the tab a chat's sandbox sends the page to,
     which has no chat; a read of content made for a later minor than the pack's; a tool of the
     local server's, which has `h5p_read` and `h5p_build`.

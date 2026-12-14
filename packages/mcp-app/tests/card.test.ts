@@ -448,7 +448,9 @@ describe('the card, asked to have the chat fix what the page\'s build found', ()
 describe('the card, with a package of the person\'s to change (h5p_edit)', () => {
   const got = (page: Page, card: Frame) => page.frames().find((frame) => frame.parentFrame() === card)!.evaluate<Got[]>('window.got')
   const SOURCE_TEXT = JSON.stringify(SOURCE)
-  const handed = (notes = '', text = SOURCE_TEXT, fence = '```') => `The card read "Rivers" from rivers.h5p, the person's H5P package, in the browser. Its source:\n${fence}json\n${text}\n${fence}${notes}\nChange it as the person asked and keep the rest as it is, then call h5p_edit with the whole changed source and the same package. Where they have not said what to change, ask them. Answer in the language of this chat.`
+  const STEPS = ['Where the person has said what to change in the activity, change that in the source and keep the rest as it is. Where they have not, ask them what to change, in one line, and wait for their answer.', 'Call h5p_edit with source, the whole source with the change in it, and package, the same .h5p file: the card builds the changed activity and plays it. Never open, check or repack the .h5p file yourself.', 'Then tell the person, in one line, a note that matters where they use the file, as the H5P version a site needs; the others not at all.']
+  /** The message, with the notes' part where the read made any: its third step is theirs. */
+  const handed = (notes = '', text = SOURCE_TEXT, fence = '```') => `The card read "Rivers" from rivers.h5p, the person's H5P package, in the browser, and plays it as it is. Its source:\n${fence}json\n${text}\n${fence}${notes}\nWhat to do now:\n${STEPS.slice(0, notes ? 3 : 2).map((step, i) => `${i + 1}. ${step}`).join('\n')}\nAnswer in the language of this chat.`
 
   it('frames the page with no activity, and gives it the package\'s address, asked of the chat, fetching nothing', async () => {
     fetched.length = 0
@@ -481,7 +483,7 @@ describe('the card, with a package of the person\'s to change (h5p_edit)', () =>
       const { page, card } = await open('kind=framed&input=open&asks=yes')
       await card.waitForSelector('#page.on')
       await expect.poll(async () => (await got(page, card)).filter((message) => message.type === 'handed').map(({ id, ok }) => ({ id, ok }))).toEqual([{ id: 9, ok: true }])
-      expect(await page.evaluate('window.messages')).toEqual([{ role: 'user', content: [{ type: 'text', text: handed(`\nWhat the read left out or could not keep:\n\`\`\`text\n${handsNotes}\n\`\`\``) }] }])
+      expect(await page.evaluate('window.messages')).toEqual([{ role: 'user', content: [{ type: 'text', text: handed(`\nThe read's notes: how a file built from this source differs from the person's, and what a build asks for. None is a change the person asked for: offer none as a thing to fix, and fix one only where h5p_edit refuses the source for it.\n\`\`\`text\n${handsNotes}\n\`\`\``) }] }])
       await page.close()
       // ChatGPT's own way, with nothing noted, a source whose words close a fence of three; and a chat that answers no.
       handsNotes = ''
