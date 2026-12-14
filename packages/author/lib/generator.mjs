@@ -3,6 +3,7 @@ import { checkMetadata } from './metadata.mjs'
 import { machineNameOf, namingKey } from './names.mjs'
 import { isInterfaceText } from './schema.mjs'
 import { allowedTags, blockTag, decodeEntities, editorWidget, escapeText, markupText, plainText, stripTags, takesMarkup, unwrapText } from './text.mjs'
+import { englishDefaults } from './translate.mjs'
 
 /**
  * Content for a content type from its `semantics.json`, as H5P's editor saves a form: what is
@@ -104,6 +105,8 @@ export class ContentGenerator {
     this.partCopyrights = []
     /** @type {string[]} what `written` left out as H5P's editor started it for nobody: a list (`#started`), a default's content (`#unopened`) */
     this.unfilled = []
+    /** @type {string[]} what `written` left out as a translated text's English default (#380) */
+    this.english = []
   }
 
   /**
@@ -279,11 +282,20 @@ export class ContentGenerator {
         // An empty text or choice where nothing is written is what H5P's editor saves for a field
         // nobody filled, as `checkContent` takes it.
         if (sameContent(value, unwritten) || (value === '' && unwritten === undefined)) continue
+        // Saved by an editor set to English, where the content is in another language (#380).
+        if (field.type === 'text' && value === englishDefaults.get(field)) {
+          this.english.push(at)
+          continue
+        }
         if (this.#started(shown, value, stack, at) || this.#unopened(shown, value, stack, at)) {
           this.unfilled.push(at)
           continue
         }
-        out[field.name] = this.#writtenValue(shown, value, stack, at)
+        const english = this.english.length
+        const written = this.#writtenValue(shown, value, stack, at)
+        // A group emptied by English defaults alone is left out, as a group of defaults is.
+        if (this.english.length > english && isObject(written) && !Object.keys(written).length) continue
+        out[field.name] = written
       }
     })
     return out
@@ -314,7 +326,7 @@ export class ContentGenerator {
   #unopened(field, value, stack, path) {
     if (field.type !== 'library' || !isObject(field.default) || typeof field.default.library !== 'string' || !isObject(value) || typeof value.library !== 'string') return false
     if (value.library.trim().split(/\s+/)[0] !== field.default.library.trim().split(/\s+/)[0]) return false
-    const counts = [this.stored.length, this.unfilled.length, this.notes.length]
+    const counts = [this.stored.length, this.unfilled.length, this.notes.length, this.english.length]
     try {
       const written = this.#writtenPart(field, value, stack, path)
       return isObject(written) && vacant(written.params)
@@ -322,6 +334,7 @@ export class ContentGenerator {
       this.stored.length = counts[0]
       this.unfilled.length = counts[1]
       this.notes.length = counts[2]
+      this.english.length = counts[3]
     }
   }
 

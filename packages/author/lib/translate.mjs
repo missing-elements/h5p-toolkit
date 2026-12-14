@@ -38,6 +38,13 @@ export function translationFiles(files, language) {
   return names.flatMap((name) => files.filter((file) => canonical(file) === name))
 }
 
+/**
+ * A translated text field's English default, as stored, by the field: what content saved by an editor
+ * set to English holds there, which a read takes as the default it is (#380).
+ * @type {WeakMap<object, string>}
+ */
+export const englishDefaults = new WeakMap()
+
 /** What the libraries fill into their own texts: `:num`, `@total`, `%d`. */
 const PLACEHOLDER = /[:@%][A-Za-z]+/g
 
@@ -103,7 +110,10 @@ export async function localize(semantics, files, label) {
     const localized = structuredClone(semantics)
     const { strings, translated, english } = translateDefaults(localized, await file.read())
     if (!translated.length) continue
-    for (const { field, text } of translated) field.default = text
+    for (const { field, text } of translated) {
+      englishDefaults.set(field, field.tags === undefined || field.tags === null ? escapeText(field.default) : field.default)
+      field.default = text
+    }
     escapeDefaults(localized)
     return { semantics: localized, report: { library: label, translation: file.name, strings, english } }
   }

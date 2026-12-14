@@ -141,6 +141,8 @@ export async function readContent(pack, file, upgrades, bounded) {
   const generator = new ContentGenerator(libraries.entries)
   const params = generator.written(libraries.main, checked.params)
   for (const { path, message } of generator.notes) note(path, message)
+  const english = generator.english.length
+  if (english) note('params', `holds ${english} interface text${english === 1 ? '' : 's'} as the libraries give ${english === 1 ? 'it' : 'them'} in English, where the content is in ${language}: left out, so a build writes ${language}'s, and the package built reads differently`)
   const layout = layoutContext(libraries.entries, () => {}, note)
   for (const place of placesOf(main, params)) LAYOUTS[place.library]?.read?.(place.params, place.path, layout(place.library))
 
@@ -164,8 +166,8 @@ export async function readContent(pack, file, upgrades, bounded) {
       for (const { path, message } of error.problems) note(path, `${message}: a build of this source asks for it`)
       break
     }
-    // A list H5P's editor started for nobody is left out of the source: it is what a build makes.
-    for (const path of generator.unfilled) setAt(checked.params, path, valueAt(built.content, path))
+    // A list H5P's editor started for nobody, or an English default, is left out: a build makes it.
+    for (const path of [...generator.unfilled, ...generator.english]) setAt(checked.params, path, valueAt(built.content, path))
     const differ = differences(built.content, checked.params, new Set(generator.stored), 'params', [], generator.copyrightOfPart)
     if (!differ.length) break
     const left = []
