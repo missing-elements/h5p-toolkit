@@ -73,6 +73,7 @@ async function filesUnder(dir) {
  * @property {number | null} passMark the pass mark it holds a score to, out of 100 and kept to the
  *   hundredth; `null` for the content's own result
  * @property {boolean} completionScore whether content that finishes without a score counts as 100
+ * @property {boolean} completionOnly whether every finish reports completed, never passed or failed
  * @property {boolean} trusted whether it plays with the package's own code
  * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries it plays at an
  *   older minor than the content names, since the pack has no newer: `library`, `from`, `to`
@@ -96,14 +97,16 @@ async function filesUnder(dir) {
  *   place of the content's own pass or fail; none by default
  * @param {boolean} [options.completionScore] count content that finishes without a score as 100;
  *   off by default
+ * @param {boolean} [options.completionOnly] report every finish as completed, never passed or
+ *   failed, the score still sent; off by default, and refused beside a pass mark
  * @param {boolean} [options.trusted] play the package's own code, for a package you made or trust;
  *   off by default. A refusal that only this would avoid has `carried` set
  * @returns {Promise<BuiltScorm>}
  */
-export async function buildScorm({ h5p, out, force = false, title: chosen, scormVersion, passMark, completionScore, trusted = false }) {
+export async function buildScorm({ h5p, out, force = false, title: chosen, scormVersion, passMark, completionScore, completionOnly, trusted = false }) {
   if (!h5p) throw new EmbedError('No package given.')
   if (!out) throw new EmbedError('No output file given.')
-  const options = scormOptions({ scormVersion, passMark, completionScore })
+  const options = scormOptions({ scormVersion, passMark, completionScore, completionOnly })
   const source = resolve(h5p)
   const target = resolve(out)
   if (source === target) throw new EmbedError(`${out} is the package itself. Name another file to write.`)

@@ -7,7 +7,8 @@ import { buildScorm } from '../lib/scorm.mjs'
 
 const USAGE = `Usage: h5p-embed [folder] [options]
        h5p-embed --scorm <package.h5p> [zip] [--title <text>] [--scorm-version 2004]
-                 [--pass-mark <0-100>] [--completion-score] [--trusted] [--force]
+                 [--pass-mark <0-100> | --completion-only] [--completion-score]
+                 [--trusted] [--force]
 
 Writes the H5P embed page as a static site, ready to deploy to a player domain of your own.
 The folder defaults to ./h5p-player.
@@ -24,6 +25,8 @@ Options:
   --scorm-version <v>    with --scorm, 1.2 (the default) or 2004, for SCORM 2004 4th Edition
   --pass-mark <0-100>    with --scorm, the score out of 100 that passes, in place of the
                          content's own pass or fail; the LMS gets it as the mastery score
+  --completion-only      with --scorm, report every finish as completed, never failed, for
+                         practice; the score is still sent. Not with --pass-mark
   --completion-score     with --scorm, count content that finishes without a score, such as a
                          questionnaire, as 100
   --trusted              with --scorm, play the package's own code, and take from the pack only
@@ -62,6 +65,7 @@ try {
       'scorm-version': { type: 'string' },
       'pass-mark': { type: 'string' },
       'completion-score': { type: 'boolean' },
+      'completion-only': { type: 'boolean' },
       trusted: scormMode ? { type: 'boolean' } : { type: 'string', multiple: true },
       packages: { type: 'string', multiple: true },
       ancestors: { type: 'string', multiple: true },
@@ -100,7 +104,7 @@ const shown = (path) => {
 }
 
 // The zip's own options shape a SCORM package, and nothing in a site.
-const scormOnly = ['title', 'scorm-version', 'pass-mark', 'completion-score'].filter((name) => values[name] !== undefined)
+const scormOnly = ['title', 'scorm-version', 'pass-mark', 'completion-score', 'completion-only'].filter((name) => values[name] !== undefined)
 if (scormOnly.length > 0 && values.scorm === undefined) {
   console.error(`h5p-embed: ${scormOnly.map((name) => `--${name}`).join(', ')} only with --scorm, which names the package\n\n${USAGE}`)
   process.exit(2)
@@ -132,13 +136,18 @@ if (values.scorm !== undefined) {
       scormVersion: values['scorm-version'],
       passMark,
       completionScore: values['completion-score'] ?? false,
+      completionOnly: values['completion-only'] ?? false,
       trusted: values.trusted === true
     })
     const count = zip.libraries.length
     const from = zip.trusted ? 'which it does not carry' : 'in place of its own: it plays untrusted, as data'
     const supplied = count > 0 ? `, the H5P runtime and ${count} ${count === 1 ? 'library' : 'libraries'} from the library pack, ${from}` : ' and the H5P runtime'
     // The options as written into the zip, the mark kept to the hundredth, not as typed.
-    const graded = [zip.passMark !== null ? `pass mark ${zip.passMark}` : null, zip.completionScore ? 'completion counts as 100' : null].filter(Boolean)
+    const graded = [
+      zip.passMark !== null ? `pass mark ${zip.passMark}` : null,
+      zip.completionOnly ? 'completion only, never failed' : null,
+      zip.completionScore ? 'completion counts as 100' : null
+    ].filter(Boolean)
     // As the element says it when it plays one so: the content was made for a newer version.
     const older = zip.downgraded.length
       ? `\nPlays at an older version than the content names, since the library pack has no newer: ${zip.downgraded.map(({ library, from, to }) => `${library} ${from} → ${to}`).join(', ')}.\nWhat the newer version added is left out.\n`
@@ -146,7 +155,7 @@ if (values.scorm !== undefined) {
     console.log(`Wrote ${shown(zip.out)} (${megabytes(zip.size)}): "${zip.title}" as a SCORM ${zip.scormVersion === '2004' ? '2004 4th Edition' : '1.2'} package${graded.length ? ` (${graded.join(', ')})` : ''},
 with the player ${zip.version}${supplied}.
 ${older}
-Add it to a course as a SCORM package. The LMS gets the content's score and whether it passed,
+Add it to a course as a SCORM package. The LMS gets the content's score${zip.completionOnly ? ' and that it was completed' : ' and whether it passed'},
 when the content reports them, each question's answer, and the time spent; the learner's place is
 kept between sessions.
 The LMS must be served over https, as the player's Service Worker needs.`)

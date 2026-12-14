@@ -289,6 +289,7 @@ describe('the SCORM page', () => {
     expect(await page.locator('input[name="scorm-version"][value="1.2"]').isChecked()).toBe(true)
     expect(await page.locator('#pass-mark').inputValue()).toBe('')
     expect(await page.locator('#completion-score').isChecked()).toBe(false)
+    expect(await page.locator('#completion-only').isChecked()).toBe(false)
 
     await page.locator('input[name="scorm-version"][value="2004"]').check()
     await page.locator('#pass-mark').fill('120')
@@ -315,6 +316,20 @@ describe('the SCORM page', () => {
     expect(await page.locator('#download').isHidden()).toBe(true)
     expect(await page.locator('#files > li[data-state="built"]').count()).toBe(0)
     expect(await page.locator('#build').textContent()).toBe('Build 2 SCORM packages')
+
+    // Completion only sets the pass mark aside, kept for when it is off again (#381).
+    await page.locator('#completion-only').check()
+    expect(await page.locator('#pass-mark').isDisabled()).toBe(true)
+    await page.locator('#build').click()
+    await page.locator('#download').waitFor({ state: 'visible', timeout: 120_000 })
+    const practice = await saved(page, rowOf(page, 'quiz.h5p').locator('.scorm-row-download'), 'quiz.practice.zip')
+    const written = await entriesOf(practice.path)
+    expect(await written.text('imsmanifest.xml')).not.toContain('masteryscore')
+    expect(await written.text('index.html')).toContain('<meta name="h5p-scorm-completion-only" content="completed" />')
+    await written.close()
+    await page.locator('#completion-only').uncheck()
+    expect(await page.locator('#pass-mark').isDisabled()).toBe(false)
+    expect(await page.locator('#pass-mark').inputValue()).toBe('80')
     await context.close()
   })
 

@@ -11,7 +11,7 @@ import { EmbedError } from '../lib/shared.mjs'
 /**
  * What `buildScormInPage` is given beside the file: where the player's files and the pack are,
  * the versions for the zip's notice, and `trusted` for a page without the `#trusted` switch.
- * @typedef {Omit<import('../lib/scorm-browser.mjs').PageScormOptions, 'file' | 'name' | 'title' | 'onProgress' | 'scormVersion' | 'passMark' | 'completionScore'>} ScormPageOptions
+ * @typedef {Omit<import('../lib/scorm-browser.mjs').PageScormOptions, 'file' | 'name' | 'title' | 'onProgress' | 'scormVersion' | 'passMark' | 'completionScore' | 'completionOnly'>} ScormPageOptions
  */
 
 /** What a page in steps calls the zip that holds the others. */
@@ -178,7 +178,8 @@ function inSteps(options, list, button) {
   const versions = /** @type {HTMLInputElement[]} */ ([...document.querySelectorAll('input[name="scorm-version"]')])
   const passMarkField = /** @type {HTMLInputElement | null} */ (document.querySelector('#pass-mark'))
   const completionField = /** @type {HTMLInputElement | null} */ (document.querySelector('#completion-score'))
-  const optionsStep = /** @type {HTMLElement | null} */ ((passMarkField ?? completionField ?? versions[0])?.closest('[data-step]') ?? null)
+  const onlyField = /** @type {HTMLInputElement | null} */ (document.querySelector('#completion-only'))
+  const optionsStep = /** @type {HTMLElement | null} */ ((passMarkField ?? completionField ?? onlyField ?? versions[0])?.closest('[data-step]') ?? null)
   const trustField = /** @type {HTMLInputElement | null} */ (document.querySelector('#trusted'))
   /** Whether packages play with their own code: the switch where the page has one, else the page's option. */
   const trusting = () => (trustField ? trustField.checked : options.trusted === true)
@@ -190,15 +191,17 @@ function inSteps(options, list, button) {
 
   /**
    * The options as the page holds them, page-wide; `null` while the pass mark is not one, which
-   * the field's own limits, 0 to 100, decide.
+   * the field's own limits, 0 to 100, decide. Completion only sets the pass mark aside.
    */
   const chosen = () => {
-    if (passMarkField && !passMarkField.checkValidity()) return null
-    const mark = passMarkField?.value.trim() ?? ''
+    const completionOnly = onlyField?.checked ?? false
+    if (!completionOnly && passMarkField && !passMarkField.checkValidity()) return null
+    const mark = completionOnly ? '' : (passMarkField?.value.trim() ?? '')
     return {
       scormVersion: /** @type {'1.2' | '2004'} */ (versions.find((radio) => radio.checked)?.value === '2004' ? '2004' : '1.2'),
       passMark: mark === '' ? null : Number(mark),
-      completionScore: completionField?.checked ?? false
+      completionScore: completionField?.checked ?? false,
+      completionOnly
     }
   }
   /**
@@ -315,7 +318,9 @@ function inSteps(options, list, button) {
     const options = chosen()
     button.textContent = several ? `Build ${count} SCORM ${count === 1 ? 'package' : 'packages'}` : 'Build the SCORM package'
     button.disabled = busy || pending.length === 0 || options === null || rows.some((entry) => !entry.plan && !entry.error)
-    for (const field of [...versions, passMarkField, completionField, trustField]) if (field) field.disabled = busy
+    for (const field of [...versions, completionField, onlyField, trustField]) if (field) field.disabled = busy
+    // Completion only reports no pass, so the mark is set aside, kept, until it is off.
+    if (passMarkField) passMarkField.disabled = busy || (onlyField?.checked ?? false)
     if (passMarkField) passMarkField.setAttribute('aria-invalid', String(options === null))
     if (!busy && options === null) {
       mark('idle')
@@ -472,7 +477,7 @@ function inSteps(options, list, button) {
   })
   button.addEventListener('click', () => void build())
   // An option changed takes back every zip written before it: they were written without it.
-  for (const field of [...versions, passMarkField, completionField]) {
+  for (const field of [...versions, passMarkField, completionField, onlyField]) {
     field?.addEventListener(field.type === 'number' ? 'input' : 'change', () => {
       for (const entry of rows) forget(entry)
       void refresh()

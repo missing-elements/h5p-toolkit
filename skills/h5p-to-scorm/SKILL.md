@@ -25,6 +25,9 @@ and whether the options below were checked there. Each of these has a default:
 - **Pass or fail.** By default the content's own verdict counts, such as a Question Set's pass
   percentage. `--pass-mark 80` makes 80 and above pass and anything below fail, whatever the
   content says. Frappe LMS marks a lesson done only on a pass, so there a quiz needs one.
+  `--completion-only` is the other way, for practice: every finish is `completed`, never
+  `failed`, the score still sent; not with a pass mark, and never done in Frappe. It has run in
+  no real LMS yet: suggest a test course.
 - **Content that finishes without a score.** A questionnaire, or a branching scenario without
   scoring, ends `completed` with no score; `--completion-score` records it as 100, for a
   gradebook that needs a number, and with a pass mark it passes. An Accordion, a Virtual Tour, or a
@@ -69,6 +72,7 @@ names, tell the user: what the newer version added is left out. If it refuses:
 | `No such file: …` | The path is wrong, or the command ran in another folder: check both before asking the user for the file |
 | `it is not an H5P package`, `could not be read as a zip archive`, `names no libraries` | Not a playable `.h5p`: ask the user for the file again |
 | `The pass mark is a number from 0 to 100` | Give a number, such as `--pass-mark 80` |
+| `Completion only reports no pass or fail, so it takes no pass mark` | Ask the user which: a pass mark grades, completion only never fails |
 
 ## 4. Hand over
 

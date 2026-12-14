@@ -210,7 +210,7 @@ describe('the package', () => {
 
   it('writes none of the options unless asked: SCORM 1.2, the content\'s own result, and nothing in the page', async () => {
     const out = join(dir, 'plain-options.zip')
-    expect(await buildScorm({ h5p: quiz, out })).toMatchObject({ scormVersion: '1.2', passMark: null, completionScore: false })
+    expect(await buildScorm({ h5p: quiz, out })).toMatchObject({ scormVersion: '1.2', passMark: null, completionScore: false, completionOnly: false })
     const zip = await entriesOf(out)
     const xml = await zip.text('imsmanifest.xml')
     expect(xml).toContain('<schemaversion>1.2</schemaversion>')
@@ -247,6 +247,19 @@ describe('the package', () => {
     expect(await zip.text('index.html')).toContain('<meta name="h5p-scorm-version" content="2004" />\n    <meta name="h5p-scorm-pass-mark" content="66.67" />')
     expect(await zip.text('NOTICE.txt')).toMatch(/^This is a SCORM 2004 4th Edition package/)
     await zip.close()
+  })
+
+  it('writes completion only into the page alone, with no mastery score, and refuses it beside a pass mark (#381)', async () => {
+    const out = join(dir, 'practice.zip')
+    expect(await buildScorm({ h5p: quiz, out, completionOnly: true })).toMatchObject({ passMark: null, completionOnly: true })
+    const zip = await entriesOf(out)
+    expect(await zip.text('imsmanifest.xml')).not.toContain('masteryscore')
+    expect(await zip.text('index.html')).toContain('<meta name="h5p-scorm-completion-only" content="completed" />')
+    await zip.close()
+
+    const refused = join(dir, 'practice-graded.zip')
+    await expect(buildScorm({ h5p: quiz, out: refused, completionOnly: true, passMark: 80 })).rejects.toThrow('Completion only reports no pass or fail, so it takes no pass mark: give one or the other.')
+    expect(existsSync(refused)).toBe(false)
   })
 
   it('refuses an option it does not know, before writing anything', async () => {
@@ -370,9 +383,26 @@ describe('the command', () => {
       expect(failure.stderr).toContain(said)
     }
     expect(existsSync(join(cwd, 'refused.zip'))).toBe(false)
-    const site = await run(process.execPath, [bin, 'site', '--pass-mark', '80', '--completion-score'], { cwd }).catch((error) => error)
+    const site = await run(process.execPath, [bin, 'site', '--pass-mark', '80', '--completion-score', '--completion-only'], { cwd }).catch((error) => error)
     expect(site.code).toBe(2)
-    expect(site.stderr).toContain('--pass-mark, --completion-score only with --scorm')
+    expect(site.stderr).toContain('--pass-mark, --completion-score, --completion-only only with --scorm')
+  })
+
+  it('writes completion only as --completion-only says, and refuses it beside --pass-mark (#381)', async () => {
+    const cwd = join(dir, 'cli-practice')
+    await mkdir(cwd)
+    const practice = await run(process.execPath, [bin, '--scorm', quiz, '--completion-only'], { cwd })
+    expect(practice.stdout).toContain('"Do you know what just happened?" as a SCORM 1.2 package (completion only, never failed)')
+    expect(practice.stdout).toContain('The LMS gets the content\'s score and that it was completed,')
+    expect(practice.stdout).not.toContain('whether it passed')
+    const zip = await entriesOf(join(cwd, 'quiz.scorm.zip'))
+    expect(await zip.text('index.html')).toContain('<meta name="h5p-scorm-completion-only" content="completed" />')
+    await zip.close()
+
+    const failure = await run(process.execPath, [bin, '--scorm', quiz, 'refused.zip', '--completion-only', '--pass-mark', '80'], { cwd }).catch((error) => error)
+    expect(failure.code).toBe(1)
+    expect(failure.stderr).toContain('Completion only reports no pass or fail, so it takes no pass mark: give one or the other.')
+    expect(existsSync(join(cwd, 'refused.zip'))).toBe(false)
   })
 
   it('refuses the site\'s options beside --scorm', async () => {
@@ -535,7 +565,9 @@ describe('in an LMS', () => {
       [ownCode, join(root, 'older'), null],
       [quiz, join(root, 'graded'), { h5p: quiz, out: '', passMark: 80, completionScore: true }],
       [quiz, join(root, 's2004'), { h5p: quiz, out: '', scormVersion: '2004', completionScore: true }],
-      [quiz, join(root, 's2004-graded'), { h5p: quiz, out: '', scormVersion: '2004', passMark: 80 }]
+      [quiz, join(root, 's2004-graded'), { h5p: quiz, out: '', scormVersion: '2004', passMark: 80 }],
+      [quiz, join(root, 'practice'), { h5p: quiz, out: '', completionOnly: true }],
+      [quiz, join(root, 's2004-practice'), { h5p: quiz, out: '', scormVersion: '2004', completionOnly: true }]
     ]
     for (const [h5p, folder, options] of zips) {
       const out = join(dir, `${basename(folder)}.served.zip`)
@@ -628,6 +660,23 @@ describe('in an LMS', () => {
     await h5p.getByRole('button', { name: /^Finish/ }).click()
   }
 
+  /** None of the quiz's nine points, which the quiz's own mark of half fails. */
+  async function noneOfNine(h5p: Frame) {
+    await h5p.getByRole('button', { name: 'Start' }).click()
+    await h5p.getByRole('radio', { name: 'On the server that hosts it' }).click()
+    await h5p.getByRole('button', { name: /^Check/ }).click()
+    await h5p.getByRole('button', { name: /^Next/ }).click()
+    await h5p.getByRole('radio', { name: 'False' }).click()
+    await h5p.getByRole('button', { name: /^Check/ }).click()
+    await h5p.getByRole('button', { name: /^Next/ }).click()
+    const blanks = h5p.locator('input.h5p-text-input:visible')
+    for (let i = 0; i < 4; i++) await blanks.nth(i).fill('wrong')
+    await h5p.getByRole('button', { name: /^Check/ }).click()
+    await h5p.getByRole('button', { name: /^Next/ }).click()
+    await h5p.getByRole('button', { name: /^Check/ }).click()
+    await h5p.getByRole('button', { name: /^Finish/ }).click()
+  }
+
   /** The element's `finished`, as it dispatches it, with this result. */
   const finish = (sco: Frame, result: Record<string, unknown>) =>
     sco.evaluate((result) => {
@@ -693,20 +742,7 @@ describe('in an LMS', () => {
   it('reports a result below the pass mark as failed, with its score', async () => {
     const { context, page } = await lmsPage()
     const { h5p } = await launch(page)
-    // None of the nine points, against a pass mark of half.
-    await h5p.getByRole('button', { name: 'Start' }).click()
-    await h5p.getByRole('radio', { name: 'On the server that hosts it' }).click()
-    await h5p.getByRole('button', { name: /^Check/ }).click()
-    await h5p.getByRole('button', { name: /^Next/ }).click()
-    await h5p.getByRole('radio', { name: 'False' }).click()
-    await h5p.getByRole('button', { name: /^Check/ }).click()
-    await h5p.getByRole('button', { name: /^Next/ }).click()
-    const blanks = h5p.locator('input.h5p-text-input:visible')
-    for (let i = 0; i < 4; i++) await blanks.nth(i).fill('wrong')
-    await h5p.getByRole('button', { name: /^Check/ }).click()
-    await h5p.getByRole('button', { name: /^Next/ }).click()
-    await h5p.getByRole('button', { name: /^Check/ }).click()
-    await h5p.getByRole('button', { name: /^Finish/ }).click()
+    await noneOfNine(h5p)
 
     await page.waitForFunction(() => (window as unknown as { values: Record<string, string> }).values['cmi.core.lesson_status'] === 'failed')
     expect(await values(page)).toMatchObject({ 'cmi.core.score.min': '0', 'cmi.core.score.max': '100', 'cmi.core.score.raw': '0' })
@@ -1139,6 +1175,24 @@ describe('in an LMS', () => {
     await finish(sco, { score: { raw: 0, max: 0 }, completion: true })
     expect((await values(page))['cmi.core.score.raw']).toBe('100')
     await context.close()
+  })
+
+  it('reports a failed result as completed, with its score, where the zip says completion only (#381)', async () => {
+    const { context, page } = await lmsPage()
+    const { h5p } = await launch(page, '/practice/index.html')
+    await noneOfNine(h5p)
+    await page.waitForFunction(() => (window as unknown as { values: Record<string, string> }).values['cmi.core.score.raw'] === '0')
+    expect((await values(page))['cmi.core.lesson_status']).toBe('completed')
+    await context.close()
+
+    // In 2004, completion alone: success stays unknown, whatever the content says.
+    const other = await lmsPage('/lms2004.html')
+    const launched = await launch(other.page, '/s2004-practice/index.html')
+    await finish(launched.sco, { score: { raw: 0, max: 9, scaled: 0 }, success: false })
+    expect(await values(other.page)).toMatchObject({ 'cmi.completion_status': 'completed', 'cmi.success_status': 'unknown', 'cmi.score.raw': '0', 'cmi.score.scaled': '0' })
+    await finish(launched.sco, { score: { raw: 9, max: 9, scaled: 1 }, success: true })
+    expect(await values(other.page)).toMatchObject({ 'cmi.completion_status': 'completed', 'cmi.success_status': 'unknown', 'cmi.score.raw': '100' })
+    await other.context.close()
   })
 
   it('reports to a SCORM 2004 LMS: completion and success apart, the scaled score, each answer with its words, the time as ISO 8601', async () => {

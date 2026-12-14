@@ -54,7 +54,8 @@ row there.
   `incomplete`. On each `finished`:
   - the score out of 100, as `score.raw` with `min` 0 and `max` 100, from `scaled`, else from
     `raw` over `max`;
-  - `passed` or `failed` by the content's `success`, else `completed`;
+  - `passed` or `failed` by the content's `success`, else `completed`, and `completed` alone in a
+    zip written for completion only;
   - the session time, then `LMSCommit`.
 
   The last `finished` counts, as `setFinished` does on an H5P site. On `beforeunload` it sets the
@@ -266,16 +267,19 @@ row there.
   of Tennessee's converter: a contents list, a SCORM Cloud link, an export of the settings,
   switches for playing offline and for resume, since every zip here carries all it plays and
   always resumes, and an accessibility check, which would need knowledge of each content type.
-- **SCORM 2004, a pass mark and completion as 100, each an option.** Options, page-wide on the page
-  and a flag each on the command (`--scorm-version 2004`, `--pass-mark`, `--completion-score`),
+- **SCORM 2004, a pass mark, completion only and completion as 100, each an option.** Options,
+  page-wide on the page and a flag each on the command (`--scorm-version 2004`, `--pass-mark`,
+  `--completion-only`, `--completion-score`),
   the defaults unchanged, and each offered for the LMSs it was checked in. A zip written with none
   has the manifest, launch page and notice of a zip written before the options existed; only the
   bridge is new code, which plays a page that names no option as it did. The bridge learns the
   options from the launch page: a `<meta>` after the build's for each one set
-  (`h5p-scorm-version`, `h5p-scorm-pass-mark`, `h5p-scorm-completion-score`), none otherwise. A
+  (`h5p-scorm-version`, `h5p-scorm-pass-mark`, `h5p-scorm-completion-only`,
+  `h5p-scorm-completion-score`), none otherwise. A
   template that has no place for them (`%SCORM%`), as a page that bundled 1.5's launch files has,
   is refused with an option set, since its bridge would play a 2004 zip as 1.2. `scormOptions`
-  checks them once for both writers: 1.2 or 2004, a mark from 0 to 100 kept to the hundredth.
+  checks them once for both writers: 1.2 or 2004, a mark from 0 to 100 kept to the hundredth, and
+  no mark beside completion only.
   - **SCORM 2004 4th Edition.** The manifest in the 2004 namespaces (`imscp_v1p1`, `adlcp_v1p3`,
     `imsss`), `schemaversion` `2004 4th Edition`, `adlcp:scormType`. The bridge finds
     `API_1484_11` where it finds 1.2's `API`, and speaks the same steps through one set of calls:
@@ -301,6 +305,13 @@ row there.
     holds the score as written to it, so 66.67 passes a mark of 66.67 as the LMS judges it. A
     result with no score gets no verdict from the mark, and keeps the content's own. A zip written
     without a mark reads none, so an LMS's own mastery score never changes a default zip's status.
+  - **Completion only** (#381). Every `finished` reports `completed` and never a verdict, for a
+    teacher who sets practice and wants only "done" in the gradebook: in 1.2 `lesson_status`
+    `completed`, in 2004 completion `completed` and success left `unknown`. The score is still
+    sent, since an LMS may grade by it. The manifest carries no mark, and a pass mark is refused
+    beside it, since it would grade what this never grades; on the page, ticking it sets the mark
+    aside, kept. Frappe completes a lesson on `passed` alone, so there it is never done. The values
+    are those a default zip sends for a result with no verdict; it has run in no real LMS.
   - **Completion as 100.** A result with no score, neither `scaled` nor `raw` over a `max` above 0,
     as a questionnaire or a branching scenario without scoring finishes, is reported as 100
     (`scaled` 1) beside completed, and passes a mark. H5P invents no score, so this is off unless
@@ -343,14 +354,17 @@ frames the launch page, as Moodle's player does. It covers:
   dispatching when it called, which is what ILIAS goes by, and a leave the learner stays from;
 - the formulas export played from the zip's parts, compared with those the writer planned;
 - the options: none written unless asked, a pass mark in 1.2 and 2004, refusals, an LMS's own mark
-  winning over the zip's, completion as 100, and under `API_1484_11` the quiz played to the end in
-  2004 (suspend and resume, a state past 4,096 characters, the type written before the pattern);
+  winning over the zip's, completion only (the quiz failed and reported completed, 2004's success
+  left unknown, refused beside a mark), completion as 100, and under `API_1484_11` the quiz played
+  to the end in 2004 (suspend and resume, a state past 4,096 characters, the type written before
+  the pattern);
 - playing with no LMS.
 
 Not covered:
 
 - any LMS but Moodle 4.5, Frappe LMS, SCORM Cloud, ILIAS 11, OpenOLAT 21.1 and Chamilo 3.0, and
-  SCORM 2004 and the grading options in any but Moodle 4.5 and SCORM Cloud;
+  SCORM 2004 and the grading options in any but Moodle 4.5 and SCORM Cloud, and completion only
+  in any real LMS;
 - content that finishes without a score, in a real LMS: it has played to its end only under the
   skill's stand-in;
 - SCORM Cloud's launch in a frame of its player page, where it launched in its pop-up;

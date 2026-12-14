@@ -27,6 +27,8 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  *   place of the content's own pass or fail; none by default
  * @property {boolean} [completionScore] count content that finishes without a score as 100; off
  *   by default
+ * @property {boolean} [completionOnly] report every finish as completed, never passed or failed,
+ *   the score still sent; off by default, and refused beside a pass mark
  * @property {boolean} [trusted] play the package's own code, for a package you made or trust; off
  *   by default. A refusal that only this would avoid has `carried` set
  * @property {string | URL} [base] the folder with the player's files, `frame-assets/` and, unless
@@ -54,6 +56,7 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  * @property {'1.2' | '2004'} scormVersion the SCORM version it was written for
  * @property {number | null} passMark the pass mark it holds a score to, as `buildScorm` returns it
  * @property {boolean} completionScore whether content that finishes without a score counts as 100
+ * @property {boolean} completionOnly whether every finish reports completed, never passed or failed
  * @property {boolean} trusted whether it plays with the package's own code
  * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries it plays at an
  *   older minor than the content names, as `buildScorm` returns them
@@ -77,7 +80,7 @@ import { EmbedError, PLAYER_FILES } from './shared.mjs'
  * @property {import('./scorm-core.mjs').DowngradedLibrary[]} downgraded the libraries the zip will
  *   play at an older minor than the content names, since the pack has no newer
  * @property {number} librariesSize their archives' size in bytes, as the pack's index gives it
- * @property {(options?: { title?: string, scormVersion?: '1.2' | '2004', passMark?: number | null, completionScore?: boolean, onProgress?: (progress: ScormProgress) => void }) => Promise<PageScorm>} write
+ * @property {(options?: { title?: string, scormVersion?: '1.2' | '2004', passMark?: number | null, completionScore?: boolean, completionOnly?: boolean, onProgress?: (progress: ScormProgress) => void }) => Promise<PageScorm>} write
  *   fetches the files and writes the zip, with the plan's title and options unless given
  */
 

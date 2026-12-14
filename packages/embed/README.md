@@ -42,7 +42,7 @@ shares your site's cookies.
 | `--no-libraries` | Leave out the library pack (about 14 MB, `libraries/`), and with it the build page (about 18 MB, `h5p/`), which builds with a pack of its own. `libraries=pack` then fetches it from jsDelivr, which a `--packages` list must include as `https://cdn.jsdelivr.net`. The SCORM page then writes a zip only with its own-code switch on, and refuses a package that lacks its libraries |
 | `--force` | Write into a non-empty folder, replacing only this tool's files; with `--scorm`, replace the zip |
 | `--scorm <package.h5p> [zip]` | Write a SCORM zip of one `.h5p` instead of the site, with none of the site's options above (`--force` still applies). The zip defaults to `./<package>.scorm.zip`; its folder must exist |
-| `--title`, `--scorm-version`, `--pass-mark`, `--completion-score`, `--trusted` | With `--scorm`: [Options of the zip](#options-of-the-zip) |
+| `--title`, `--scorm-version`, `--pass-mark`, `--completion-only`, `--completion-score`, `--trusted` | With `--scorm`: [Options of the zip](#options-of-the-zip) |
 | `-h`, `--help` / `-v`, `--version` | |
 
 Exit codes: 0 written, 1 refused (reason on stderr), 2 wrong options.
@@ -198,6 +198,9 @@ A zip written with none of these is the SCORM 1.2 zip above, titled as its `h5p.
   content says, and below it fails. The LMS gets it as the mastery score (1.2) or the passing
   score (2004), and a mark the LMS holds of its own wins. Content that reports no score gets no
   pass or fail from it.
+- **Completion only** (`--completion-only`): every finish is recorded as `completed`, never
+  `failed`, for practice; the score is still sent. In 2004, success stays `unknown`. Not with a
+  pass mark. Frappe LMS marks a lesson done only on a pass, so there it is never done.
 - **Completion as 100** (`--completion-score`): content that finishes without a score, such as a
   questionnaire or a branching scenario without scoring, is recorded as 100, for a gradebook that
   needs a number; with a pass mark, that passes. Content that never finishes stays `incomplete`.
@@ -272,7 +275,7 @@ await buildSite({ out: 'public/player', packages: ['https://cdn.example.org'] })
   with it, without the button: for a site's own preview of a package the visitor chose).
 - **`buildScorm`**, from `@missing-elements/h5p-embed/scorm`, is `--scorm`: `h5p`, `out`, `force`,
   `title`, `scormVersion` (`'1.2'` or `'2004'`), `passMark` (0 to 100, or `null`),
-  `completionScore` and `trusted`. It returns the zip's path (`out`), its `title`, the options as
+  `completionOnly`, `completionScore` and `trusted`. It returns the zip's path (`out`), its `title`, the options as
   written, `size`, the `libraries` carried from the pack, `downgraded` (those it plays at an older
   minor than the content names) and `build`, the stamp saved state is kept against. A refusal that
   `trusted` would avoid has `carried` set.

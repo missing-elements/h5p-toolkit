@@ -56,25 +56,26 @@ function languageTag(value) {
 }
 
 /**
- * What a zip is written as: the SCORM version (1.2 or 2004), a pass mark out of 100 or `null`, and
- * whether a finish without a score counts as 100. None set, the zip is as before they existed.
- * @typedef {{ scormVersion: '1.2' | '2004', passMark: number | null, completionScore: boolean }} ScormOptions
+ * What a zip is written as: the SCORM version, a pass mark out of 100 or `null`, completion only,
+ * and whether a finish without a score counts as 100. None set, the zip is as before they existed.
+ * @typedef {{ scormVersion: '1.2' | '2004', passMark: number | null, completionScore: boolean, completionOnly: boolean }} ScormOptions
  */
 
 /**
- * The options as given, checked: an unknown version or a pass mark outside 0 to 100 is refused,
- * and the pass mark is kept to the hundredth, as the score is.
- * @param {{ scormVersion?: unknown, passMark?: unknown, completionScore?: unknown }} [given]
+ * The options as given, checked: an unknown version, a pass mark outside 0 to 100, or one beside
+ * completion only, which reports no pass, is refused; the pass mark is kept to the hundredth.
+ * @param {{ scormVersion?: unknown, passMark?: unknown, completionScore?: unknown, completionOnly?: unknown }} [given]
  * @returns {ScormOptions}
  */
-export function scormOptions({ scormVersion, passMark, completionScore } = {}) {
+export function scormOptions({ scormVersion, passMark, completionScore, completionOnly } = {}) {
   const version = scormVersion ?? '1.2'
   if (version !== '1.2' && version !== '2004') throw new EmbedError(`The SCORM version is 1.2 or 2004, not ${typeof version === 'string' ? JSON.stringify(version) : String(version)}.`)
   const mark = passMark ?? null
   if (mark !== null && (typeof mark !== 'number' || !Number.isFinite(mark) || mark < 0 || mark > 100)) {
     throw new EmbedError(`The pass mark is a number from 0 to 100, not ${typeof mark === 'string' ? JSON.stringify(mark) : String(mark)}.`)
   }
-  return { scormVersion: version, passMark: mark === null ? null : Math.round(mark * 100) / 100, completionScore: completionScore === true }
+  if (mark !== null && completionOnly === true) throw new EmbedError('Completion only reports no pass or fail, so it takes no pass mark: give one or the other.')
+  return { scormVersion: version, passMark: mark === null ? null : Math.round(mark * 100) / 100, completionScore: completionScore === true, completionOnly: completionOnly === true }
 }
 
 /**
@@ -153,12 +154,13 @@ ${listed}
  * nothing for a zip written with none, so that its page is the one written before any existed.
  * @param {ScormOptions} options
  */
-function optionsMeta({ scormVersion, passMark, completionScore }) {
+function optionsMeta({ scormVersion, passMark, completionScore, completionOnly }) {
   /** @type {Array<[string, string]>} */
   const told = []
   if (scormVersion === '2004') told.push(['h5p-scorm-version', '2004'])
   if (passMark !== null) told.push(['h5p-scorm-pass-mark', String(passMark)])
   if (completionScore) told.push(['h5p-scorm-completion-score', '100'])
+  if (completionOnly) told.push(['h5p-scorm-completion-only', 'completed'])
   return told.map(([name, content]) => `\n    <meta name="${name}" content="${content}" />`).join('')
 }
 
