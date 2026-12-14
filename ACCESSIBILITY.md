@@ -9,7 +9,7 @@ keyboard-only run found.
 | Part | What it covers | Whose |
 |---|---|---|
 | The host page | headings, landmarks, where the player sits, how errors are shown | yours |
-| The player (`<h5p-player>`) | one iframe and no controls of its own: whether focus can get into the content and out again, the frame's accessible name, fullscreen, how failures are reported, and with `theme-color` the colours it sets, each text colour at 4.5:1 on what it is drawn on | this project |
+| The player (`<h5p-player>`) | one iframe and no controls of its own: whether focus can get into the content and out again, the frame's accessible name, fullscreen, how failures are reported, and with `theme-color` the seven H5P theme colours it sets, each text one at 4.5:1 on what it is drawn on as a value; the content type's other colours, and what `custom-css` sets, are not its | this project |
 | The content type | every control, label, focus order, keyboard interaction, live region, caption and colour inside the frame | H5P, per content type and **per library version** |
 
 The player serves the files in the package to the H5P runtime unmodified. Played untrusted, the
@@ -118,7 +118,7 @@ the player's:
 - A real screen reader: NVDA or JAWS on Windows, VoiceOver on macOS and iOS. The runs above
   check names and roles as the browser exposes them, which is necessary, not sufficient.
 - Safari itself, and Safari on iOS, with VoiceOver; Firefox and Chromium on Windows.
-- Zoom to 400% and reflow, colour contrast, reduced motion.
+- Zoom to 400% and reflow, colour contrast as each content type draws it, reduced motion.
 - Captions and transcripts, which are the content author's to add in the content type.
 
 Found something? Open an issue with the package (or the content type and its version), the

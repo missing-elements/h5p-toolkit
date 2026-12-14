@@ -94,7 +94,7 @@ To update, run the command again with `--force` and redeploy.
 | `preload=auto` | Start fetching media at once |
 | `activity-id=<IRI>` | The xAPI object id, instead of the package URL |
 | `custom-css=<url>` | A stylesheet loaded into the content |
-| `theme-color=<hex>` | One colour for the content's buttons and links, such as `b00020`: leave out the `#`, or write it `%23` |
+| `theme-color=<hex>` | One colour for the content's buttons, links and focus, such as `b00020`: leave out the `#`, or write it `%23` |
 | `lang=<tag>` | The language of H5P's own buttons and dialogs, such as `de` or `pt-BR`, for a package that does not name its own; one that does gets them in its language. Default: English |
 | `xapi=<origin>` | Relay statements to the embedding page ([Messages](#messages)) |
 
@@ -203,8 +203,9 @@ A zip written with none of these is the SCORM 1.2 zip above, titled as its `h5p.
   `failed`, for practice; the score is still sent. In 2004, success stays `unknown`. Not with a
   pass mark. Frappe LMS marks a lesson done only on a pass, so there it is never done.
 - **A colour** (`--theme-color b00020`): the content's buttons and links in that colour, text on
-  them kept readable, as the element's `theme-color`. Leave out the `#`, which a shell reads as a
-  comment, or quote it.
+  them kept readable, as the element's `theme-color`; some content types, such as Branching
+  Scenario and Timeline, keep their own. Leave out the `#`, which a shell reads as a comment, or
+  quote it.
 - **Completion as 100** (`--completion-score`): content that finishes without a score, such as a
   questionnaire or a branching scenario without scoring, is recorded as 100, for a gradebook that
   needs a number; with a pass mark, that passes. Content that never finishes stays `incomplete`.

@@ -309,7 +309,8 @@ describe('the SCORM page', () => {
     expect(await page.locator('#build').isDisabled()).toBe(true)
     expect(await page.locator('#theme-color').getAttribute('aria-invalid')).toBe('true')
     expect(await page.locator('#status').textContent()).toMatch(/^The colour is a hex colour, such as #b00020/)
-    await page.locator('#theme-color').fill('#B00020')
+    // Pasted with spaces, it is taken as the page trims it.
+    await page.locator('#theme-color').fill(' #B00020 ')
     await page.locator('#completion-score').check()
     expect(await page.locator('#build').isDisabled()).toBe(false)
     await page.locator('#build').click()

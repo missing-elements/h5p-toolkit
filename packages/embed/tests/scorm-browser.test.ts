@@ -194,6 +194,10 @@ describe('built in a page', () => {
     const older = { ...onSite(site), assets: { launch } }
     await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...older, scormVersion: '2004' })).rejects.toThrow(/The launch page's template is older than the SCORM options/)
     await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...older })).resolves.toMatchObject({ scormVersion: '1.2' })
+    // The colour goes on the element, so it needs `%LIBRARIES%` and not `%SCORM%`.
+    await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...older, themeColor: 'b00020' })).resolves.toMatchObject({ themeColor: '#b00020' })
+    const bare = { ...onSite(site), assets: { launch: launch.replace('%LIBRARIES%', '') } }
+    await expect(buildScormInPage({ file: await picked(quiz, 'quiz.h5p'), ...bare, themeColor: 'b00020' })).rejects.toThrow(/The launch page's template is older than the SCORM options/)
   })
 
   it("takes the pack as its package exports it, with the same result", async () => {

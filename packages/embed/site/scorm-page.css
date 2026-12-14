@@ -185,7 +185,8 @@ button:disabled {
 }
 
 .scorm-options legend,
-label[for="pass-mark"] {
+label[for="pass-mark"],
+label[for="theme-color"] {
   font-weight: 600;
 }
 
@@ -194,12 +195,14 @@ label[for="pass-mark"] {
   margin: 0.25rem 0;
 }
 
-label[for="pass-mark"] {
+label[for="pass-mark"],
+label[for="theme-color"] {
   display: block;
   margin-bottom: 0.25rem;
 }
 
-#pass-mark {
+#pass-mark,
+#theme-color {
   width: 9rem;
   padding: 0.35rem 0.5rem;
   border: 1px solid #b8c0cc;
@@ -207,7 +210,8 @@ label[for="pass-mark"] {
   font: inherit;
 }
 
-#pass-mark[aria-invalid="true"] {
+#pass-mark[aria-invalid="true"],
+#theme-color[aria-invalid="true"] {
   border-color: #b4232a;
 }
 

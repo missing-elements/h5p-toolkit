@@ -123,10 +123,13 @@ describe('the display and loading options', () => {
 
   it('keeps H5P\'s colours for a theme-color that is not a hex colour, and says so (#379)', async () => {
     const warn = vi.spyOn(console, 'warn')
-    const player = await play(FIXTURES.basic, { 'theme-color': 'red' })
-    await vi.waitFor(() => expect(themed(player, 'main-cta-base')).toBe('#006FBF'), { timeout: 5_000 })
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('theme-color takes a hex colour, such as #b00020, not "red"'))
-    warn.mockRestore()
+    try {
+      const player = await play(FIXTURES.basic, { 'theme-color': 'red' })
+      await vi.waitFor(() => expect(themed(player, 'main-cta-base')).toBe('#006FBF'), { timeout: 5_000 })
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('theme-color takes a hex colour, such as #b00020, not "red"'))
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('turns the submit button on with reporting, where the content reads it: the integration and the instance', async () => {

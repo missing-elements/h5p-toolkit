@@ -36,7 +36,8 @@ activity; `min-height` is for a platform that strips the script. Encode `&`, `#`
 spaces inside `src`. Parameters, by the element's attribute names: `libraries=pack` or
 `libraries=<url>` for a `--trusted` origin's package without libraries (`libraries=none` turns off the site's default; an untrusted package takes the site's own), `preload=auto`, `frame`, `copyright`,
 `export`, `icon`, `reporting`, `fullscreen=off`, `activity-id=<IRI>`, `custom-css=<URL>`,
-`theme-color=<hex, no #>` for the site's brand colour on the content's buttons,
+`theme-color=<hex, no #>` for the site's brand colour on the content's buttons, links and focus
+(content types not on H5P's theme, such as Branching Scenario and Timeline, keep their own),
 `lang=<the page's language>` for H5P's own buttons and dialogs in a package that does not name its
 own language (one that does gets them in that language), and `xapi=<the page's origin>` to
 receive statements by `postMessage`. Not `custom-js` or `user`.
