@@ -180,7 +180,7 @@ function inSteps(options, list, button) {
   const completionField = /** @type {HTMLInputElement | null} */ (document.querySelector('#completion-score'))
   const onlyField = /** @type {HTMLInputElement | null} */ (document.querySelector('#completion-only'))
   const themeField = /** @type {HTMLInputElement | null} */ (document.querySelector('#theme-color'))
-  const optionsStep = /** @type {HTMLElement | null} */ ((passMarkField ?? completionField ?? onlyField ?? versions[0])?.closest('[data-step]') ?? null)
+  const optionsStep = /** @type {HTMLElement | null} */ ((passMarkField ?? completionField ?? onlyField ?? themeField ?? versions[0])?.closest('[data-step]') ?? null)
   const trustField = /** @type {HTMLInputElement | null} */ (document.querySelector('#trusted'))
   /** Whether packages play with their own code: the switch where the page has one, else the page's option. */
   const trusting = () => (trustField ? trustField.checked : options.trusted === true)

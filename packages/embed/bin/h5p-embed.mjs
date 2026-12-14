@@ -30,7 +30,7 @@ Options:
   --completion-score     with --scorm, count content that finishes without a score, such as a
                          questionnaire, as 100
   --theme-color <hex>    with --scorm, the colour of the content's buttons and links, such as
-                         b00020; text on them is kept readable. Default: H5P's blue
+                         b00020; a pale one is darkened until text reads. Default: H5P's blue
   --trusted              with --scorm, play the package's own code, and take from the pack only
                          the libraries it does not carry: for a package you made or trust
   --packages <origins>   play packages, and fetch library bundles, only from these origins

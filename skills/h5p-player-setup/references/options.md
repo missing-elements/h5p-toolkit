@@ -12,7 +12,8 @@ the inside is shadow DOM.
 Attributes on the element: `frame` (the action bar), `copyright`, `export`, `icon`, `embed`
 (bare = on), `fullscreen="off"`, `download-url`, `embed-code`, `custom-css`, `custom-js`,
 `reporting`, `activity-id`, `theme-color` (one hex colour for the content's buttons, links and
-focus, for a site's brand; content types not on H5P's theme keep their own colours); and `user`, the learner H5P names in statements, as a property, never
+focus, for a site's brand; a pale one is darkened until text reads on it, and content types not
+on H5P's theme keep their own colours); and `user`, the learner H5P names in statements, as a property, never
 an attribute. A button stays off when its target is missing: `export` needs `download-url` or a
 package URL, `embed` needs `embed-code`. `activity-id` defaults to the package's URL.
 

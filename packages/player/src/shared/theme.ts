@@ -3,7 +3,7 @@
  * read for buttons, links and focus. The rule and its measurements: design/frame.md (#379).
  */
 
-/** WCAG AA for text: what every text colour set here reaches on what it is drawn on. */
+/** WCAG AA for text: what each colour set here reaches on the others H5P draws it with, and on white. */
 export const TEXT_CONTRAST = 4.5
 
 // The `#` may be left out, as it has to be escaped in a URL's query.
@@ -59,35 +59,35 @@ export function contrast(a: string, b: string): number {
 }
 
 /**
- * The theme's variables for one colour, every text colour at 4.5:1 on what it is drawn on: the
- * colour moves a step of lightness at a time where no tint or shade of it reads on it.
+ * The theme's variables for one colour. H5P draws the main colour under light text and as text on
+ * white, so one too pale for that is darkened, a step of lightness at a time, until both read.
  */
 export function themeVariables(color: string): Record<string, string> {
   const { h, s, l: given } = hslOf(rgbOf(color))
   const at = (l: number) => hexFromHsl({ h, s, l })
-  const tint = at(96)
-  const shade = at(12)
+  const text = at(96)
+  const stepsAt = (l: number) => [l === given ? color : at(l), at(l * 1.1), at(l * 0.9)]
   let l = given
-  let steps = { base: color, light: at(given * 1.1), dark: at(given * 0.9) }
-  let text = tint
-  for (;;) {
-    const worst = (candidate: string) => Math.min(...Object.values(steps).map((step) => contrast(candidate, step)))
-    text = worst(tint) >= worst(shade) ? tint : shade
-    if (worst(text) >= TEXT_CONTRAST || l <= 0 || l >= 100) break
-    l = text === tint ? l - 1 : l + 1
-    steps = { base: at(l), light: at(l * 1.1), dark: at(l * 0.9) }
+  let steps = stepsAt(l)
+  // White is paler than the text, so steps the text reads on read on white as well.
+  while (l > 0 && steps.some((step) => contrast(text, step) < TEXT_CONTRAST)) {
+    l -= 1
+    steps = stepsAt(l)
   }
-  let onWhite = steps.base
-  for (let darker = l; contrast(onWhite, '#ffffff') < TEXT_CONTRAST && darker > 0; darker--) onWhite = at(darker)
-  const [r, g, b] = rgbOf(steps.base)
+  const [base, light, dark] = steps
+  const [r, g, b] = rgbOf(base)
+  // A tenth of the colour on white, as `color-mix(in srgb, …, transparent 90%)` paints it.
+  const pale = hexOf([r * 0.1 + 229.5, g * 0.1 + 229.5, b * 0.1 + 229.5])
+  // As text it is drawn on white and on the pale tint, the darker of the two.
+  let onWhite = base
+  for (let darker = l - 1; contrast(onWhite, pale) < TEXT_CONTRAST && darker >= 0; darker--) onWhite = at(darker)
   return {
-    '--h5p-theme-main-cta-base': steps.base,
-    '--h5p-theme-main-cta-light': steps.light,
-    '--h5p-theme-main-cta-dark': steps.dark,
+    '--h5p-theme-main-cta-base': base,
+    '--h5p-theme-main-cta-light': light,
+    '--h5p-theme-main-cta-dark': dark,
     '--h5p-theme-contrast-cta': text,
     '--h5p-theme-contrast-cta-white': onWhite,
-    // A tenth of the colour on white, as `color-mix(in srgb, …, transparent 90%)` paints it.
-    '--h5p-theme-contrast-cta-light': hexOf([r * 0.1 + 229.5, g * 0.1 + 229.5, b * 0.1 + 229.5]),
-    '--h5p-theme-focus': steps.base
+    '--h5p-theme-contrast-cta-light': pale,
+    '--h5p-theme-focus': base
   }
 }

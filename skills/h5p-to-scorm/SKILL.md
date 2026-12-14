@@ -34,8 +34,9 @@ and whether the options below were checked there. Each of these has a default:
   presentation or book with no questions in it never finishes at all, and stays `incomplete` with
   or without it: the LMS should complete such an activity on viewing.
 - **Colour.** H5P's blue, unless the user names their own: `--theme-color b00020` (no `#`, which
-  the shell takes for a comment) for its buttons, links and focus. Some content types keep their
-  own colours, such as Branching Scenario and Timeline: say so if the package is one.
+  the shell takes for a comment) for its buttons, links and focus. A pale colour, such as a yellow
+  or a bright orange, is darkened until text reads on it, and some content types keep their own
+  colours, such as Branching Scenario and Timeline: say either where it applies.
 - **SCORM 2004** (`--scorm-version 2004`) only when the LMS asks for it, or a failed attempt
   should still count as completed. Otherwise 1.2, the version checked in every LMS below.
 - **The title** the LMS lists it by is the package's own, unless `--title "<text>"` gives another.
