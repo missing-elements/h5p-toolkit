@@ -449,6 +449,12 @@ describe('a package read back', () => {
     expect(read.notes.slice(1)).toEqual(plain.notes)
     expect(read.files).toEqual([image])
     expect(read.source.params).toEqual(plain.source.params)
+    // Where the package lacks the file, the source still names the cut path, for a build to ask for.
+    await exported(join(at, 'lacking.h5p'), manifest, climbing)
+    const lacking = await readPackage(join(at, 'lacking.h5p'), join(at, 'lacking'))
+    expect(lacking.notes).toContainEqual({ path: 'params', message: `names the file ${image}, which is not in the package: a build of this source asks for it` })
+    expect(lacking.files).toEqual([])
+    expect(lacking.source.params).toEqual(plain.source.params)
   })
 
   it('parses no JSON file over the player\'s limit, which it refuses unread (#382)', async () => {
