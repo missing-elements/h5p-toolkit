@@ -296,6 +296,12 @@ describe('the SCORM page', () => {
     expect(await page.locator('#build').isDisabled()).toBe(true)
     expect(await page.locator('#pass-mark').getAttribute('aria-invalid')).toBe('true')
     expect(await page.locator('#status').textContent()).toMatch(/^The pass mark is a number from 0 to 100/)
+    // Completion only sets the wrong mark aside; turned off, the mark is wrong again (#381).
+    await page.locator('#completion-only').check()
+    expect(await page.locator('#build').isDisabled()).toBe(false)
+    await page.locator('#completion-only').uncheck()
+    expect(await page.locator('#build').isDisabled()).toBe(true)
+    expect(await page.locator('#pass-mark').getAttribute('aria-invalid')).toBe('true')
     await page.locator('#pass-mark').fill('80')
     await page.locator('#completion-score').check()
     expect(await page.locator('#build').isDisabled()).toBe(false)

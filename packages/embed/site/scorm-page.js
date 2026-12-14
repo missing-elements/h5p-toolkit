@@ -315,12 +315,12 @@ function inSteps(options, list, button) {
     if (optionsStep) optionsStep.hidden = buildable.length === 0
     if (downloadStep) downloadStep.hidden = buildable.length === 0
     const count = pending.length || buildable.length
+    for (const field of [...versions, completionField, onlyField, trustField]) if (field) field.disabled = busy
+    // Completion only sets the mark aside, kept; before `chosen()`, as a disabled field passes its check.
+    if (passMarkField) passMarkField.disabled = busy || (onlyField?.checked ?? false)
     const options = chosen()
     button.textContent = several ? `Build ${count} SCORM ${count === 1 ? 'package' : 'packages'}` : 'Build the SCORM package'
     button.disabled = busy || pending.length === 0 || options === null || rows.some((entry) => !entry.plan && !entry.error)
-    for (const field of [...versions, completionField, onlyField, trustField]) if (field) field.disabled = busy
-    // Completion only reports no pass, so the mark is set aside, kept, until it is off.
-    if (passMarkField) passMarkField.disabled = busy || (onlyField?.checked ?? false)
     if (passMarkField) passMarkField.setAttribute('aria-invalid', String(options === null))
     if (!busy && options === null) {
       mark('idle')
