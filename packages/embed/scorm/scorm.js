@@ -49,6 +49,8 @@ const scorm2004 = told('h5p-scorm-version') === '2004'
 const writtenPassMark = told('h5p-scorm-pass-mark') === '' ? null : Number(told('h5p-scorm-pass-mark'))
 /** Whether content that finishes without a score counts as 100. */
 const completionScore = told('h5p-scorm-completion-score') !== ''
+/** Whether every finish reports completed, never passed or failed (#381). */
+const completionOnly = told('h5p-scorm-completion-only') !== ''
 const SCORM = scorm2004 ? 'SCORM 2004' : 'SCORM 1.2'
 
 /** What the LMS keeps of `cmi.suspend_data`: SCORM 1.2's `CMIString4096`, or 2004's 64,000. */
@@ -168,7 +170,7 @@ function answeredAt() {
 
 /**
  * A `finished` result as the LMS records it: the score out of 100 (`scaled`, else `raw` over `max`,
- * else 100 if the writer counts so), and passed by the pass mark, else the content's `success`.
+ * else 100 if the writer counts so), and passed by the mark, else `success`, unless completion only.
  * @param {{ score?: { scaled?: unknown, raw?: unknown, max?: unknown }, success?: unknown } | undefined} result
  * @param {number | null} mark
  */
@@ -184,7 +186,7 @@ function scormResult(result, mark) {
           : null
   const raw = scaled === null ? null : Math.round(Math.min(Math.max(scaled, 0), 1) * 10000) / 100
   // Held to the mark as written, as the LMS holds it: 66.67 passes a mark of 66.67.
-  const passed = mark !== null && raw !== null ? raw >= mark : result?.success === true ? true : result?.success === false ? false : null
+  const passed = completionOnly ? null : mark !== null && raw !== null ? raw >= mark : result?.success === true ? true : result?.success === false ? false : null
   return { raw: raw === null ? null : String(raw), passed }
 }
 
@@ -511,6 +513,8 @@ player.addEventListener('finished', (event) => {
     // success unknown.
     set('cmi.completion_status', 'completed')
     if (passed !== null) set('cmi.success_status', passed ? 'passed' : 'failed')
+    // A verdict the LMS kept from before, such as a graded zip's, is not this zip's to keep.
+    else if (completionOnly) set('cmi.success_status', 'unknown')
   } else {
     set('cmi.core.lesson_status', passed === true ? 'passed' : passed === false ? 'failed' : 'completed')
   }
