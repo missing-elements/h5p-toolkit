@@ -347,6 +347,16 @@ plays every example untrusted.
     Map, AR Scavenger and KewAr Code lose Course Presentation, Interactive Video, Question Set,
     Drag and Drop and Image Hotspots by this; AR Scavenger and KewAr Code a few more.
   Left as they were: a CC licence with no version, which H5P shows as 4.0; colour values.
+- **A part keeps its id from one build to the next** (#378). The core names a part's statements
+  by its `subContentId`, so a new one makes an LRS count the question as new. A source may write
+  a part's id, and a build keeps it unless H5P would not, or an earlier part has it, which is a
+  note; a part a source gives none gets a random one. A read writes each part's id in the
+  source, and a build writes the ids it gave into the source it hands over (`withIds`), where the
+  source has the part at the content's place: a read and a build, or a change to the source kept
+  with the package, keep them. A model writing a source needs none. Every zip entry has the pack's
+  parts' date (`ZIP_OPTIONS`), so a source with its ids builds the same bytes each time. Of every
+  type's example, built, read and built again, each part keeps its id but Interactive Video's
+  summary task as the editor starts it, which a read leaves out and which holds no question.
 - **A package reads back into a source, by the generator's own rules walked back** (#236, step 3
   of #219). `readPackage` and `h5p-author read` write the source a build would take to make the
   package again, its media beside it at the paths the source names them by.
@@ -365,7 +375,7 @@ plays every example untrusted.
     slot left empty is left out, and a build asks for one a field requires; a path's `#tmp`, and
     its climb into another content's folder or the editor's, are cut. The file at the cut path is
     then written beside the source, and one the package lacks is named for a build to ask for.
-  - Left out besides: a part's id, and its metadata but its title; a title the build gives, its
+  - Left out besides: a part's metadata but its title; a title the build gives, its
     content type's or Question Set's own (the layout's `read`); and what H5P's editor saves for an
     author who never touched it, as `checkContent` takes it: an empty text or choice, a list it
     started whose items are only an item's defaults (Interactive Video's text track with no file),

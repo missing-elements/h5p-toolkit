@@ -71,6 +71,18 @@ function withoutIds(value: unknown): unknown {
   return value
 }
 
+/** Each part's id, by its path. */
+function partIds(value: unknown, path = 'params', found: Record<string, unknown> = {}): Record<string, unknown> {
+  if (Array.isArray(value)) value.forEach((each, i) => partIds(each, `${path}[${i}]`, found))
+  else if (value && typeof value === 'object') {
+    for (const [key, each] of Object.entries(value)) {
+      if (key === 'subContentId') found[path] = each
+      else partIds(each, `${path}.${key}`, found)
+    }
+  }
+  return found
+}
+
 /** A package's `h5p.json` and content, as a build wrote them. */
 async function opened(path: string) {
   const reader = new ZipReader(new BlobReader(new Blob([await readFile(path)])))
@@ -109,7 +121,7 @@ async function exported(path: string, manifest: unknown, content: unknown, media
 const exists = (path: string) => lstat(path).then(() => true, () => false)
 
 describe.concurrent('every type file', () => {
-  it.each(files)('%s: its example, built, read and built again, is the same content but for the ids', async (file) => {
+  it.each(files)('%s: its example, built, read and built again, is the same content, its parts\' ids too (#378)', async (file) => {
     const source = await exampleOf(file)
     const at = await folder()
     for (const path of paths(source.params)) if (!/^https?:/.test(path)) await writeFile(join(at, path), sample(path))
@@ -124,6 +136,9 @@ describe.concurrent('every type file', () => {
     for (const path of read.files) expect(new Uint8Array(await readFile(join(at, 'read', path))), path).toEqual(await entryOf(join(at, 'example.h5p'), `content/${path}`))
     const again = await buildPackage(read.source, undefined, { base: join(at, 'read'), check: true })
     expect(withoutIds(again.content)).toEqual(withoutIds(first.content))
+    // Interactive Video's summary task as the editor starts it is left out of a source, and holds no question.
+    const kept = (content: unknown) => Object.fromEntries(Object.entries(partIds(content)).filter(([path]) => !path.endsWith('.summary.task')))
+    expect(kept(again.content)).toEqual(kept(first.content))
   })
 })
 
@@ -256,7 +271,7 @@ describe('a package read back', () => {
     const { output, image } = await elsewhere(at)
     const read = await readPackage(output, join(at, 'read'))
     expect(read.source).toMatchObject({ type: 'H5P.QuestionSet', title: 'Example', language: 'en', license: 'CC BY', authors: [{ name: 'Unknown', role: 'Author' }] })
-    expect(read.source.params).toEqual({
+    expect(withoutIds(read.source.params)).toEqual({
       questions: [
         {
           library: 'H5P.MultiChoice',
@@ -467,7 +482,7 @@ describe('a package read back', () => {
     await exported(join(at, 'french.h5p'), { ...manifest, language: 'fr', defaultLanguage: 'fr' }, content)
     const read = await readPackage(join(at, 'french.h5p'), join(at, 'read'))
     expect(read.source.language).toBe('fr')
-    expect(read.source.params).toEqual({ questions: [{ ...params.questions[0], params: { ...params.questions[0].params, l10n: { trueText: 'Yes' } } }, params.questions[1]] })
+    expect(withoutIds(read.source.params)).toEqual({ questions: [{ ...params.questions[0], params: { ...params.questions[0].params, l10n: { trueText: 'Yes' } } }, params.questions[1]] })
     expect(read.notes).toHaveLength(1)
     expect(read.notes[0].path).toBe('params')
     expect(read.notes[0].message).toMatch(/^holds \d+ interface texts as the libraries give them in English, where the content is in fr: left out, so a build writes the fr translation in place of the English$/)

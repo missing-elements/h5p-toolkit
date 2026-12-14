@@ -48,6 +48,9 @@ Not verified: run npx @missing-elements/h5p-verify@latest on it and look at its 
 - **The source is written beside it**, as `rivers.source.json`, with one field more: `builtWith`,
   the libraries it plays with and their versions, the type first. Keep it to change the package
   later. A build with a newer version of any of them says so, since a field may have changed.
+  Each part in it carries the `subContentId` the build gave it, which a build of the source
+  keeps, so a learner's results stay with the same question after a change; that source builds
+  the same bytes each time.
 - **No file is written over.** An existing output is refused. The one exception is the source
   file being built, which is kept up to date.
 

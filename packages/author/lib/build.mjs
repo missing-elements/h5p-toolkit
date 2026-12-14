@@ -260,6 +260,22 @@ function stamped(source, builtWith) {
 }
 
 /**
+ * A source's parameters with each part's id as the build gave it, where the source has the part at
+ * the content's place: a build of the source handed over keeps them, and an LRS its questions (#378).
+ * @param {unknown} written
+ * @param {unknown} built
+ * @returns {unknown}
+ */
+function withIds(written, built) {
+  if (Array.isArray(written)) return written.map((each, i) => withIds(each, Array.isArray(built) ? built[i] : undefined))
+  if (!isObject(written) || !isObject(built)) return written
+  const out = Object.fromEntries(Object.entries(written).map(([key, each]) => [key, withIds(each, built[key])]))
+  const name = (/** @type {unknown} */ library) => typeof library === 'string' ? library.trim().split(/\s+/)[0] : undefined
+  if (typeof built.subContentId === 'string' && out.subContentId === undefined && name(written.library) === name(built.library)) out.subContentId = built.subContentId
+  return out
+}
+
+/**
  * The libraries a source was last built with that this pack has at another minor, the newest of the
  * major, which a build takes; none where it names another type first, the type changed by hand.
  * @param {Source['builtWith']} named
@@ -427,7 +443,7 @@ export async function composePackage(source, pack, media, said = []) {
   /** @type {string | undefined} */
   let outline
   return {
-    source: stamped(source, [builtWith, ...[...selected.values()].map((part) => libraryString(part.library)).filter((name) => name !== builtWith)]), builtWith,
+    source: stamped({ ...source, params: /** @type {Source['params']} */ (withIds(source.params, content)) }, [builtWith, ...[...selected.values()].map((part) => libraryString(part.library)).filter((name) => name !== builtWith)]), builtWith,
     manifest, content, selected, install, translations, notes, lengths,
     coreApi: coreApiOf([...selected.values(), ...install.values()].map((part) => part.library)),
     // Made when it is first read: it is for a review, which only some callers make, and a build
@@ -435,6 +451,13 @@ export async function composePackage(source, pack, media, said = []) {
     get outline() { return (outline ??= outlineOf({ entries, main: mainLibrary }, { params: content })) }
   }
 }
+
+/**
+ * The date on every entry of a package and a bundle, as on the pack's parts: a source with its
+ * parts' ids builds the same bytes each time (#378).
+ * @internal
+ */
+export const ZIP_OPTIONS = { lastModDate: new Date(2000, 0, 1, 2), extendedTimestamp: false }
 
 /**
  * What a package holds but its media, in the order it streams: manifest, playing libraries,

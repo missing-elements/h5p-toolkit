@@ -1473,6 +1473,47 @@ describe('the package', () => {
   })
 })
 
+describe('a part\'s id, kept from one build to the next (#378)', () => {
+  const quiz = {
+    ...META,
+    type: 'H5P.QuestionSet',
+    params: {
+      questions: [
+        { library: 'H5P.TrueFalse', params: { question: 'The Volga is in Europe.', media: { type: { library: 'H5P.Image', params: { file: { path: 'river.png' }, alt: 'A river' } } } } },
+        { library: 'H5P.TrueFalse', params: { question: 'The Nile is in Europe.', correct: 'false' } }
+      ]
+    }
+  }
+  type Parts = { questions: { subContentId: string, params: { media?: { type?: { subContentId: string } } } }[] }
+  const ids = (params: unknown) => (params as Parts).questions.flatMap((question) => [question.subContentId, question.params.media?.type?.subContentId].filter(Boolean))
+
+  it('is in the source a build hands over, and a build of that source keeps it, to the same bytes', async () => {
+    const at = await mkdtemp(join(dir, 'ids-'))
+    await writeFile(join(at, 'river.png'), png(320, 180))
+    const first = await buildPackage(quiz, join(at, 'first.h5p'), { base: at })
+    expect(ids(first.content)).toHaveLength(3)
+    expect(ids(first.source.params)).toEqual(ids(first.content))
+    const again = await buildPackage(first.source, join(at, 'again.h5p'), { base: at })
+    expect(ids(again.content)).toEqual(ids(first.content))
+    await buildPackage(first.source, join(at, 'once-more.h5p'), { base: at })
+    expect(await readFile(join(at, 'once-more.h5p'))).toEqual(await readFile(join(at, 'again.h5p')))
+    // Not by chance two builds in one second: every entry has the date the pack's parts have.
+    const { entries } = await archive(join(at, 'again.h5p'))
+    expect(new Set(entries.map((entry) => entry.lastModDate.getTime()))).toEqual(new Set([new Date(2000, 0, 1, 2).getTime()]))
+  })
+
+  it('is a new one where another part has it, or where H5P would not keep it, and says so', async () => {
+    const id = '7b0f6a52-6f53-4a8e-9a3e-2f1c0d9e8b71'
+    const [one, two] = quiz.params.questions.map(({ library, params: { question } }) => ({ library, params: { question } }))
+    const shared = await buildPackage({ ...quiz, params: { questions: [{ ...one, subContentId: id }, { ...two, subContentId: id }] } }, undefined, { check: true })
+    expect(ids(shared.content)[0]).toBe(id)
+    expect(ids(shared.content)[1]).not.toBe(id)
+    expect(shared.notes).toContainEqual({ path: 'params.questions[1].subContentId', message: 'is another part\'s id too, so this part has a new one' })
+    const named = await buildPackage({ ...quiz, params: { questions: [{ ...one, subContentId: 'question-1' }] } }, undefined, { check: true })
+    expect(named.notes).toContainEqual({ path: 'params.questions[0].subContentId', message: 'is not an id H5P keeps, so the part has a new one' })
+  })
+})
+
 describe('installing on an H5P site (#146)', () => {
   /** Every `library.json` an archive carries. */
   const carried = (files: Map<string, string>) => [...files].filter(([name]) => /^[^/]+\/library\.json$/.test(name)).map(([, text]) => JSON.parse(text))

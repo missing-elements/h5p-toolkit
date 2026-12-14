@@ -2,7 +2,7 @@ import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js'
 import { crc32 } from '@missing-elements/h5p-normalize/crc32'
 import { faststartPlan } from '@missing-elements/h5p-normalize/mp4'
 import { packLibrariesIn } from '@missing-elements/h5p-offline-player/plan'
-import { composePackage, sourceOf, typeNames, writePackage } from './build.mjs'
+import { composePackage, sourceOf, typeNames, writePackage, ZIP_OPTIONS } from './build.mjs'
 import { MediaStore } from './media.mjs'
 import { Pack } from './pack.mjs'
 import { readContent } from './read.mjs'
@@ -173,7 +173,7 @@ export async function buildPackage(input, options) {
     if (!read.typed) throw new SourceError(read.problems)
     const media = new MediaStore(pageMedia(files, linked), { fetch: fetchImpl })
     const built = await composePackage(read.source, pack, media, read.problems)
-    const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
+    const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false, ...ZIP_OPTIONS })
     await writePackage(writer, built, pack, async () => {
       for (const item of media.files) {
         // Stored, its size and CRC in its local header: written into a stream, zip.js would put them in a descriptor after it.
