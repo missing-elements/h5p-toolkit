@@ -457,6 +457,26 @@ describe('a package read back', () => {
     expect(lacking.source.params).toEqual(plain.source.params)
   })
 
+  it('leaves out an interface text saved in English where the content is in another language (#380)', async () => {
+    const at = await folder()
+    const params = { questions: [{ library: 'H5P.TrueFalse', params: { question: 'La Seine traverse Paris.' } }, { library: 'H5P.TrueFalse', params: { question: 'Le Rhône se jette dans la Manche.', correct: 'false' } }] }
+    const english = await buildPackage({ ...META, type: 'H5P.QuestionSet', params }, join(at, 'english.h5p'))
+    const { manifest, content } = await opened(join(at, 'english.h5p'))
+    // A text the author changed stays, though English.
+    content.questions[0].params.l10n.trueText = 'Yes'
+    await exported(join(at, 'french.h5p'), { ...manifest, language: 'fr', defaultLanguage: 'fr' }, content)
+    const read = await readPackage(join(at, 'french.h5p'), join(at, 'read'))
+    expect(read.source.language).toBe('fr')
+    expect(read.source.params).toEqual({ questions: [{ ...params.questions[0], params: { ...params.questions[0].params, l10n: { trueText: 'Yes' } } }, params.questions[1]] })
+    expect(read.notes).toHaveLength(1)
+    expect(read.notes[0].path).toBe('params')
+    expect(read.notes[0].message).toMatch(/^holds \d+ interface texts as the libraries give them in English, where the content is in fr: left out, so a build writes the fr translation in place of the English$/)
+    const french = await buildPackage(read.source, undefined, { check: true })
+    expect(french.notes).toEqual([])
+    const trueText = (built: unknown) => (built as { questions: { params: { l10n: { trueText: string } } }[] }).questions[1].params.l10n.trueText
+    expect(trueText(french.content)).not.toBe(trueText(english.content))
+  })
+
   it('parses no JSON file over the player\'s limit, which it refuses unread (#382)', async () => {
     const at = await folder()
     const oversized = ' '.repeat(PARSED_MAX_SIZE) + '{}'
