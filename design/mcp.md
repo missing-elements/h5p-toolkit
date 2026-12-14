@@ -262,7 +262,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     `openai/fileParams` is known to, calls the tool with nothing.
   - **The page plays the package as it is, and reads it back.** Untrusted, with the pack's
     libraries, as any package plays here; the read is the author package's, in the page
-    (`readPackage` of `./browser`). On the person's press, "Let the chat change it", the page
+    (`readPackage` of `./browser`). On the person's press, "Edit in chat", the page
     hands the source to the card (`hand`), which sends it to the chat in one message with the
     read's notes and what to call next: ChatGPT's `sendFollowUpMessage`, or `ui/message`. On a
     press, as the asking to fix is, and for its reason: a reply drawn again would send it again.

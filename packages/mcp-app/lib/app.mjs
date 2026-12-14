@@ -343,7 +343,7 @@ export async function createApp(options = {}) {
         const cards = drawsCards(mcp.server.getClientCapabilities())
         if (cards === false) return refusal('This chat draws no card, and a package is opened only in one, in the person\'s browser, since this server never gets the file. Say that it cannot be changed in this chat, and offer to make the activity anew.')
         const lines = [`The package opens in the card, read and played in the person's browser: this server never gets the file, and nothing was stored.${ref ? '' : ' No file came with the call, so the card asks the person to choose it.'}`]
-        lines.push('You have not seen what is in it. Tell the person, in one line, to press "Let the chat change it" under the activity: the card then sends its source here as a message. Then change that source as they asked, and call h5p_edit with it, whole, and the same package.')
+        lines.push('You have not seen what is in it. Tell the person, in one line, to press "Edit in chat" under the activity: the card then sends its source here as a message. Then change that source as they asked, and call h5p_edit with it, whole, and the same package.')
         if (cards === null) lines.push('Where this chat draws no card, as a terminal or an editor\'s chat draws none, a package cannot be opened in it: say so.')
         const text = lines.join('\n')
         return {
