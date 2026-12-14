@@ -34,6 +34,12 @@ const UNWRITTEN = /** @type {const} */ ({
 /** What a part's metadata may say of its own, where a build gives a part the licence "U" (#302). */
 const OWN_METADATA = ['license', 'licenseVersion', 'authors', 'source', 'yearFrom', 'yearTo', 'changes', 'authorComments', 'licenseExtras']
 
+/** `H5PCore::$relativePathRegExp`: a path into another content's folder, or the editor's. */
+const RELATIVE_PATH = /^((\.\.\/){1,2})(.*content\/)?(\d+|editor)\/(.+)$/
+
+/** What an empty slot may hold beside `params`: with anything else it is a group of the content's. */
+const SLOT_KEYS = ['library', 'params', 'subContentId', 'metadata']
+
 /** Whether a value says something: not empty text, an empty list or nothing. @param {unknown} value */
 const says = (value) => value !== undefined && value !== null && !(typeof value === 'string' && !value.trim()) && !(Array.isArray(value) && !value.length)
 
@@ -96,7 +102,7 @@ export async function readContent(pack, file, upgrades, bounded) {
   const note = (/** @type {string} */ path, /** @type {string} */ message) => notes.push({ path, message })
 
   // Moved as an H5P site with the pack's versions moves it: a build makes content for those alone.
-  const upgraded = await upgradeContent(pack, upgrades, { library: `${main} ${Number(named.majorVersion)}.${Number(named.minorVersion)}`, params: file.content, metadata: file.manifest }, bounded)
+  const upgraded = await upgradeContent(pack, upgrades, { library: `${main} ${Number(named.majorVersion)}.${Number(named.minorVersion)}`, params: repaired(file.content, note), metadata: file.manifest }, bounded)
   for (const { path, was, now } of upgraded.moved) note(path, `was made for ${was}: moved to ${now.split(' ')[1]}, the pack's, by the library's own upgrade, as an H5P site moves it`)
   const type = upgraded.library
   const manifest = { ...file.manifest, ...upgraded.metadata }
@@ -180,6 +186,51 @@ export async function readContent(pack, file, upgrades, bounded) {
 
   const files = [...new Set(generator.stored.map((file) => String(file.path)))].filter((path) => !/^[a-z][a-z0-9+.-]*:/i.test(path))
   return { source, files, notes }
+}
+
+/**
+ * The content with the three repairs H5P's core makes each time it shows it, by shape as the player's
+ * boot makes them (#377): a slot left empty removed, a path's `#tmp` and climb into another content cut.
+ * @param {Record<string, any>} content
+ * @param {(path: string, message: string) => void} note
+ */
+function repaired(content, note) {
+  /** @param {unknown} value */
+  const emptySlot = (value) => isObject(value) && (value.library === undefined || value.library === null || value.library === '') &&
+    isObject(value.params) && Object.keys(value).every((key) => SLOT_KEYS.includes(key))
+  const slot = 'is a slot left empty, with no library: left out, as H5P\'s core leaves it out each time it shows the content'
+  /** @param {unknown} value @param {string} at */
+  const walk = (value, at) => {
+    if (Array.isArray(value)) {
+      // `index` is the item's place as saved, which a note names; `position`, its place now.
+      for (let index = 0, position = 0; position < value.length; index++) {
+        if (emptySlot(value[position])) {
+          value.splice(position, 1)
+          note(`${at}[${index}]`, slot)
+        } else walk(value[position++], `${at}[${index}]`)
+      }
+      return
+    }
+    if (!isObject(value)) return
+    if (typeof value.path === 'string' && typeof value.mime === 'string') {
+      const relative = RELATIVE_PATH.exec(value.path)
+      let path = relative ? relative[5] : value.path
+      if (path.endsWith('#tmp')) path = path.slice(0, -4)
+      if (path !== value.path) {
+        note(`${at}.path`, `${JSON.stringify(value.path)} is read as ${JSON.stringify(path)}, as H5P's core cuts it each time it shows the content`)
+        value.path = path
+      }
+    }
+    for (const key of Object.keys(value)) {
+      if (emptySlot(value[key])) {
+        delete value[key]
+        note(`${at}.${key}`, slot)
+      } else walk(value[key], `${at}.${key}`)
+    }
+  }
+  const copy = structuredClone(content)
+  walk(copy, 'params')
+  return copy
 }
 
 /**
