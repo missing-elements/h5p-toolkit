@@ -84,11 +84,11 @@ What is covered of the pack itself: the `pack` export, `parts/` with its `index.
 `<folder>.h5p` per library, and `libraries.h5p`, the whole pack as one file. Since 1.1.0 the
 index marks the libraries carried for an H5P site's upload check `installOnly`, and gives each
 library's `editorDependencies` and `dynamicDependencies` beside its `preloadedDependencies`; the
-`pack` export leaves the marked ones out, and the `./install` export has them. After 1.1.3 a
+`pack` export leaves the marked ones out, and the `./install` export has them. Since 1.2.0 a
 library folder that leaves the pack, as one does when its library moves to a newer minor, is kept in
 `earlier/`, at the patch it left with, and the `./earlier` export lists those; none is removed
 again but one the pack takes back, or one taken out by hand for a fault, its part and its line in
-`earlier/index.json`, which a later refresh leaves out. After 1.1.3 the `./upgrades` export gives
+`earlier/index.json`, which a later refresh leaves out. Since 1.2.0 the `./upgrades` export gives
 each part's upgrade steps by folder.
 
 ### The app server, `@missing-elements/h5p-mcp-app`
