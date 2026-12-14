@@ -345,7 +345,7 @@ describe('the app server', () => {
     // First with the package alone: nothing is checked, and the card is told to open it by its id.
     const opened = await call('h5p_edit', { package: reference })
     expect(opened.isError).toBeFalsy()
-    expect(textOf(opened)).toMatch(/^The package opens in the card, read and played in the person's browser: this server never gets the file, and nothing was stored\.\nYou have not seen what is in it\. Tell the person, in one line, to press "Let the chat change it"/)
+    expect(textOf(opened)).toMatch(/^The package opens in the card, read and played in the person's browser: this server never gets the file, and nothing was stored\.\nYou have not seen what is in it\. Tell the person, in one line, to press "Edit in chat"/)
     expect(textOf(opened)).toContain('call h5p_edit with it, whole, and the same package')
     expect(opened._meta).toMatchObject({ 'h5p/edit': true, 'h5p/open': true, 'h5p/package': { file_id: 'file_pkg', mime_type: 'application/zip', file_name: 'rivers.h5p' } })
     expect(opened._meta?.['h5p/source']).toBeUndefined()

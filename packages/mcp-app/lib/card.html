@@ -474,8 +474,16 @@ function hand({ id, title, name, text, notes }) {
   if (typeof text !== 'string' || !text.trim() || text.length > SOURCE_MOST) return told(false)
   const named = oneLine(title) ? `"${oneLine(title)}"` : 'the activity'
   const file = oneLine(name) ? ` from ${oneLine(name)}` : ''
-  const said = typeof notes === 'string' && notes.trim() ? `\nWhat the read left out or could not keep:\n${fenced('text', notes.slice(0, WORDS))}${notes.length > WORDS ? '\n(The list is cut here.)' : ''}` : ''
-  toChat(`The card read ${named}${file}, the person's H5P package, in the browser. Its source:\n${fenced('json', text)}${said}\nChange it as the person asked and keep the rest as it is, then call h5p_edit with the whole changed source and the same package. Where they have not said what to change, ask them. Answer in the language of this chat.`, told)
+  const noted = typeof notes === 'string' && notes.trim() !== ''
+  // Said to be no task, and the steps numbered: ChatGPT offered a note of the pack's versions as the
+  // change to make, and never called again (2026-12-15).
+  const said = noted ? `\nThe read's notes: how a file built from this source differs from the person's, and what a build asks for. None is a change the person asked for: offer none as a thing to fix, and fix one only where h5p_edit refuses the source for it.\n${fenced('text', notes.slice(0, WORDS))}${notes.length > WORDS ? '\n(The list is cut here.)' : ''}` : ''
+  const steps = [
+    'Where the person has said what to change in the activity, change that in the source and keep the rest as it is. Where they have not, ask them what to change, in one line, and wait for their answer.',
+    'Call h5p_edit with source, the whole source with the change in it, and package, the same .h5p file: the card builds the changed activity and plays it. Never open, check or repack the .h5p file yourself.',
+    ...(noted ? ['Then tell the person, in a line or two, the notes that matter to them: what the changed file leaves out or shows otherwise, and what a site needs to take it, as the H5P version. Leave out the rest.'] : [])
+  ]
+  toChat(`The card read ${named}${file}, the person's H5P package, in the browser, and plays it as it is. Its source:\n${fenced('json', text)}${said}\nWhat to do now:\n${steps.map((step, i) => `${i + 1}. ${step}`).join('\n')}\nAnswer in the language of this chat.`, told)
 }
 
 // Before the activity comes, what the chat is doing, not a loader that turns for good (#276): a
