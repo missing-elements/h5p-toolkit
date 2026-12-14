@@ -356,6 +356,11 @@ plays every example untrusted.
     written, at the field's own level with the saved values beside it taken as written, so a
     `showWhen` reads them as it reads a source. The libraries are loaded in the content's
     language, so an interface text equal to its translation drops out as any default does.
+  - The content first gets the three repairs H5P's core makes each time it shows it, by shape, as
+    the player's trusted boot makes them (`repairContent` in security.md), each noted (#377): a
+    slot left empty is left out, and a build asks for one a field requires; a path's `#tmp`, and
+    its climb into another content's folder or the editor's, are cut. The file at the cut path is
+    then written beside the source, and one the package lacks is named for a build to ask for.
   - Left out besides: a part's id, and its metadata but its title; a title the build gives, its
     content type's or Question Set's own (the layout's `read`); and what H5P's editor saves for an
     author who never touched it, as `checkContent` takes it: an empty text or choice, a list it

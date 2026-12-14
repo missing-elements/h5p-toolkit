@@ -409,6 +409,48 @@ describe('a package read back', () => {
     await expect(readPackage(output, join(elsewhereFolder, '..', 'read-3'), { within: [at] })).rejects.toThrow(/is outside the folders this read may write in/)
   })
 
+  it('makes the three repairs H5P\'s core makes of content as saved, and says each (#377)', async () => {
+    const at = await folder()
+    const { output, image } = await elsewhere(at)
+    const plain = await readPackage(output, join(at, 'plain'))
+    const { manifest, content } = await opened(output)
+    const [choice] = content.questions
+    const tmp = { manifest, content: structuredClone(content) }
+    tmp.content.questions[0].params.media.type.params.file.path = `${image}#tmp`
+    tmp.content.questions.splice(1, 0, { params: {} })
+    choice.params.media = { type: { params: {}, subContentId: 'none' } }
+    const bytes = new Uint8Array(png(320, 180))
+    const variants = [
+      { name: 'tmp', content: tmp.content, notes: [
+        { path: 'params.questions[1]', message: 'is a slot left empty, with no library: left out, as H5P\'s core leaves it out each time it shows the content' },
+        { path: 'params.questions[0].params.media.type.params.file.path', message: `${JSON.stringify(`${image}#tmp`)} is read as ${JSON.stringify(image)}, as H5P's core cuts it each time it shows the content` }
+      ] },
+      { name: 'empty', content, notes: [{ path: 'params.questions[0].params.media.type', message: 'is a slot left empty, with no library: left out, as H5P\'s core leaves it out each time it shows the content' }] }
+    ]
+    for (const { name, content: saved, notes } of variants) {
+      await exported(join(at, `${name}.h5p`), manifest, saved, { [image]: bytes })
+      const read = await readPackage(join(at, `${name}.h5p`), join(at, name))
+      for (const each of notes) expect(read.notes, name).toContainEqual(each)
+      expect(read.notes.slice(notes.length), name).toEqual(plain.notes)
+      const again = await buildPackage(read.source, undefined, { base: join(at, name), check: true })
+      expect(again.notes, name).toEqual([])
+      if (name === 'tmp') expect(read.source.params).toEqual(plain.source.params)
+      else {
+        expect(read.source.params).toHaveProperty('questions.0.params.question')
+        expect(read.source.params).not.toHaveProperty('questions.0.params.media')
+      }
+    }
+    // A path into another content's folder is cut to its own, and the file is the package's.
+    const { content: climbing } = await opened(output)
+    climbing.questions[0].params.media.type.params.file.path = `../content/21078/${image}`
+    await exported(join(at, 'climbing.h5p'), manifest, climbing, { [image]: bytes })
+    const read = await readPackage(join(at, 'climbing.h5p'), join(at, 'climbing'))
+    expect(read.notes[0]).toEqual({ path: 'params.questions[0].params.media.type.params.file.path', message: `${JSON.stringify(`../content/21078/${image}`)} is read as ${JSON.stringify(image)}, as H5P's core cuts it each time it shows the content` })
+    expect(read.notes.slice(1)).toEqual(plain.notes)
+    expect(read.files).toEqual([image])
+    expect(read.source.params).toEqual(plain.source.params)
+  })
+
   it('parses no JSON file over the player\'s limit, which it refuses unread (#382)', async () => {
     const at = await folder()
     const oversized = ' '.repeat(PARSED_MAX_SIZE) + '{}'
