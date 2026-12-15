@@ -24,8 +24,11 @@ export const CHANGES_SIZE = 256 * 1024
 /** How deep a change's value nests, at most: an H5P content nests far less. */
 const DEPTH_MOST = 32
 
-/** Changes found by their words alone, at most: each walks every text of the file. */
-const WALKS_MOST = 20
+/**
+ * How far the changes found by their words may walk the file's texts in a call, in characters, each text
+ * counted 100 more: each walks every text, so a short file takes every change, and a long one fewer.
+ */
+const WALKED_MOST = 32 * 1024 * 1024
 
 /** How much longer a change makes the file's texts, at most: a replace in every text multiplies what it puts. */
 const TEXT_MOST = 1048576
@@ -35,6 +38,12 @@ const PATH_MOST = 1000
 
 /** The fields of `h5p.json` a source writes at its top, which a path may name without `h5p.`. */
 const OWN = new Set(['title', 'language', 'license', 'licenseVersion', 'authors', 'source', 'yearFrom', 'yearTo', 'changes', 'authorComments', 'defaultLanguage', 'extraTitle'])
+
+/** The fields of h5p.json a chat is shown: what names the activity and its licence, not its people, notes or libraries. */
+const SHOWN = new Set(['title', 'mainLibrary', 'language', 'defaultLanguage', 'license', 'licenseVersion', 'licenseExtras', 'yearFrom', 'yearTo', 'extraTitle'])
+
+/** Keys no person reads and no change needs, left out of what a chat is shown and kept in the file. */
+const UNSHOWN = new Set(['subContentId', 'copyright', 'mime', 'mimeType'])
 
 /** Keys that name what H5P runs and finds, not what a person reads: a text found by its words is never one. */
 const WIRING = new Set(['library', 'path', 'mime', 'mimeType', 'subContentId', 'machineName', 'contentType'])
@@ -242,6 +251,11 @@ function changing(saved) {
       holder[at] = value
       return true
     },
+    /** Whether a place is past a list's end as the chat was given it, or `-`. @param {unknown[]} list @param {Key} key */
+    past(list, key) {
+      originOf(list)
+      return key === '-' || (typeof key === 'number' && key >= (lengths.get(list) ?? list.length))
+    },
     /** An item of a list taken out, by the place the chat counts; false where it is not there. @param {unknown[]} list @param {Key} key */
     remove(list, key) {
       const at = now(list, key)
@@ -288,7 +302,14 @@ function changing(saved) {
 const count = (text, part) => text.split(part).length - 1
 
 /**
- * Every text in a value with its path, in order, as walked now.
+ * A text's parts outside each `kept`, the new text a change said again put there, which holds its old too,
+ * as "cat" to "black cat" does: that old is not replaced again. @param {string} text @param {string} kept
+ */
+const outside = (text, kept) => kept ? text.split(kept) : [text]
+
+/**
+ * Every text in a value with its path, in order, as walked now: of what the chat is shown (`shown`), and not
+ * what names a library or a file. A metadata's title alone: its people and notes the chat never saw.
  * @param {unknown} value
  * @param {Key[]} keys
  * @returns {{ keys: Key[], text: string }[]}
@@ -296,15 +317,36 @@ const count = (text, part) => text.split(part).length - 1
 function textsIn(value, keys) {
   if (typeof value === 'string') return [{ keys, text: value }]
   if (Array.isArray(value)) return value.flatMap((each, i) => textsIn(each, [...keys, i]))
-  if (isObject(value)) return Object.entries(value).flatMap(([key, each]) => WIRING.has(key) ? [] : textsIn(each, [...keys, key]))
-  return []
+  if (!isObject(value)) return []
+  return Object.entries(value).flatMap(([key, each]) => WIRING.has(key) || UNSHOWN.has(key)
+    ? []
+    : key === 'metadata' ? (isObject(each) && typeof each.title === 'string' ? [{ keys: [...keys, key, 'title'], text: each.title }] : []) : textsIn(each, [...keys, key]))
 }
 
-/** The texts a person reads, which a change found by its words may change: the content's, and `h5p.json`'s own fields. @param {{ h5p: Record<string, unknown>, content: Record<string, unknown> }} document */
+/**
+ * The texts a change found by its words may change: those a person reads of what the chat is shown, the
+ * content's and `h5p.json`'s own fields but its people and notes, which a name replaced everywhere rewrote.
+ * @param {{ h5p: Record<string, unknown>, content: Record<string, unknown> }} document
+ */
 const readTexts = (document) => [
-  ...Object.entries(document.h5p).flatMap(([key, value]) => OWN.has(key) ? textsIn(value, ['h5p', key]) : []),
+  ...Object.entries(document.h5p).flatMap(([key, value]) => OWN.has(key) && SHOWN.has(key) ? textsIn(value, ['h5p', key]) : []),
   ...textsIn(document.content, ['content'])
 ]
+
+/**
+ * A text written as JSON escapes it, as the chat is shown the file, read as it reads; null where it holds no
+ * escape, one JSON has not, or a control character but the line's end, as a backslash before LaTeX's \theta makes.
+ * @param {string} text
+ */
+function unescaped(text) {
+  if (!text.includes('\\')) return null
+  try {
+    const read = JSON.parse(`"${text}"`)
+    return typeof read === 'string' && read !== text && !/(?!\n)\p{Cc}/u.test(read) ? read : null
+  } catch {
+    return null
+  }
+}
 
 /** A removed value's first words, so the chat sees which it removed. @param {unknown} value */
 const wordsOf = (value) => {
@@ -313,71 +355,119 @@ const wordsOf = (value) => {
 }
 
 /**
- * The changes applied in order to a copy of the two files, each that applies; one that does not is said by
- * its place in the list. `did` is what the chat should check it meant, as a text found elsewhere.
+ * The changes applied in order to a copy of the two files; one that does not is said by its place in the
+ * list. `did` is what the chat should check it meant: a text found elsewhere, or a change of one reading mended.
  * @param {Saved} saved
  * @param {Change[]} changes as `checkChanges` kept them
  * @returns {{ saved: Saved, applied: number, failed: Problem[], did: Problem[] }}
  */
 export function applyChanges(saved, changes) {
-  const { document, placeOf, valueIn, put, remove, add, asGiven } = changing(saved)
+  const { document, placeOf, valueIn, put, past, remove, add, asGiven } = changing(saved)
   /** @type {Problem[]} */
   const failed = []
   /** @type {Problem[]} */
   const did = []
   let applied = 0
-  let walks = 0
-  /** Every text a person reads, for a change found by its words; null past the walks a call has. */
-  const walked = () => ++walks > WALKS_MOST ? null : readTexts(document)
+  let walked = 0
+  /** Each replace applied, by what it says, with its place in the list: a list of every change so far may say one twice. */
+  const replaced = new Map()
+  /** Every text a person reads, for a change found by its words; null once a call has walked its most. */
+  const walk = () => {
+    if (walked > WALKED_MOST) return null
+    const texts = readTexts(document)
+    walked += texts.reduce((sum, { text }) => sum + text.length, texts.length * 100)
+    return texts
+  }
   changes.forEach((change, i) => {
     const at = `changes[${i}]`
     const keys = change.path === undefined ? null : pathOf(change.path)
     const place = keys ? placeOf(keys) : null
     const fail = (/** @type {string} */ message) => failed.push({ path: at, message })
-    // Reckoned before a text is made: one made first may be longer than a string can be.
-    const tooLong = (/** @type {number} */ more) => more > TEXT_MOST && (fail(`would add ${more.toLocaleString('en-GB')} characters to the file's texts: replace less`), true)
-    const grows = (/** @type {number} */ times, /** @type {string} */ old) => times * (change.op === 'replace' ? change.new.length - old.length : 0)
     if (change.op === 'replace') {
       const { old } = change
-      // Written as JSON escapes it: the texts hold the quote or the line's end, not a backslash before it.
-      const escaped = old !== undefined && /\\["n]/.test(old) ? ' (write old as the text reads, " and a new line, not as JSON escapes them)' : ''
       if (old === undefined) {
         if (!place || typeof valueIn(place) !== 'string' || !put(place, change.new)) return fail(`${change.path} is no text in the file`)
         return void applied++
       }
+      // Said again, as a list of every change so far may: done where its text is gone from its place, not
+      // looked for in another text; one a later change put back there is done again.
+      const said = JSON.stringify([change.path ?? null, old, change.new, change.all === true])
+      const done = () => {
+        did.push({ path: at, message: `is ${replaced.get(said)} again, which is done: nothing more changed` })
+        applied++
+      }
+      const held = place ? valueIn(place) : undefined
+      const kept = replaced.has(said) && change.new.includes(old) ? change.new : ''
+      if (keys && replaced.has(said) && !(typeof held === 'string' && outside(held, kept).some((part) => part.includes(old)))) return done()
+      // Written as JSON escapes it, as the chat is shown the file: read as it reads, and new so.
+      const readOld = unescaped(old)
+      const readNew = readOld === null ? null : change.new.includes('\\') ? unescaped(change.new) : change.new
+      const mend = readOld === null || readNew === null ? null : () => {
+        const again = replace(readOld, readNew)
+        if (!again) did.push({ path: at, message: `${quote(old)} is written as JSON escapes it: read as the text reads, and new so` })
+        return again
+      }
+      // Read so at its place, mended there, before a text elsewhere that holds it as written is looked for.
+      const here = mend && readOld !== null && typeof held === 'string' && !held.includes(old) && held.includes(readOld)
+      let missed = here ? mend() : replace(old, change.new, kept)
+      if (missed?.absent && replaced.has(said)) return done()
+      if (missed?.absent && mend) {
+        const again = mend()
+        missed = again && again.absent ? missed : again
+      }
+      if (missed) return fail(missed.absent && /\\["n]/.test(old) ? `${missed.message} (write old and new as the text reads, " and a new line, not as JSON escapes them)` : missed.message)
+      replaced.set(said, at)
+      return void applied++
+    }
+    /**
+     * A text replaced, but inside `kept`: at its path, where it is once or all is asked; elsewhere, in the one text
+     * alone that holds it; or, with no path, everywhere. What kept it from that, else null; `absent` for a text in no text.
+     * @param {string} old @param {string} into @param {string} [kept]
+     * @returns {{ message: string, absent?: boolean } | null}
+     */
+    function replace(old, into, kept = '') {
+      const timesIn = (/** @type {string} */ text) => outside(text, kept).reduce((sum, part) => sum + count(part, old), 0)
+      const changed = (/** @type {string} */ text) => outside(text, kept).map((part) => part.split(old).join(into)).join(kept)
+      // Reckoned before a text is made: one made first may be longer than a string can be.
+      const tooLong = (/** @type {number} */ times) => {
+        const more = times * (into.length - old.length)
+        return more > TEXT_MOST ? { message: `would add ${more.toLocaleString('en-GB')} characters to the file's texts: replace less` } : null
+      }
       // Everywhere, where no path is given: every text a person reads that holds it.
       if (!keys) {
-        const texts = walked()
-        if (!texts) return fail(`is one of more than ${WALKS_MOST} changes found by their words alone: give each a path`)
-        const holding = texts.filter(({ text }) => text.includes(old)).map((each) => ({ ...each, times: count(each.text, old) }))
-        if (!holding.length) return fail(`${quote(old)} is in no text of the file${escaped}`)
+        const texts = walk()
+        if (!texts) return { message: 'is one of more changes found by their words alone than a file this long takes: give each a path' }
+        const holding = texts.filter(({ text }) => text.includes(old)).map((each) => ({ ...each, times: timesIn(each.text) })).filter(({ times }) => times)
+        if (!holding.length) return { message: `${quote(old)} is in no text of the file`, absent: true }
         const times = holding.reduce((sum, each) => sum + each.times, 0)
-        if (tooLong(grows(times, old))) return
-        for (const { keys: where, text } of holding) putFound(where, text.split(old).join(change.new))
+        const long = tooLong(times)
+        if (long) return long
+        for (const { keys: where, text } of holding) putFound(where, changed(text))
         did.push({ path: at, message: `replaced ${quote(old)} ${times} time${times === 1 ? '' : 's'}, in ${holding.length} text${holding.length === 1 ? '' : 's'}` })
-        return void applied++
+        return null
       }
       const value = place ? valueIn(place) : undefined
-      const times = typeof value === 'string' ? count(value, old) : 0
-      if (place && typeof value === 'string' && times && (times === 1 || change.all)) {
-        if (tooLong(grows(times, old))) return
-        put(place, value.split(old).join(change.new))
-        return void applied++
+      const times = typeof value === 'string' ? timesIn(value) : 0
+      if (place && typeof value === 'string' && times && (times === 1 || change.op === 'replace' && change.all)) {
+        const long = tooLong(times)
+        if (long) return long
+        put(place, changed(value))
+        return null
       }
-      if (times > 1) return fail(`${quote(old)} is ${times} times in ${change.path}: give more of the text around it, or all: true for each`)
+      if (times > 1) return { message: `${quote(old)} is ${times} times in ${change.path}: give more of the text around it, or all: true for each` }
       // Not at its path: where it is in one text alone, there, since a model counts a list's places wrong.
-      const texts = walked()
-      if (!texts) return fail(`${quote(old)} is not in ${change.path}, and more than ${WALKS_MOST} changes were looked for elsewhere: name its place`)
-      const holding = texts.filter(({ text }) => text.includes(old))
-      if (holding.length === 1 && count(holding[0].text, old) === 1) {
+      const texts = walk()
+      if (!texts) return { message: `${quote(old)} is not in ${change.path}, and the file is too long to look for it elsewhere in this call: name its place` }
+      const holding = texts.filter(({ text }) => text.includes(old) && timesIn(text))
+      if (holding.length === 1 && timesIn(holding[0].text) === 1) {
         const where = asGiven(holding[0].keys)
-        putFound(holding[0].keys, holding[0].text.replace(old, () => change.new))
+        putFound(holding[0].keys, changed(holding[0].text))
         did.push({ path: at, message: `${quote(old)} was not in ${change.path}: replaced in ${where}, the one text that holds it` })
-        return void applied++
+        return null
       }
-      return fail(holding.length
-        ? `${quote(old)} is not in ${change.path}, and ${holding.length} texts elsewhere hold it: name the one`
-        : `${quote(old)} is in no text of the file${escaped}`)
+      return holding.length
+        ? { message: `${quote(old)} is not in ${change.path}, and ${holding.length} texts elsewhere hold it: name the one` }
+        : { message: `${quote(old)} is in no text of the file`, absent: true }
     }
     if (!place) return fail(`${change.path}: the place before its last key is not in the file`)
     const { holder, key } = place
@@ -387,15 +477,21 @@ export function applyChanges(saved, changes) {
       did.push({ path: at, message: `removed ${change.path}${wordsOf(value)}` })
       return void applied++
     }
+    // Past the list's end as the card gave it, add's or set's: at its end, the one place there is past the last.
+    const atEnd = (/** @type {unknown[]} */ list) => {
+      add(list, '-', structuredClone(change.value))
+      did.push({ path: at, message: `${change.path} is past the list's end as the card gave it: added at its end` })
+      applied++
+    }
     if (change.op === 'add') {
       if (!Array.isArray(holder)) return fail(`${change.path}: what holds it is not a list`)
-      const length = add(holder, key, structuredClone(change.value))
-      if (length >= 0) return fail(`${change.path}: the list held ${length} as the card gave it, so add at [${length}] or [-] at most`)
+      if (add(holder, key, structuredClone(change.value)) >= 0) return atEnd(holder)
       return void applied++
     }
     // set: a field, made where it is not there, or a place already in a list.
-    if (!put(place, structuredClone(change.value))) return fail(`${change.path}: the list has no such place; add puts a new one in a list`)
-    applied++
+    if (put(place, structuredClone(change.value))) return void applied++
+    if (Array.isArray(holder) && past(holder, key)) return atEnd(holder)
+    fail(`${change.path}: the list has no such place; add puts a new one in a list`)
   })
   /** A text found by its words, put back where the walk found it. @param {Key[]} where @param {string} text */
   function putFound(where, text) {
@@ -409,12 +505,6 @@ export function applyChanges(saved, changes) {
 
 /** The document of a package: its two files, as the changes name them. @param {Saved} saved */
 export const documentOf = (saved) => ({ h5p: saved.manifest, content: saved.content })
-
-/** The fields of h5p.json a chat is shown: what names the activity and its licence, not its people, notes or libraries. */
-const SHOWN = new Set(['title', 'mainLibrary', 'language', 'defaultLanguage', 'license', 'licenseVersion', 'licenseExtras', 'yearFrom', 'yearTo', 'extraTitle'])
-
-/** Keys no person reads and no change needs, left out of what a chat is shown and kept in the file. */
-const UNSHOWN = new Set(['subContentId', 'copyright', 'mime', 'mimeType'])
 
 /**
  * A value as a chat is shown it: less the keys above and metadata but an object's title, every number
