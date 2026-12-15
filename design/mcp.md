@@ -263,9 +263,11 @@ command is that handler on a port. Its endpoint is `/mcp`.
     `content/content.json` as saved (`readSaved` of the author package's `./browser`), as one text,
     `{ h5p, content }`, less what no person reads (`viewOf`): each item's `subContentId`,
     `copyright` and file type, `metadata` but its title, and h5p.json's authors, notes, changelog,
-    source and libraries, with each number to two places. Every list keeps every item, so each
-    place the chat names is the file's, and what is left out stays in the file. Of the 26 largest
-    test packages that keeps 62 to 94%, a Drag and Drop of 35 pieces 42,000 characters to 26,000,
+    source and libraries. Numbers stay exact, so a value copied back with `set` writes what was
+    there: two places would have saved that Drag and Drop 3,400 characters more. Every list keeps
+    every item, so each place the chat names is the file's, and what is left out stays in the file.
+    Of the 26 largest test packages that keeps 70 to 94%, a Drag and Drop of 35 pieces 42,000
+    characters to 30,000,
     and 3 of the 5 over 60,000 characters come under it;
     each text on a line with its path instead came out larger than the whole JSON for 25 of them, as
     a path repeats what the JSON nests once (2026-12-15). The names of people and the maker's notes
@@ -416,7 +418,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
   its card again, which would ask again. For the same reason nothing is left in the model's
   context (`ui/update-model-context`): an earlier reply's card would say its problems after the
   activity was fixed. The message is the person's in the chat, and they press without reading
-  it, so each a press sends starts by saying it is the card's and they did not type it: its words are the build's, of which a file's name, an address the model wrote and the
+  it, so each message a press sends starts by saying it is the card's and they did not type it: its words are the build's, of which a file's name, an address the model wrote and the
   type a web address answered with are another's. In ChatGPT (0.5.4, 2026-12-07) it was pressed
   from the error's box, at Download, while the reply was still written, and in a chat in
   Ukrainian: each time the model called `h5p_play` again with the problem fixed. Not built: the length of a video that plays from

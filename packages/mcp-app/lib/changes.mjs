@@ -417,22 +417,21 @@ const SHOWN = new Set(['title', 'mainLibrary', 'language', 'defaultLanguage', 'l
 const UNSHOWN = new Set(['subContentId', 'copyright', 'mime', 'mimeType'])
 
 /**
- * A value as a chat is shown it: less the keys above, metadata but its title, and each number to two
- * places. A list keeps every item, so each place it names is the file's.
+ * A value as a chat is shown it: less the keys above and metadata but an object's title, every number
+ * as it is, so a value copied back writes the same. A list keeps every item: each place is the file's.
  * @param {unknown} value
  * @param {string} key
  * @returns {unknown}
  */
 function shown(value, key) {
+  if (key === 'metadata') return isObject(value) && typeof value.title === 'string' ? { title: value.title } : undefined
   if (Array.isArray(value)) return value.map((each) => shown(each, ''))
-  if (typeof value === 'number') return Number.isInteger(value) ? value : Math.round(value * 100) / 100
   if (!isObject(value)) return value
-  if (key === 'metadata') return typeof value.title === 'string' ? { title: value.title } : undefined
   return Object.fromEntries(Object.entries(value).filter(([each]) => !UNSHOWN.has(each)).map(([each, held]) => [each, shown(held, each)]).filter(([, held]) => held !== undefined))
 }
 
 /**
- * What a chat is shown of a package, a third smaller for a Drag and Drop: its two files, less what no
+ * What a chat is shown of a package, nearly a third smaller for a Drag and Drop: its two files, less what no
  * person reads and the names of its people (`shown`). Its paths are the file's: design/mcp.md.
  * @param {Saved} saved
  */

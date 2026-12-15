@@ -178,7 +178,9 @@ describe('what the chat is shown of a package', () => {
       content: {
         question: { task: { elements: [
           { x: 33.29880126286742, y: 0, type: { library: 'H5P.Image 1.1', subContentId: 'a-b', metadata: { title: 'Puzzleteil 02', authors: [{ name: 'A. Person' }], license: 'CC BY-SA' }, params: { alt: 'Puzzleteil 02', file: { path: 'images/a.png', mime: 'image/png', copyright: { license: 'U' }, width: 600 } } } },
-          { x: 85.4860187068564, type: { library: 'H5P.Image 1.1', metadata: { license: 'U' }, params: { alt: 'Puzzleteil 03' } } }
+          { x: 85.4860187068564, type: { library: 'H5P.Image 1.1', metadata: { license: 'U' }, params: { alt: 'Puzzleteil 03' } } },
+          { x: 1, type: { library: 'H5P.Image 1.1', metadata: [{ name: 'A. Person' }], params: { alt: 'Puzzleteil 04' } } },
+          { x: 2, type: { library: 'H5P.Image 1.1', metadata: 'A. Person', params: { alt: 'Puzzleteil 05' } } }
         ] } },
         ...JSON.parse('{"__proto__":{"polluted":true}}')
       }
@@ -186,8 +188,11 @@ describe('what the chat is shown of a package', () => {
     const view = viewOf(file)
     expect(view.h5p).toEqual({ title: 'Der Stickstoffkreislauf', mainLibrary: 'H5P.DragQuestion', license: 'CC BY-SA' })
     expect((view.content as any).question.task.elements).toEqual([
-      { x: 33.3, y: 0, type: { library: 'H5P.Image 1.1', metadata: { title: 'Puzzleteil 02' }, params: { alt: 'Puzzleteil 02', file: { path: 'images/a.png', width: 600 } } } },
-      { x: 85.49, type: { library: 'H5P.Image 1.1', params: { alt: 'Puzzleteil 03' } } }
+      { x: 33.29880126286742, y: 0, type: { library: 'H5P.Image 1.1', metadata: { title: 'Puzzleteil 02' }, params: { alt: 'Puzzleteil 02', file: { path: 'images/a.png', width: 600 } } } },
+      { x: 85.4860187068564, type: { library: 'H5P.Image 1.1', params: { alt: 'Puzzleteil 03' } } },
+      // Metadata that is not an object is left out whole, as its people's names may be anywhere in it.
+      { x: 1, type: { library: 'H5P.Image 1.1', params: { alt: 'Puzzleteil 04' } } },
+      { x: 2, type: { library: 'H5P.Image 1.1', params: { alt: 'Puzzleteil 05' } } }
     ])
     // A key a file names __proto__ stays a key, as JSON.parse made it, and reaches no prototype.
     expect(Object.getPrototypeOf(view.content)).toBe(Object.prototype)
