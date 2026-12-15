@@ -1,4 +1,4 @@
-import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js'
+import { BlobReader, BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
 import { crc32 } from '@missing-elements/h5p-normalize/crc32'
 import { faststartPlan } from '@missing-elements/h5p-normalize/mp4'
 import { packLibrariesIn } from '@missing-elements/h5p-offline-player/plan'
@@ -249,4 +249,38 @@ export async function packageFiles(file, paths) {
   } finally {
     await reader.close()
   }
+}
+
+/**
+ * A package's own `h5p.json` and `content/content.json` as saved, and the names of its entries: what
+ * a change asked for in a chat applies to (`changedPackage`), so its libraries and files stay as they are.
+ * @param {Blob} file the package, a .h5p
+ * @returns {Promise<{ manifest: Record<string, unknown>, content: Record<string, unknown>, names: string[] }>}
+ */
+export async function readSaved(file) {
+  const { reader, entries, saved } = await openSaved(file, nameOf(file))
+  await reader.close()
+  const { manifest, content } = saved
+  const object = (/** @type {unknown} */ value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  if (!object(manifest)) throw new Error(`h5p.json in ${nameOf(file)} is not an object`)
+  if (!object(content)) throw new Error(`content/content.json in ${nameOf(file)} is not an object`)
+  return { manifest: /** @type {Record<string, unknown>} */ (manifest), content: /** @type {Record<string, unknown>} */ (content), names: [...entries.keys()] }
+}
+
+/**
+ * The package again with these `h5p.json` and `content/content.json`, first as a package streams, and every
+ * other entry copied as stored, never unpacked: its libraries and media are the same bytes.
+ * @param {Blob} file the package, a .h5p
+ * @param {{ manifest: unknown, content: unknown }} saved
+ * @returns {Promise<Blob>}
+ */
+export async function changedPackage(file, { manifest, content }) {
+  // Opened first, so a file that is no package is said as a read says it.
+  const { reader } = await openSaved(file, nameOf(file))
+  await reader.close()
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false, ...ZIP_OPTIONS })
+  await writer.add('h5p.json', new TextReader(JSON.stringify(manifest)))
+  await writer.add('content/content.json', new TextReader(JSON.stringify(content)))
+  await writer.appendZip(new BlobReader(file), { filter: (entry) => entry.filename !== 'h5p.json' && entry.filename !== 'content/content.json' })
+  return writer.close()
 }

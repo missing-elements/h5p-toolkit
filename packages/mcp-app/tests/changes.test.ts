@@ -1,0 +1,215 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildPackage, openPack } from '@missing-elements/h5p-author'
+import { readSaved } from '@missing-elements/h5p-author/browser'
+import { describe, expect, it } from 'vitest'
+import { applyChanges, checkChanges, findingsOf, pathOf, pathText, type Change } from '../lib/changes.mjs'
+
+/**
+ * The changes a chat asks for in a person's .h5p (h5p_edit), with no browser: their form as the
+ * server checks it, how the page applies them to the package's two files, and what its check finds.
+ */
+
+const META = { language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }] }
+/** Two files as a Drag and Drop saves them, cut down: the places a model counts wrong are in lists. */
+const saved = () => ({
+  manifest: { title: 'Der Stickstoffkreislauf', mainLibrary: 'H5P.DragQuestion' },
+  content: {
+    question: {
+      task: {
+        dropZones: [{ label: '<div>01</div>\n', correctElements: ['0'] }, { label: '<div>17</div>\n', correctElements: ['1'] }, { label: '<div>02</div>\n', correctElements: ['2'] }],
+        elements: [{ alt: 'Puzzleteil 1' }, { alt: 'Puzzleteil 17' }, { alt: 'Puzzleteil 2' }]
+      }
+    },
+    l10n: { checkAnswer: 'Check', tryAgain: 'Retry the Stickstoffkreislauf' }
+  }
+})
+const kept = (changes: unknown[]) => {
+  const checked = checkChanges(changes)
+  expect(checked.problems).toEqual([])
+  return checked.changes as Change[]
+}
+
+describe('a change\'s path', () => {
+  it('is read as the chat writes it, a JSON Pointer, or a check\'s params', () => {
+    expect(pathOf('content.question.task.dropZones[1].label')).toEqual(['content', 'question', 'task', 'dropZones', 1, 'label'])
+    expect(pathOf('/content/question/task/dropZones/1/label')).toEqual(['content', 'question', 'task', 'dropZones', 1, 'label'])
+    expect(pathOf('params.question.task.elements[-]')).toEqual(['content', 'question', 'task', 'elements', '-'])
+    expect(pathOf('content["odd.key"].x')).toEqual(['content', 'odd.key', 'x'])
+    // A field of h5p.json a source writes at its top is named alone too.
+    expect(pathOf('title')).toEqual(['h5p', 'title'])
+    expect(pathOf('/h5p.json/title')).toEqual(['h5p', 'title'])
+    expect(pathOf('h5p.json.title')).toEqual(['h5p', 'title'])
+    // A pointer's segment with a leading zero is a field's name, as JSON Pointer has it.
+    expect(pathOf('/content/x/01')).toEqual(['content', 'x', '01'])
+    for (const nowhere of ['nowhere.x', 'content..x', 'content.a[', '', 42, null, 'content.__proto__.x', '/content/constructor/prototype']) expect(pathOf(nowhere)).toBeNull()
+    // Written back and read again as the same keys, a name with a dot, a bracket or a quote too.
+    for (const keys of [['content', 'odd.key', 'x'], ['content', 'a"].b["x', 3], ['content', "it's", 'a/b~c'], ['h5p', 'title']]) expect(pathOf(pathText(keys))).toEqual(keys)
+  })
+})
+
+describe('the changes a call carries', () => {
+  it('are refused for their form, each by its place in the list, and none is kept then', () => {
+    expect(checkChanges('all of it')).toEqual({ changes: [], problems: [{ path: 'changes', message: 'is not a list of changes' }] })
+    expect(checkChanges(Array(201).fill({ op: 'remove', path: 'h5p.title' })).problems[0]!.message).toBe('holds 201 changes, and a call takes at most 200')
+    // Too deep for a stack, too long, or with a key that reaches a prototype: refused, not thrown on.
+    let deep: unknown = 1
+    for (let i = 0; i < 100_000; i++) deep = [deep]
+    expect(checkChanges([{ op: 'set', path: 'content.x', value: deep }]).problems).toEqual([{ path: 'changes', message: 'nests deeper than 32 levels' }])
+    expect(checkChanges([{ op: 'set', path: 'content.x', value: JSON.parse('{"__proto__":{"polluted":1}}') }]).problems).toEqual([{ path: 'changes', message: 'holds the key __proto__, which no H5P content has' }])
+    expect(checkChanges([{ op: 'replace', path: 'h5p.title', new: 'x'.repeat(300_000) }]).problems[0]!.message).toMatch(/^is 300,0\d\d characters written out, and a call takes at most 262,144/)
+    // A field given as null is one left out, as a model writes an optional one.
+    expect(checkChanges([{ op: 'replace', path: 'h5p.title', old: null, new: 'T', all: null }])).toEqual({ changes: [{ op: 'replace', path: 'h5p.title', new: 'T' }], problems: [] })
+    const { changes, problems } = checkChanges([
+      { op: 'remove', path: 'h5p.title' },
+      { op: 'replace', path: 'h5p.title', old: '', new: 'x' },
+      { op: 'set', path: 'h5p.title' },
+      { op: 'remove', path: 'content.list[-]' }
+    ])
+    expect(changes).toEqual([])
+    expect(problems.map((problem) => problem.path)).toEqual(['changes[1].old', 'changes[2].value', 'changes[3].path'])
+  })
+})
+
+describe('the changes applied to a package\'s two files', () => {
+  it('replace text in a text, or the whole text, and each time where asked', () => {
+    const out = applyChanges(saved(), kept([
+      { op: 'replace', path: 'h5p.title', old: 'Der ', new: '' },
+      { op: 'replace', path: 'content.l10n.checkAnswer', new: 'Prüfen' },
+      { op: 'replace', old: 'Stickstoffkreislauf', new: 'Kreislauf', all: true }
+    ]))
+    expect(out.failed).toEqual([])
+    expect(out.saved.manifest.title).toBe('Kreislauf')
+    expect(out.saved.content.l10n).toEqual({ checkAnswer: 'Prüfen', tryAgain: 'Retry the Kreislauf' })
+    expect(out.applied).toBe(3)
+  })
+
+  it('find a text at a place counted wrong where one text alone holds it, and refuse one many hold', () => {
+    // The zone labelled 17 is the second: a model that counted by its label named the 17th.
+    const out = applyChanges(saved(), kept([
+      { op: 'replace', path: 'content.question.task.dropZones[16].label', old: '<div>17</div>', new: 'Nitrat' },
+      { op: 'replace', path: 'content.question.task.dropZones[0].label', old: '<div>', new: '<p>' }
+    ]))
+    expect((out.saved.content.question as any).task.dropZones[1].label).toBe('Nitrat\n')
+    expect(out.did).toEqual([{ path: 'changes[0]', message: '"<div>17</div>" was not in content.question.task.dropZones[16].label: replaced in content.question.task.dropZones[1].label, the one text that holds it' }])
+    // At its place once: replaced there, though other texts hold it too.
+    expect((out.saved.content.question as any).task.dropZones[0].label).toBe('<p>01</div>\n')
+    const many = applyChanges(saved(), kept([{ op: 'replace', path: 'content.l10n.checkAnswer', old: '</div>', new: '' }]))
+    expect(many.failed).toEqual([{ path: 'changes[0]', message: '"</div>" is not in content.l10n.checkAnswer, and 3 texts elsewhere hold it: name the one' }])
+  })
+
+  it('set, add and remove, each at its place in the files as the chat was given them, and leave the person\'s files as they were', () => {
+    const before = saved()
+    const out = applyChanges(before, kept([
+      { op: 'remove', path: 'content.question.task.dropZones[1]' },
+      { op: 'remove', path: 'content.question.task.elements[1]' },
+      // The third zone, as the chat counts: its element moves up one, which the field says.
+      { op: 'set', path: 'content.question.task.dropZones[2].correctElements', value: ['1'] },
+      { op: 'add', path: 'content.question.task.elements[-]', value: { alt: 'Puzzleteil 3' } },
+      { op: 'add', path: 'content.question.task.elements[0]', value: { alt: 'Puzzleteil 0' } },
+      { op: 'set', path: 'h5p.extraTitle', value: 'Neu' },
+      { op: 'remove', path: 'content.l10n.tryAgain' }
+    ]))
+    expect(out.failed).toEqual([])
+    const task = (out.saved.content.question as any).task
+    expect(task.dropZones).toEqual([{ label: '<div>01</div>\n', correctElements: ['0'] }, { label: '<div>02</div>\n', correctElements: ['1'] }])
+    expect(task.elements.map((element: { alt: string }) => element.alt)).toEqual(['Puzzleteil 0', 'Puzzleteil 1', 'Puzzleteil 2', 'Puzzleteil 3'])
+    expect(out.saved.manifest.extraTitle).toBe('Neu')
+    expect(out.saved.content.l10n).toEqual({ checkAnswer: 'Check' })
+    expect(out.did).toEqual([
+      { path: 'changes[0]', message: 'removed content.question.task.dropZones[1], which held "17"' },
+      { path: 'changes[1]', message: 'removed content.question.task.elements[1], which held "Puzzleteil 17"' },
+      { path: 'changes[6]', message: 'removed content.l10n.tryAgain, which held "Retry the Stickstoffkreislauf"' }
+    ])
+    expect(before).toEqual(saved())
+  })
+
+  it('count a list as the chat was given it, so one that failed or removed before moves no other', () => {
+    const list = { manifest: { title: 'T' }, content: { list: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] } }
+    const out = applyChanges(list, kept([
+      { op: 'remove', path: 'content.list[20]' },
+      { op: 'remove', path: 'content.list[3]' },
+      { op: 'remove', path: 'content.list[6]' },
+      { op: 'add', path: 'content.list[2]', value: 'X' },
+      { op: 'add', path: 'content.list[2]', value: 'Y' },
+      { op: 'set', path: 'content.list[4]', value: 'E' },
+      { op: 'remove', path: 'content.list[3]' }
+    ]))
+    expect(out.saved.content.list).toEqual(['a', 'b', 'X', 'Y', 'c', 'E', 'f', 'h'])
+    expect(out.failed).toEqual([{ path: 'changes[0]', message: 'content.list[20] is not in the file' }, { path: 'changes[6]', message: 'content.list[3] is not in the file' }])
+    // The list's end as given stays its end once an item is removed.
+    const ended = applyChanges({ manifest: {}, content: { items: ['A', 'B', 'C'] } }, kept([{ op: 'remove', path: 'content.items[2]' }, { op: 'add', path: 'content.items[3]', value: 'D' }]))
+    expect({ items: ended.saved.content.items, failed: ended.failed }).toEqual({ items: ['A', 'B', 'D'], failed: [] })
+  })
+
+  it('find a text by its words only where a person reads it, never in what names a library or a file', () => {
+    const quiz = { manifest: { title: 'Quiz', mainLibrary: 'H5P.Quiz' }, content: { image: { path: 'images/Quiz.png', mime: 'image/png' }, text: 'A Quiz, and a Quiz', media: { library: 'H5P.Quiz 1.0' } } }
+    const out = applyChanges(quiz, kept([{ op: 'replace', old: 'Quiz', new: 'Test', all: true }]))
+    expect(out.saved).toEqual({ manifest: { title: 'Test', mainLibrary: 'H5P.Quiz' }, content: { image: { path: 'images/Quiz.png', mime: 'image/png' }, text: 'A Test, and a Test', media: { library: 'H5P.Quiz 1.0' } } })
+    expect(out.did).toEqual([{ path: 'changes[0]', message: 'replaced "Quiz" 3 times, in 2 texts' }])
+    // A replace that would add more than 1 MiB to the texts is refused, reckoned before it is made.
+    const long = applyChanges({ manifest: {}, content: { t: 'a'.repeat(400_000) } }, kept([{ op: 'replace', old: 'a', new: 'aaaa', all: true }]))
+    expect(long.failed[0]!.message).toBe('would add 1,200,000 characters to the file\'s texts: replace less')
+  })
+
+  it('say each that does not apply, and apply the rest', () => {
+    const out = applyChanges(saved(), kept([
+      { op: 'set', path: 'content.nowhere.x', value: 1 },
+      { op: 'add', path: 'content.question.task.elements[9]', value: {} },
+      { op: 'remove', path: 'content.question.task.elements[3]' },
+      { op: 'replace', path: 'content.question', new: 'x' },
+      { op: 'replace', path: 'h5p.title', old: 'Der', new: 'Die' }
+    ]))
+    expect(out.failed.map((problem) => problem.path)).toEqual(['changes[0]', 'changes[1]', 'changes[2]', 'changes[3]'])
+    expect(out.failed[1]!.message).toBe('content.question.task.elements[9]: the list held 3 as the card gave it, so add at [3] or [-] at most')
+    expect(out.saved.manifest.title).toBe('Die Stickstoffkreislauf')
+    expect(out.applied).toBe(1)
+    // A list's place written with a leading zero is no place: it is said, not taken as another item.
+    const padded = applyChanges(saved(), kept([{ op: 'remove', path: '/content/question/task/elements/01' }]))
+    expect({ applied: padded.applied, failed: padded.failed.length }).toEqual({ applied: 0, failed: 1 })
+  })
+})
+
+describe('what the check finds in changed content', () => {
+  it('is what the file had not: a problem a change made, a file or a library the package does not hold, and a web address', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'h5p-changes-'))
+    const pack = await openPack()
+    try {
+      await buildPackage({ ...META, type: 'H5P.TrueFalse', title: 'Boiling point', params: { question: '<p>Water boils at 100 °C.</p>', correct: 'true' } }, join(dir, 'quiz.h5p'))
+      const file = await readSaved(new File([await readFile(join(dir, 'quiz.h5p'))], 'quiz.h5p'))
+      // Unchanged but for its title: nothing is found.
+      const titled = applyChanges(file, kept([{ op: 'set', path: 'h5p.title', value: 'Boiling' }]))
+      expect(await findingsOf(pack, file, titled.saved, file.names)).toEqual({ checked: true, problems: [], notes: [], libraries: [], links: [], versions: [] })
+      const wrong = applyChanges(file, kept([
+        { op: 'set', path: 'content.correct', value: 'perhaps' },
+        { op: 'set', path: 'content.media', value: { type: { library: 'H5P.MultiChoice 1.16', params: {} } } },
+        { op: 'set', path: 'content.question', value: '<p>See <a href="https://example.org/more">this</a>.</p>' },
+        { op: 'set', path: 'content.image', value: { path: 'images/new.png', mime: 'image/png' } },
+        { op: 'set', path: 'content.video', value: { path: 'https://example.org/new.mp4', mime: 'video/mp4' } }
+      ]))
+      const { checked, problems, libraries, links } = await findingsOf(pack, file, wrong.saved, file.names)
+      expect(checked).toBe(true)
+      expect(problems.map((finding) => finding.path)).toContain('content.correct')
+      expect(problems).toContainEqual({ path: 'content.image.path', message: 'names the file "images/new.png", which the package does not hold: a change cannot add a file' })
+      expect(libraries).toEqual(['H5P.MultiChoice 1.16'])
+      // An address as a file's path is one too.
+      expect(links).toEqual(['https://example.org/more', 'https://example.org/new.mp4'])
+      // A main library the changes name in h5p.json is one too.
+      const switched = { ...file, manifest: { ...file.manifest, mainLibrary: 'H5P.MultiChoice', preloadedDependencies: [{ machineName: 'H5P.MultiChoice', majorVersion: 1, minorVersion: 16 }] } }
+      expect((await findingsOf(pack, file, switched, file.names)).libraries).toEqual(['H5P.MultiChoice 1.16'])
+      // A folder with no version in its name holds its library.
+      expect((await findingsOf(pack, file, wrong.saved, [...file.names, 'H5P.MultiChoice/library.json'])).libraries).toEqual([])
+      // Made for an earlier minor than the pack has: checked at the pack's, and said so.
+      const main = (file.manifest.preloadedDependencies as { machineName: string, majorVersion: number, minorVersion: number }[]).find((each) => each.machineName === 'H5P.TrueFalse')!
+      const earlier = { ...file, manifest: { ...file.manifest, preloadedDependencies: [{ ...main, minorVersion: main.minorVersion - 1 }] } }
+      expect((await findingsOf(pack, earlier, earlier, file.names)).versions).toEqual([`H5P.TrueFalse ${main.majorVersion}.${main.minorVersion - 1}, checked as ${main.majorVersion}.${main.minorVersion}`])
+      // Content of a type the pack has not is not checked, and said so.
+      const other = { ...file, manifest: { ...file.manifest, mainLibrary: 'H5P.Nowhere' } }
+      expect((await findingsOf(pack, other, other, file.names)).checked).toBe(false)
+    } finally {
+      await pack.close()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})

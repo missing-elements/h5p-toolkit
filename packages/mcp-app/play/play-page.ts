@@ -1,11 +1,12 @@
 import '@missing-elements/h5p-offline-player'
-import { buildPackage, openPack, packageFiles, readPackage, SourceError } from '@missing-elements/h5p-author/browser'
+import { buildPackage, changedPackage, openPack, packageFiles, readPackage, readSaved, SourceError } from '@missing-elements/h5p-author/browser'
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { earlier } from '@missing-elements/h5p-libraries/earlier'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { MADE_BEFORE, pinned, type Packs } from './libraries'
-import { baseName, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from './source'
+import { applyChanges, checkChanges, documentOf, findingsOf, type Change, type Saved } from '../lib/changes.mjs'
+import { baseName, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
 // frame. Its rules and the reasons are in design/mcp.md, *The play page*.
@@ -40,6 +41,7 @@ const errorTitle = $('error-title')
 const errorText = $('error-text')
 const fix = $<HTMLAnchorElement>('fix')
 const chatAsk = $<HTMLButtonElement>('ask')
+const rebuild = $<HTMLButtonElement>('rebuild')
 const playerBox = $('player-box')
 const title = $('title')
 const meta = $('meta')
@@ -150,13 +152,35 @@ let failedMeanwhile = false
 
 /** Whether the link names no activity but a package of the person's own to open (`#package`), played and handed to the chat to change. */
 const opening = /^#package(?:[=&]|$)/.test(location.hash)
-/** That package, once here; its source as text, once read back; and why it could not be read. */
+/** That package, once here; its two files as the chat sees them, as text, once read; and why it could not be read. */
 let packaged: File | null = null
 /** Whether the files a source names may be in a package of the person's, which the card said no call carried. */
 let packageMay = false
 let readText = ''
-let readNotes: Problem[] = []
 let unread = ''
+/** The changes h5p_edit's card put in the address (`&changes=`), checked for their form here too:
+ * applied to the person's package as it came, never to one changed before. */
+let changes: Change[] = []
+/** Why the changes the address carried were not applied, said to the chat: they were not read, or did not apply. */
+let changesLost = ''
+const changesRead = opening ? changesFromFragment(location.hash).then((list) => {
+  const checked = list ? checkChanges(list) : null
+  if (checked && !checked.problems.length) changes = checked.changes
+  else if (/[#&]changes=/.test(location.hash)) changesLost = `The card could not read the changes from its address${checked ? `: ${checked.problems.slice(0, 3).map(({ path, message }) => `${path} ${message}`).join('; ')}` : ''}. It plays the file as it came.`
+}) : Promise.resolve()
+/** What the changes made, said to the chat by the card; the number of that saying, awaited, or 0. */
+let report: Record<string, unknown> | null = null
+let telling = 0
+/** Why the changed file does not play, for the report: said once, by the player. */
+let changedStop = ''
+/** A package the page made, which Download saves: its zip, and the name it saves under. */
+type Made = { blob: Blob, name: string }
+/** The changed file, with the file's own libraries, and the one built again with current libraries, once built; which Download saves. */
+let changedFile: Made | null = null
+let rebuiltFile: Made | null = null
+let keptRebuilt = false
+/** Whether a chat took the package's text in its context, with no press: null until it says. */
+let readTold: boolean | null = null
 /** The number of the handing whose answer is awaited, or 0. */
 let handing = 0
 /** The most characters of a source one message to the chat carries: no chat was seen to take more (not probed). */
@@ -797,8 +821,8 @@ function under(text: string): void {
 }
 
 /**
- * The person's package: played as it is, as any package plays here, and read back into its source
- * meanwhile, which the chat is handed on a press. One that cannot be read back plays where it can.
+ * The person's package, its two files read and the card's changes applied, played changed or as it is. The
+ * chat is given the two files as they came, which its changes name places in.
  */
 async function openPackage(file: File): Promise<void> {
   if (packaged) return
@@ -808,21 +832,176 @@ async function openPackage(file: File): Promise<void> {
   clearTimeout(askTimer)
   askTimer = undefined
   about(file.name.replace(/\.h5p$/i, ''), undefined, file.size)
-  busy('Starting the activity…')
-  playerBox.hidden = false
-  player.pack = pack
-  player.file = file
+  await changesRead
+  busy(changes.length ? 'Changing the activity in your browser…' : 'Starting the activity…')
+  let saved: Awaited<ReturnType<typeof readSaved>> | null = null
   try {
-    const read = await readPackage(file, { libraries: await openedPack(CURRENT) })
-    source = read.source
-    readNotes = read.notes
-    readText = JSON.stringify(read.source)
-    about(read.source.title, read.source.type, file.size)
+    saved = await readSaved(file)
   } catch (error) {
     unread = error instanceof Error ? error.message : String(error)
   }
+  let changed: Blob | null = null
+  let applied: ReturnType<typeof applyChanges> | null = null
+  // A file a hostile maker nests deeper than a stack, or zips with an entry twice, throws here: said, not hung.
+  try {
+    if (saved) readText = JSON.stringify(documentOf(saved))
+    if (saved && changes.length) {
+      applied = applyChanges(saved, changes)
+      changed = await changedPackage(file, applied.saved)
+    }
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    if (changes.length) changesLost = `The card could not apply the changes to the file: ${why}. It plays the file as it came.`
+    else unread = why
+    applied = null
+    changed = null
+  }
+  const playing = changed ? new File([changed], file.name, { type: 'application/zip' }) : file
+  if (changes.length && !saved) changesLost = `The card could not read the file's h5p.json and content.json, so no change was applied: ${unread}`
+  playerBox.hidden = false
+  player.pack = pack
+  player.file = playing
+  if (saved) {
+    const now = applied?.saved ?? saved
+    about(now.manifest.title, now.manifest.mainLibrary, playing.size)
+  }
+  if (saved && applied && changed) {
+    changedFile = { blob: changed, name: file.name }
+    keepChanged(changedFile)
+    void reportChanges(saved, applied)
+  } else if (changesLost) {
+    // The chat was told the card applies its changes: it hears they were not.
+    report = { title: saved?.manifest.title ?? file.name, applied: 0, total: changes.length, stopped: changesLost }
+    telling = ++askedId
+    toParent({ type: 'findings', id: telling, ...report })
+  } else if (saved && readText) {
+    // The chat is given the two files at once, in its context, where the chat takes that: no press.
+    // One too long is not, and the chat hears that instead.
+    toParent(readText.length <= HANDED_MOST
+      ? { type: 'read', title: saved.manifest.title, name: file.name, text: readText }
+      : { type: 'read', title: saved.manifest.title, name: file.name, length: readText.length })
+  }
   offerHand()
   notPlaying()
+}
+
+/** A package the page made, which Download saves: the link is of its zip, never of the person's own file. */
+function keepChanged({ blob, name }: Made): void {
+  whole = true
+  kept = new File([blob], name, { type: 'application/zip' })
+  handed = false
+  if (packageUrl) URL.revokeObjectURL(packageUrl)
+  packageUrl = URL.createObjectURL(blob)
+  download.href = packageUrl
+  download.download = name
+  download.hidden = false
+}
+
+/**
+ * What the changes made, checked against the person's file, said to the chat by the card: what did
+ * not apply, and what the check found that the file had not. The person sees how many, not each.
+ */
+async function reportChanges(before: Saved & { names: string[] }, applied: ReturnType<typeof applyChanges>): Promise<void> {
+  let found: Awaited<ReturnType<typeof findingsOf>> = { checked: false, problems: [], notes: [], libraries: [], links: [], versions: [] }
+  try {
+    found = await findingsOf(await openedPack(CURRENT), before, applied.saved, before.names)
+  } catch {
+    // Unchecked, and said so.
+  }
+  report = { title: applied.saved.manifest.title, applied: applied.applied, total: changes.length, failed: applied.failed, did: applied.did, ...found, ...(changedStop ? { stopped: changedStop } : {}) }
+  tellFindings()
+  offerHand()
+}
+
+/** The report said to the chat by the card, again where the changed file stopped after it was said. */
+function tellFindings(): void {
+  if (!report) return
+  telling = ++askedId
+  toParent({ type: 'findings', id: telling, ...report })
+}
+
+/** How many things the chat has to fix, of the report: what did not apply, what H5P would not take, and what stopped it. */
+const toMend = (): number => report ? ((report.failed as unknown[] | undefined)?.length ?? 0) + ((report.problems as unknown[] | undefined)?.length ?? 0) + (report.stopped ? 1 : 0) : 0
+
+/** How the card's telling went: the person sees what was done, what to look at, and whether the chat knows
+ * the rest; one that took no word of the card's gets it as a message, on the person's press. */
+function findingsTold(ok: boolean): void {
+  telling = 0
+  if (!report) return
+  const total = Number(report.total)
+  const done = typeof report.stopped === 'string' && !Number(report.applied)
+    ? 'No change was applied.'
+    : Number(report.applied) === total ? `${total === 1 ? 'The change was' : `All ${total} changes were`} applied.` : `${report.applied} of ${total} changes were applied.`
+  const stop = changedStop ? ` The changed activity does not play here: ${changedStop.replace(/^The changed file does not play: /, '')}` : typeof report.stopped === 'string' && report.stopped ? ` ${report.stopped}` : ''
+  const libraries = (report.libraries as string[] | undefined) ?? []
+  const needs = libraries.length ? ` It needs ${libraries.join(', ')}, which the file lacks: "With current libraries" makes one that holds ${libraries.length === 1 ? 'it' : 'them'}.` : ''
+  const links = (report.links as string[] | undefined) ?? []
+  const linked = links.length ? ` The changes add ${links.length === 1 ? 'a web address' : `${links.length} web addresses`}: ${links.slice(0, 3).join(', ')}${links.length > 3 ? '…' : ''}.` : ''
+  const unchecked = report.checked === false ? ' The changed content could not be checked here.' : ''
+  const mend = toMend()
+  const things = `${mend} thing${mend === 1 ? '' : 's'} to fix`
+  // Nothing to fix, but a note, a library or an address the chat should say: the press still tells it where no word reached it.
+  const more = ['notes', 'libraries', 'links', 'versions'].some((key) => ((report![key] as unknown[] | undefined)?.length ?? 0) > 0)
+  if (!mend) {
+    under(`${done}${stop}${needs}${linked}${unchecked || (typeof report.stopped === 'string' ? '' : ' The check found nothing new.')}`)
+    keepAsk.hidden = ok || !more || !hostAsks
+    keepAsk.disabled = false
+    return
+  }
+  if (ok) return under(`${done}${stop} ${things[0].toUpperCase()}${things.slice(1)}: send the chat a message and it fixes them.${needs}${linked}${unchecked}`)
+  under(`${done}${stop} ${things[0].toUpperCase()}${things.slice(1)}, which the chat does not know of${hostAsks ? '' : ': tell it'}.${needs}${linked}${unchecked}`)
+  keepAsk.hidden = !hostAsks
+  keepAsk.disabled = false
+}
+
+/** The report handed to the chat as a message, on the person's press, where no word of the card's reached it. */
+function askFindings(): void {
+  if (!report || keepAsk.disabled) return
+  keepAsk.disabled = true
+  awaited = ++askedId
+  toParent({ type: 'findings', id: awaited, ...report, ask: true })
+  keepLabel.textContent = 'Telling the chat…'
+}
+
+/**
+ * The changed package built again with this page's libraries, for a site that has those: the
+ * person's choice, since a site with the file's own versions only may refuse a newer one.
+ */
+async function rebuildChanged(): Promise<void> {
+  if (!changedFile || rebuild.disabled) return
+  // Built already: the press goes back and forth between the two, and neither is lost.
+  if (rebuiltFile && keptRebuilt) {
+    keepChanged(changedFile)
+    keptRebuilt = false
+    rebuild.textContent = 'With current libraries'
+    return under('Download saves the changed file with its own libraries, which a site that has them takes.')
+  }
+  if (rebuiltFile) {
+    keepChanged(rebuiltFile)
+    keptRebuilt = true
+    rebuild.textContent = 'With its own libraries'
+    return under(`Download saves the one built with current libraries, ${sized(rebuiltFile.blob.size)}.`)
+  }
+  rebuild.disabled = true
+  under('Building it again with current libraries…')
+  try {
+    const libraries = await openedPack(CURRENT)
+    const own = new File([changedFile.blob], changedFile.name, { type: 'application/zip' })
+    const read = await readPackage(own, { libraries })
+    const result = await buildPackage(read.source, { libraries, files: await packageFiles(own, read.files) })
+    rebuiltFile = { blob: result.blob, name: packageName(String(result.manifest.title ?? '')) }
+    keepChanged(rebuiltFile)
+    keptRebuilt = true
+    rebuild.textContent = 'With its own libraries'
+    // What a source does not carry, said by number: the read leaves out or reads otherwise a few fields.
+    const left = read.notes.length ? ` Building it again left out or changed ${read.notes.length} thing${read.notes.length === 1 ? '' : 's'} of the file.` : ''
+    under(`Built again with current libraries, ${sized(result.blob.size)}: Download saves this one. A site needs H5P core ${result.coreApi.majorVersion}.${result.coreApi.minorVersion} or newer to take it.${left}`)
+  } catch (error) {
+    const said = error instanceof SourceError ? error.message.split('\n').slice(0, 2).join(' ') : error instanceof Error ? error.message : String(error)
+    under(`It could not be built again: ${said}`)
+  } finally {
+    rebuild.disabled = false
+  }
 }
 
 /** What the player said of a package it did not start, until the read says whether it is one. */
@@ -832,12 +1011,26 @@ let stopped: { code?: string, message: string } | null = null
  * package, so an archive the frame could not keep is the browser's trouble, as with one built here. */
 function notPlaying(): void {
   if (!stopped || (!readText && !unread)) return
+  // The changed file: the chat is told, and the person sees why, with no file asked for again.
+  if (changedFile) {
+    const why = stopped.message.trim()
+    changedStop = `The changed file does not play: ${why}`
+    stopped = null
+    if (report) {
+      report.stopped = changedStop
+      tellFindings()
+    }
+    // An end to the loading, with the changed file's download kept, and no file asked for again.
+    errorTitle.textContent = 'The changed activity does not play here'
+    errorText.textContent = why
+    fix.hidden = true
+    return show('error', `The changed activity does not play here. ${why}`)
+  }
   if (!unread && framed && (stopped.code === 'bad-archive' || stopped.code === 'quota')) return elsewhere('kept')
   const why = (unread || stopped.message).trim().replace(/\.?$/, '. ')
   packaged = null
   source = undefined
   readText = unread = ''
-  readNotes = []
   stopped = null
   askPackage(`It does not play here: ${why}`)
 }
@@ -845,9 +1038,19 @@ function notPlaying(): void {
 /** The button that hands the package's source to the chat: there once the package plays and is
  * read, where the parent passes it on. Why the chat cannot change one is said in its place, once. */
 function offerHand(): void {
-  if (!opening || !packaged || !hostAsks || main.dataset.state !== 'ready' || (!readText && !unread)) return
+  if (!opening || !packaged || main.dataset.state !== 'ready' || (!readText && !unread)) return
+  // A changed one: the chat has its changes, and the file they apply to; once the package plays, the
+  // way to a build of current libraries, and what the card's telling said.
+  if (changedFile || changesLost) {
+    hand.hidden = true
+    rebuild.hidden = !changedFile || !report
+    return
+  }
+  if (!hostAsks) return
   const long = readText.length > HANDED_MOST
   hand.hidden = !readText || long
+  // The chat took the text in its context: the press is there only for one that says it has not got it.
+  if (!hand.hidden && readTold && keepBox.hidden) return under('The chat has this activity\'s text: tell it what to change.')
   if (!hand.hidden || !keepBox.hidden) return
   under(long
     ? `The chat cannot change this activity here: its source is ${readText.length.toLocaleString('en-GB')} characters, and one message to the chat carries ${HANDED_MOST.toLocaleString('en-GB')}.`
@@ -859,7 +1062,7 @@ function handSource(): void {
   if (!readText || !packaged || hand.disabled) return
   hand.disabled = true
   handing = ++askedId
-  toParent({ type: 'hand', id: handing, title: title.textContent ?? '', name: packaged.name, text: readText, notes: readNotes.map(({ path, message }) => `${path}: ${message}`).join('\n') })
+  toParent({ type: 'hand', id: handing, title: title.textContent ?? '', name: packaged.name, text: readText })
   under('Handing the activity to the chat…')
 }
 
@@ -870,6 +1073,14 @@ function sourceHanded(ok: boolean): void {
   hand.disabled = false
   hand.hidden = ok
   under(ok ? 'The chat has the activity. Tell it what to change: the changed one comes in its reply.' : 'The chat did not take it: try again once its reply is done.')
+}
+
+/** How the asking with the report went: the chat answers with the activity again. */
+function findingsAsked(ok: boolean): void {
+  awaited = 0
+  keepAsk.hidden = ok
+  keepAsk.disabled = false
+  keepLabel.textContent = ok ? 'The chat was told. The changed activity comes again in its reply.' : 'The chat did not take it: try again once its reply is done.'
 }
 
 /** The package saved in a tab that only saves, and the tab closed later, counting only while seen and
@@ -1131,7 +1342,8 @@ instead.addEventListener('click', () => filesInput.click())
 keepInstead.addEventListener('click', () => filesInput.click())
 chatAsk.addEventListener('click', askChat)
 hand.addEventListener('click', handSource)
-keepAsk.addEventListener('click', askChat)
+keepAsk.addEventListener('click', () => report ? askFindings() : askChat())
+rebuild.addEventListener('click', () => void rebuildChanged())
 // Download: of a preview, fetches the files first; of a package, a link, or the package handed to
 // a parent that saves files, where it is within what that parent saves.
 download.addEventListener('click', (event) => {
@@ -1152,7 +1364,7 @@ download.addEventListener('click', (event) => {
     if (!framed) return
     // Framed, with no parent that saves: the frame may drop the download with nothing said (#114).
     // A tab the parent opens builds the package again and saves it, where a tab builds the same one.
-    if (hostOpens && tabBuilds()) {
+    if (hostOpens && tabBuilds() && !opening) {
       event.preventDefault()
       toParent({ type: 'open', href: savingLink() })
       return saying(`A new tab builds your .h5p and saves it. No tab? ${BY_HAND_TOO}`)
@@ -1285,7 +1497,15 @@ window.addEventListener('message', (event) => {
     if (toFix) offerChat()
     offerHand()
   } else if (message.type === 'handed' && handing && message.id === handing && typeof message.ok === 'boolean') sourceHanded(message.ok)
-  else if (message.type === 'asked' && awaited && message.id === awaited && typeof message.ok === 'boolean') chatAsked(message.ok)
+  else if (message.type === 'asked' && awaited && message.id === awaited && typeof message.ok === 'boolean') {
+    if (report) findingsAsked(message.ok)
+    else chatAsked(message.ok)
+  }
+  else if (message.type === 'told' && telling && message.id === telling && typeof message.ok === 'boolean') findingsTold(message.ok)
+  else if (message.type === 'read-told' && typeof message.ok === 'boolean' && readTold === null) {
+    readTold = message.ok
+    offerHand()
+  }
   else if (message.type === 'saved' && handedId && message.id === handedId && typeof message.ok === 'boolean' && (handed || message.ok)) saveDone(message.ok)
   else if (message.type === 'progress' && amount(message.received) !== null) fetching(typeof message.name === 'string' ? message.name : '', amount(message.received)!, amount(message.total) ?? 0, amount(message.index) || 1, amount(message.count) || 1)
   else if (message.type === 'theme' && (message.theme === 'light' || message.theme === 'dark')) document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!.content = message.theme
