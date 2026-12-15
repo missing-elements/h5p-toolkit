@@ -316,10 +316,26 @@ command is that handler on a port. Its endpoint is `/mcp`.
     text to replace that is not at its path, and is in one text alone, is replaced there and said,
     since a model counts a list's places wrong; a text is found by its words only where a person
     reads it, never in what names a library, a file or a part (`library`, `path`,
-    `subContentId`…), where "Quiz" to "Test" renamed `H5P.Quiz` and `images/Quiz.png`. Each
-    removal is said with its first words, so the model sees which it took. At most 20 changes are
-    found by their words in a call, and a change adds at most 1 MiB to the texts, reckoned before
-    it is made. The package is written again with the two files first and every other entry copied as
+    `subContentId`…), where "Quiz" to "Test" renamed `H5P.Quiz` and `images/Quiz.png`, and only
+    in what the chat is shown (`viewOf`), as "Smith" to "Jones" everywhere renamed the file's author
+    (the review of 2026-12-15). Each removal is said with its first words, so the model sees which
+    it took. Changes are found by their words while a call has walked under 32 MiB of the texts,
+    each text counted 100 characters more: every one in a short file, about 25 in one of 5,000
+    texts, as 20 at most were before. A change adds at most 1 MiB to the texts, reckoned before
+    it is made.
+  - **A change with one reading alone is mended, and said; none other is guessed.** Each failed
+    change waits for the person's next message, and fails again in each later call, as every call
+    applies the whole list to the file as attached; a card that sent the chat a message itself
+    was weighed and left out (the review of 2026-12-15: Claude asks the person first and says to
+    send on their act alone, not on a timer; each copy of a card sends again on a reload). So the
+    page mends what reads one way, each in `did`, which the chat reads: a text written as JSON
+    escapes it, as the chat is shown the file, when only so is it in a text (and `new` read so,
+    unless it would then hold a control character but the line's end, as `\theta` does); an add
+    past a list's end as given, or a set at `[-]` or past it, at its end; and a replace the list
+    says again whose text is gone since from its place, as done, not looked for in another text,
+    where a repeat renamed a second (one whose text a later change put back is done again). A text many places hold, a list's place a removal emptied, and a
+    second removal at one place stay failures: a model that counted the list as changed meant
+    another. The package is written again with the two files first and every other entry copied as
     stored (`changedPackage`, zip.js `appendZip`): its libraries, pictures and videos are the same
     bytes, so it plays on a site of the file's own versions. Download saves it, under its own name.
   - **The check, against the file's own, and the chat told.** `findingsOf`: the author package's

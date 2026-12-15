@@ -156,18 +156,96 @@ describe('the changes applied to a package\'s two files', () => {
   it('say each that does not apply, and apply the rest', () => {
     const out = applyChanges(saved(), kept([
       { op: 'set', path: 'content.nowhere.x', value: 1 },
-      { op: 'add', path: 'content.question.task.elements[9]', value: {} },
+      { op: 'add', path: 'content.l10n[0]', value: {} },
       { op: 'remove', path: 'content.question.task.elements[3]' },
       { op: 'replace', path: 'content.question', new: 'x' },
       { op: 'replace', path: 'h5p.title', old: 'Der', new: 'Die' }
     ]))
     expect(out.failed.map((problem) => problem.path)).toEqual(['changes[0]', 'changes[1]', 'changes[2]', 'changes[3]'])
-    expect(out.failed[1]!.message).toBe('content.question.task.elements[9]: the list held 3 as the card gave it, so add at [3] or [-] at most')
+    expect(out.failed[1]!.message).toBe('content.l10n[0]: what holds it is not a list')
     expect(out.saved.manifest.title).toBe('Die Stickstoffkreislauf')
     expect(out.applied).toBe(1)
     // A list's place written with a leading zero is no place: it is said, not taken as another item.
     const padded = applyChanges(saved(), kept([{ op: 'remove', path: '/content/question/task/elements/01' }]))
     expect({ applied: padded.applied, failed: padded.failed.length }).toEqual({ applied: 0, failed: 1 })
+  })
+})
+
+describe('a change mended where it has one reading alone', () => {
+  it('adds past a list\'s end, or sets there, at its end, and says so', () => {
+    const list = { manifest: {}, content: { list: ['a', 'b', 'c'] } }
+    const out = applyChanges(list, kept([
+      { op: 'add', path: 'content.list[9]', value: 'D' },
+      { op: 'set', path: 'content.list[-]', value: 'E' },
+      { op: 'set', path: 'content.list[3]', value: 'F' },
+      { op: 'remove', path: 'content.list[1]' },
+      // A place a removal emptied is not past the end: which was meant is not known.
+      { op: 'set', path: 'content.list[1]', value: 'B' }
+    ]))
+    expect(out.saved.content.list).toEqual(['a', 'c', 'D', 'E', 'F'])
+    expect(out.did.slice(0, 3)).toEqual([
+      { path: 'changes[0]', message: 'content.list[9] is past the list\'s end as the card gave it: added at its end' },
+      { path: 'changes[1]', message: 'content.list[-] is past the list\'s end as the card gave it: added at its end' },
+      { path: 'changes[2]', message: 'content.list[3] is past the list\'s end as the card gave it: added at its end' }
+    ])
+    expect(out.failed).toEqual([{ path: 'changes[4]', message: 'content.list[1]: the list has no such place; add puts a new one in a list' }])
+  })
+
+  it('reads a text written as JSON escapes it as it reads, new too, and refuses one new it cannot read so', () => {
+    const out = applyChanges(saved(), kept([
+      { op: 'replace', path: 'content.question.task.dropZones[0].label', old: '<div>01</div>\\n', new: '<div>\\"01\\"</div>\\n' },
+      { op: 'replace', path: 'content.question.task.dropZones[2].label', old: '<div>02</div>\\n', new: '<div>"02"</div>\n' }
+    ]))
+    const zones = (out.saved.content.question as any).task.dropZones
+    expect(zones[0].label).toBe('<div>"01"</div>\n')
+    expect(zones[2].label).toBe('<div>"02"</div>\n')
+    expect(out.did).toEqual([
+      { path: 'changes[0]', message: '"<div>01</div>\\\\n" is written as JSON escapes it: read as the text reads, and new so' },
+      { path: 'changes[1]', message: '"<div>02</div>\\\\n" is written as JSON escapes it: read as the text reads, and new so' }
+    ])
+    // \theta in new, as LaTeX writes it, would read as a tab: new is not read so, and the change is said.
+    const latex = applyChanges(saved(), kept([{ op: 'replace', path: 'content.question.task.dropZones[0].label', old: '<div>01</div>\\n', new: '<div>\\theta</div>\\n' }]))
+    expect(latex.failed).toEqual([{ path: 'changes[0]', message: '"<div>01</div>\\\\n" is in no text of the file (write old and new as the text reads, " and a new line, not as JSON escapes them)' }])
+    expect(latex.saved.content).toEqual(saved().content)
+  })
+
+  it('takes a replace a list says twice as done, as a list of every change so far may, and does one whose text is back', () => {
+    const twice = { op: 'replace', path: 'h5p.title', old: 'Stickstoff', new: 'Stick' }
+    const out = applyChanges(saved(), kept([twice, { op: 'replace', path: 'content.l10n.checkAnswer', new: 'Prüfen' }, twice]))
+    expect(out.saved.manifest.title).toBe('Der Stickkreislauf')
+    expect({ applied: out.applied, failed: out.failed }).toEqual({ applied: 3, failed: [] })
+    expect(out.did).toEqual([{ path: 'changes[2]', message: 'is changes[0] again, which is done: nothing more changed' }])
+    // Undone by a later change and asked again: its text is there, so it is done again.
+    const back = applyChanges(saved(), kept([
+      { op: 'replace', path: 'h5p.title', old: 'Der', new: 'Die' },
+      { op: 'replace', path: 'h5p.title', old: 'Die', new: 'Der' },
+      { op: 'replace', path: 'h5p.title', old: 'Der', new: 'Die' }
+    ]))
+    expect({ title: back.saved.manifest.title, did: back.did, failed: back.failed }).toEqual({ title: 'Die Stickstoffkreislauf', did: [], failed: [] })
+  })
+
+  it('finds a text by its words only in what the chat is shown, never in the people, notes and licence it is not', () => {
+    const named = {
+      manifest: { title: 'Mrs Smith\'s quiz', authors: [{ name: 'Smith', role: 'Author' }], authorComments: 'Smith wrote it', changes: [{ log: 'Smith' }] },
+      content: { text: 'Ask Smith', image: { copyright: { author: 'Smith' } }, metadata: { title: 'Smith', authors: [{ name: 'Smith' }] } }
+    }
+    const out = applyChanges(named, kept([{ op: 'replace', old: 'Smith', new: 'Jones', all: true }]))
+    expect(out.saved).toEqual({
+      manifest: { ...named.manifest, title: 'Mrs Jones\'s quiz' },
+      content: { text: 'Ask Jones', image: { copyright: { author: 'Smith' } }, metadata: { title: 'Jones', authors: [{ name: 'Smith' }] } }
+    })
+    // By its path, such a field is changed as asked.
+    expect(applyChanges(named, kept([{ op: 'replace', path: 'h5p.authors[0].name', old: 'Smith', new: 'Jones' }])).saved.manifest.authors).toEqual([{ name: 'Jones', role: 'Author' }])
+  })
+
+  it('finds each change by its words in a short file, and refuses those past what a long one takes', () => {
+    const short = { manifest: {}, content: { items: Array.from({ length: 40 }, (_, i) => `item ${i}.`) } }
+    const out = applyChanges(short, kept(Array.from({ length: 40 }, (_, i) => ({ op: 'replace', old: `item ${i}.`, new: `Item ${i}!`, all: true }))))
+    expect({ applied: out.applied, failed: out.failed }).toEqual({ applied: 40, failed: [] })
+    const long = { manifest: {}, content: { text: `${'a'.repeat(8_000_000)} b c d e f g` } }
+    const cut = applyChanges(long, kept(['b', 'c', 'd', 'e', 'f', 'g'].map((old) => ({ op: 'replace', old, new: old.toUpperCase(), all: true }))))
+    expect(cut.applied).toBe(5)
+    expect(cut.failed).toEqual([{ path: 'changes[5]', message: 'is one of more changes found by their words alone than a file this long takes: give each a path' }])
   })
 })
 
