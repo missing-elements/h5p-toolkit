@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { buildPackage } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
 import * as verify from '@missing-elements/h5p-verify'
-import type { Browser } from 'playwright-core'
+import type { Browser, Frame } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mp4 } from '../../author/tests/helpers/mp4'
 import { exportedAs } from '../../author/tests/helpers/repack'
@@ -32,6 +32,17 @@ const asked: string[] = []
 /** The two files the chat is given of a package the store holds, as saved: `{ h5p, content }`. */
 const savedOf = async (name: string) => {
   const { manifest, content } = await readSaved(new File([Buffer.from(HELD[name]!)], name))
+  return { h5p: manifest, content }
+}
+/** The two files of what the page's Download saves, read from its own address in the frame. */
+const savedOfDownload = async (frame: Frame) => {
+  const base64 = await frame.evaluate(`(async () => {
+    const bytes = new Uint8Array(await (await fetch(document.querySelector('#download').href)).arrayBuffer())
+    let text = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    return btoa(text)
+  })()`) as string
+  const { manifest, content } = await readSaved(new File([Buffer.from(base64, 'base64')], 'changed.h5p'))
   return { h5p: manifest, content }
 }
 /** The changes h5p_edit's card puts in the page's address. */
@@ -234,6 +245,10 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
           // Image Hotspots 1.10's colour, moved by the library's own step, in the page, under its policy.
           await expect.poll(() => played.textContent('#keep-label'), { timeout: 60_000 }).toMatch(/^Built again with current libraries, \d+ kB: Download saves this one\. A site needs H5P core 1\.\d+ or newer to take it\.( Building it again left out or changed \d+ things? of the file\.)?$/)
           expect(await played.getAttribute('#download', 'download')).toBe('changed.h5p')
+          const rebuilt = await savedOfDownload(played)
+          expect(rebuilt.h5p.title).toBe('Changed')
+          expect(rebuilt.content).toMatchObject({ globalColor: '#123456' })
+          expect(rebuilt.content).not.toHaveProperty('color')
           // Neither file is lost: the press goes back to the one with the file's own libraries, and forth.
           expect(await played.textContent('#rebuild')).toBe('With its own libraries')
           await played.click('#rebuild')
@@ -264,7 +279,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       // Not given as a file to change from here: the chat's changes did not come.
       expect(heard.some((message) => message.type === 'read')).toBe(false)
       await expect.poll(() => played.textContent('#title')).toBe('One picture')
-      await expect.poll(() => played.textContent('#keep-label')).toMatch(/^No change was applied\. 1 thing to fix: send the chat a message and it fixes them\.$/)
+      await expect.poll(() => played.textContent('#keep-label')).toBe('No change was applied. The card could not read the changes from its address. It plays the file as it came. 1 thing to fix: send the chat a message and it fixes them.')
       expect(await played.isHidden('#hand')).toBe(true)
       expect(await played.isHidden('#rebuild')).toBe(true)
     } finally {
@@ -287,6 +302,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
 
   it('says a changed file that does not play, to the chat and the person, with its download kept and no file asked for again', async () => {
     const page = await browser.newPage()
+    asked.length = 0
     try {
       chatPage = packageCard(changesLink([{ op: 'set', path: 'h5p.mainLibrary', value: 'H5P.Nowhere' }]), 'rivers.h5p')
       await page.goto(CHAT)
@@ -299,6 +315,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       const report = (await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'findings').at(-1)!
       expect(report.stopped).toMatch(/^The changed file does not play: /)
       expect((await page.evaluate('window.heard') as Heard[]).some((message) => message.state === 'asking')).toBe(false)
+      expect(asked).toEqual(['/store/rivers.h5p'])
     } finally {
       await page.close()
     }
@@ -336,6 +353,14 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         await played.waitForSelector('#hand:not([hidden])', { timeout: 90_000 })
         const read = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'read')!
         expect(JSON.parse(read.text!)).toEqual(await savedOf(held))
+        // Its changes, written against that text, apply to the file as it came, which then plays.
+        chatPage = packageCard(changesLink([{ op: 'set', path: 'h5p.title', value: 'Changed' }]), held)
+        await page.goto(CHAT)
+        await page.waitForFunction('window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
+        const report = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
+        expect({ applied: report.applied, total: report.total, failed: report.failed, stopped: report.stopped }).toEqual({ applied: 1, total: 1, failed: [], stopped: undefined })
+        const changed = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+        expect((await savedOfDownload(changed)).h5p.title).toBe('Changed')
       } finally {
         await page.close()
       }

@@ -121,7 +121,10 @@ describe('the app server', () => {
     expect(Object.keys(edit.inputSchema.properties ?? {})).toEqual(['package', 'changes'])
     expect(edit.inputSchema.required).toBeUndefined()
     expect(edit.inputSchema.properties?.package).toMatchObject({ type: 'object', required: ['download_url', 'file_id'], additionalProperties: false })
-    expect(edit.inputSchema.properties?.changes).toMatchObject({ type: 'array', items: { properties: { op: { enum: ['replace', 'set', 'add', 'remove'] } }, required: ['op'] } })
+    const change = (edit.inputSchema.properties?.changes as any)?.items
+    expect(edit.inputSchema.properties?.changes).toMatchObject({ type: 'array', items: { type: 'object', required: ['op'] } })
+    expect(Object.keys(change.properties)).toEqual(['op', 'path', 'old', 'new', 'all', 'value'])
+    expect(change.properties).toMatchObject({ op: { type: 'string', enum: ['replace', 'set', 'add', 'remove'] }, path: { type: 'string' }, old: { type: 'string' }, new: { type: 'string' }, all: { type: 'boolean' }, value: {} })
     expect(edit._meta).toMatchObject({ 'openai/fileParams': ['package'], 'openai/outputTemplate': play._meta!['openai/outputTemplate'] })
     expect(edit.annotations).toEqual(play.annotations)
     expect(client.getInstructions()).toContain('call h5p_edit with it as package')
@@ -362,7 +365,10 @@ describe('the app server', () => {
     expect(none._meta?.['h5p/package']).toBeUndefined()
     expect(none.structuredContent).toBeUndefined()
     // An empty list is no change, nor is null, as a model writes a field it leaves out: the package is opened.
-    expect((await call('h5p_edit', { package: reference, changes: [] }))._meta?.['h5p/changes']).toBeUndefined()
+    const emptied = await call('h5p_edit', { package: reference, changes: [] })
+    expect(emptied.isError).toBeFalsy()
+    expect(emptied._meta).toMatchObject({ 'h5p/edit': true, 'h5p/open': true })
+    expect(emptied._meta?.['h5p/changes']).toBeUndefined()
     const nulled = await call('h5p_edit', { package: reference, changes: null })
     expect(nulled.isError).toBeFalsy()
     expect(nulled._meta?.['h5p/changes']).toBeUndefined()

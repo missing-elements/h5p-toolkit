@@ -195,7 +195,7 @@ function changing(saved) {
   }
   /** A place in a list as the chat counts it, where that item is now; -1 where it is not there. @param {unknown[]} list @param {Key} key */
   const now = (list, key) => {
-    const at = typeof key === 'number' ? key : typeof key === 'string' && /^\d+$/.test(key) ? Number(key) : NaN
+    const at = typeof key === 'number' ? key : typeof key === 'string' && /^(?:0|[1-9]\d*)$/.test(key) ? Number(key) : NaN
     return Number.isInteger(at) ? originOf(list).indexOf(at) : -1
   }
   return {
@@ -519,8 +519,8 @@ export async function findingsOf(pack, before, after, names) {
   // with no version in its name holds its library at whatever version, which only its library.json says.
   const folders = new Set(names.map((name) => /^([^/]+)-(\d+\.\d+)\/library\.json$/.exec(name)).filter((match) => match !== null).map((match) => `${match[1]} ${match[2]}`))
   const bare = new Set(names.map((name) => /^([^/-]+)\/library\.json$/.exec(name)?.[1]).filter((name) => name !== undefined))
-  const named = new Set(librariesIn(before.content))
-  const libraries = [...new Set(librariesIn(after.content))].filter((library) => !folders.has(library) && !bare.has(library.split(' ')[0]) && !named.has(library))
+  const named = new Set([mainOf(before.manifest), ...librariesIn(before.content)])
+  const libraries = [...new Set([mainOf(after.manifest), ...librariesIn(after.content)])].filter((library) => library !== null).filter((library) => !folders.has(library) && !bare.has(library.split(' ')[0]) && !named.has(library))
   const linked = linksIn(before)
   const links = [...linksIn(after)].filter((link) => !linked.has(link))
   return { checked: now !== null, problems: alike(problems), notes: alike(notes), libraries, links, versions: now?.versions ?? [] }

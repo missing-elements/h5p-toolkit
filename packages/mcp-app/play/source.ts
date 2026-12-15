@@ -67,6 +67,7 @@ export async function changesFromFragment(hash: string): Promise<unknown[] | nul
   if (base64.length > Math.ceil(PARSED_MAX_SIZE / 3) * 4) return null
   try {
     const bytes = Uint8Array.from(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4)), (char) => char.charCodeAt(0))
+    if (bytes.length > PARSED_MAX_SIZE) return null
     // A list, where a source is an object: plain JSON starts with its bracket, and deflate seldom does.
     const plain = new TextDecoder().decode(bytes)
     const text = /^\s*\[/.test(plain) ? plain : await textUpTo(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')), PARSED_MAX_SIZE)

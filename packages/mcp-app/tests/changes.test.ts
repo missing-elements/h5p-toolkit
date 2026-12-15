@@ -165,6 +165,9 @@ describe('the changes applied to a package\'s two files', () => {
     expect(out.failed[1]!.message).toBe('content.question.task.elements[9]: the list held 3 as the card gave it, so add at [3] or [-] at most')
     expect(out.saved.manifest.title).toBe('Die Stickstoffkreislauf')
     expect(out.applied).toBe(1)
+    // A list's place written with a leading zero is no place: it is said, not taken as another item.
+    const padded = applyChanges(saved(), kept([{ op: 'remove', path: '/content/question/task/elements/01' }]))
+    expect({ applied: padded.applied, failed: padded.failed.length }).toEqual({ applied: 0, failed: 1 })
   })
 })
 
@@ -192,6 +195,9 @@ describe('what the check finds in changed content', () => {
       expect(libraries).toEqual(['H5P.MultiChoice 1.16'])
       // An address as a file's path is one too.
       expect(links).toEqual(['https://example.org/more', 'https://example.org/new.mp4'])
+      // A main library the changes name in h5p.json is one too.
+      const switched = { ...file, manifest: { ...file.manifest, mainLibrary: 'H5P.MultiChoice', preloadedDependencies: [{ machineName: 'H5P.MultiChoice', majorVersion: 1, minorVersion: 16 }] } }
+      expect((await findingsOf(pack, file, switched, file.names)).libraries).toEqual(['H5P.MultiChoice 1.16'])
       // A folder with no version in its name holds its library.
       expect((await findingsOf(pack, file, wrong.saved, [...file.names, 'H5P.MultiChoice/library.json'])).libraries).toEqual([])
       // Made for an earlier minor than the pack has: checked at the pack's, and said so.

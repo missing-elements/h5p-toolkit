@@ -277,12 +277,13 @@ command is that handler on a port. Its endpoint is `/mcp`.
     `remove` (path). A path is `content.a.b[2].c` or `h5p.title`, a JSON Pointer, or a check's
     `params.…` (`lib/changes.mjs`). The server checks their form alone (`checkChanges`), refuses
     each wrong one by its place in the list (ten said, and how many more), and hands them to the
-    card (`_meta['h5p/changes']`); a field given as null is one left out, as models write an
-    optional one. A call holds at most 200 changes and 256 KB written out, a value nests at most 32
-    deep, and no key reaches a prototype: what a hijacked call carries is bounded, and the page,
-    which checks them again, never throws on one.
-    which puts them in the page's address (`#package&changes=`). Each call carries them all, applied
-    to the file as attached, so a card drawn again plays the same, and the server holds nothing.
+    card (`_meta['h5p/changes']`); an optional field given as null is one left out, as models write
+    one, while a `set` or `add` with a null value is refused as having none. A call holds at most
+    200 changes and 256 KB written out, a value nests at most 32 deep, and no key reaches a
+    prototype: what a hijacked call carries is bounded, and the page, which checks them again,
+    never throws on one. The card puts them in the page's address (`#package&changes=`). Each call
+    carries them all, applied to the file as attached, so a card drawn again plays the same, and
+    the server holds nothing.
   - **Why changes, and not the whole source.** In ChatGPT (2026-12-15, 0.6.1), a Drag and Drop's
     source of 32,691 characters came through from the card, and the second call, the whole source
     written back, never came; with another file the model wrote the activity anew and said the

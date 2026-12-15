@@ -932,7 +932,7 @@ function findingsTold(ok: boolean): void {
   const done = typeof report.stopped === 'string' && !Number(report.applied)
     ? 'No change was applied.'
     : Number(report.applied) === total ? `${total === 1 ? 'The change was' : `All ${total} changes were`} applied.` : `${report.applied} of ${total} changes were applied.`
-  const stop = changedStop ? ` The changed activity does not play here: ${changedStop.replace(/^The changed file does not play: /, '')}` : ''
+  const stop = changedStop ? ` The changed activity does not play here: ${changedStop.replace(/^The changed file does not play: /, '')}` : typeof report.stopped === 'string' && report.stopped ? ` ${report.stopped}` : ''
   const libraries = (report.libraries as string[] | undefined) ?? []
   const needs = libraries.length ? ` It needs ${libraries.join(', ')}, which the file lacks: "With current libraries" makes one that holds ${libraries.length === 1 ? 'it' : 'them'}.` : ''
   const links = (report.links as string[] | undefined) ?? []
