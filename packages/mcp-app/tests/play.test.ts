@@ -272,6 +272,38 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
     }
   })
 
+  it('keeps the press that tells the chat where no word reached it and the report has only what to say, as an address', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = packageCard(changesLink([{ op: 'set', path: 'h5p.title', value: 'See https://example.org/more' }]), 'rivers.h5p', false)
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await expect.poll(() => played.textContent('#keep-label'), { timeout: 90_000 }).toBe('The change was applied. The changes add a web address: https://example.org/more. The check found nothing new.')
+      expect(await played.isVisible('#keep-ask')).toBe(true)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('says a changed file that does not play, to the chat and the person, with its download kept and no file asked for again', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = packageCard(changesLink([{ op: 'set', path: 'h5p.mainLibrary', value: 'H5P.Nowhere' }]), 'rivers.h5p')
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.waitForSelector('main[data-state="error"]', { timeout: 90_000 })
+      expect(await played.textContent('#error-title')).toBe('The changed activity does not play here')
+      expect(await played.isHidden('#loader')).toBe(true)
+      expect(await played.isVisible('#download')).toBe(true)
+      await page.waitForFunction('window.heard.some((message) => message.type === "findings" && message.stopped)', undefined, { timeout: 30_000 })
+      const report = (await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'findings').at(-1)!
+      expect(report.stopped).toMatch(/^The changed file does not play: /)
+      expect((await page.evaluate('window.heard') as Heard[]).some((message) => message.state === 'asking')).toBe(false)
+    } finally {
+      await page.close()
+    }
+  })
+
   it('asks the person for the package where the chat gives none, and plays the one chosen; in a tab too, with no chat to hand it to', async () => {
     for (const framed of [true, false]) {
       const page = await browser.newPage()

@@ -84,13 +84,15 @@ export function pathOf(path) {
 }
 
 /**
- * A path written back as the chat reads it, `content.a.b[3].c`, and as `pathOf` reads it again:
- * a field whose name a dot path cannot hold, in brackets.
+ * A path written back as the chat reads it, `content.a.b[3].c`, and as `pathOf` reads it again: a name a
+ * dot path cannot hold in brackets, and one with a quote, which brackets cannot hold, as a JSON Pointer.
  * @param {Key[]} keys
  */
-export const pathText = (keys) => keys.map((key, i) => typeof key === 'number' || key === '-'
-  ? `[${key}]`
-  : !key || /[.[\]"']/.test(key) ? `["${key}"]` : i ? `.${key}` : key).join('')
+export const pathText = (keys) => keys.some((key) => typeof key === 'string' && /["']/.test(key))
+  ? keys.map((key) => `/${String(key).replace(/~/g, '~0').replace(/\//g, '~1')}`).join('')
+  : keys.map((key, i) => typeof key === 'number' || key === '-'
+    ? `[${key}]`
+    : !key || /[.[\]]/.test(key) ? `["${key}"]` : i ? `.${key}` : key).join('')
 
 /**
  * A check's path, `params.…` of the content as saved, as the document's: `content.…`; a field of
@@ -180,10 +182,15 @@ function changing(saved) {
   const document = structuredClone({ h5p: saved.manifest, content: saved.content })
   /** @type {WeakMap<unknown[], number[]>} */
   const origins = new WeakMap()
+  /** How long each list was as the chat was given it, which a removal does not shorten. @type {WeakMap<unknown[], number>} */
+  const lengths = new WeakMap()
   /** @param {unknown[]} list */
   const originOf = (list) => {
     let origin = origins.get(list)
-    if (!origin) origins.set(list, origin = list.map((_, i) => i))
+    if (!origin) {
+      origins.set(list, origin = list.map((_, i) => i))
+      lengths.set(list, list.length)
+    }
     return origin
   }
   /** A place in a list as the chat counts it, where that item is now; -1 where it is not there. @param {unknown[]} list @param {Key} key */
@@ -250,7 +257,7 @@ function changing(saved) {
      */
     add(list, key, value) {
       const origin = originOf(list)
-      const length = origin.reduce((most, place) => Math.max(most, place + 1), 0)
+      const length = lengths.get(list) ?? list.length
       const k = key === '-' ? Infinity : Number(key)
       if (k !== Infinity && k > length) return length
       const at = origin.findIndex((place) => place >= k)
@@ -462,9 +469,11 @@ function filesIn(value, keys) {
   return [...own, ...Object.entries(value).flatMap(([key, each]) => filesIn(each, [...keys, key]))]
 }
 
-/** The web addresses in a document's texts and files, each once. @param {Saved} saved */
-const linksIn = (saved) => new Set([...textsIn(saved.content, []), ...textsIn(saved.manifest, []), ...filesIn(saved.content, []).map(({ path }) => ({ text: path }))]
-  .flatMap(({ text }) => text.match(/\bhttps?:\/\/[^\s"'<>)\]]+/gi) ?? []))
+/** Every text in a value, what names a file or a library too. @param {unknown} value @returns {string[]} */
+const allTexts = (value) => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(allTexts) : isObject(value) ? Object.values(value).flatMap(allTexts) : []
+
+/** The web addresses in a document, each once: in its texts, and as a file's path. @param {Saved} saved */
+const linksIn = (saved) => new Set([...allTexts(saved.content), ...allTexts(saved.manifest)].flatMap((text) => text.match(/\bhttps?:\/\/[^\s"'<>)\]]+/gi) ?? []))
 
 /**
  * What the changed content has that the file had not, by the author package's check of saved content, with
@@ -473,10 +482,10 @@ const linksIn = (saved) => new Set([...textsIn(saved.content, []), ...textsIn(sa
  * @param {Saved} before the file's own
  * @param {Saved} after with the changes
  * @param {string[]} names the file's entries
- * @returns {Promise<{ checked: boolean, problems: Problem[], notes: Problem[], libraries: string[], links: string[] }>}
+ * @returns {Promise<{ checked: boolean, problems: Problem[], notes: Problem[], libraries: string[], links: string[], versions: string[] }>}
  */
 export async function findingsOf(pack, before, after, names) {
-  /** @param {Saved} saved @returns {Promise<{ problems: Problem[], notes: Problem[] } | null>} */
+  /** @param {Saved} saved @returns {Promise<{ problems: Problem[], notes: Problem[], versions: string[] } | null>} */
   const check = async (saved) => {
     const type = mainOf(saved.manifest)
     if (!type) return null
@@ -484,7 +493,14 @@ export async function findingsOf(pack, before, after, names) {
     try {
       const libraries = await loadLibraries(pack, { type, language: String(tags[0] ?? 'en'), params: saved.content })
       const { problems, notes } = checkContent(libraries, { type, params: saved.content })
-      return { problems, notes }
+      // Each library checked at another minor than the file's: a field that minor does not name goes unchecked.
+      const loaded = [...libraries.entries.values()].map(({ library }) => library)
+      const versions = [type, ...librariesIn(saved.content)].flatMap((named) => {
+        const [, name, major, minor] = /^(\S+) (\d+)\.(\d+)$/.exec(named) ?? []
+        const at = loaded.find((library) => library.machineName === name && library.majorVersion === Number(major))
+        return at && at.minorVersion !== Number(minor) ? [`${named}, checked as ${major}.${at.minorVersion}`] : []
+      })
+      return { problems, notes, versions: [...new Set(versions)] }
     } catch {
       return null
     }
@@ -499,13 +515,15 @@ export async function findingsOf(pack, before, after, names) {
   for (const { keys, path } of filesIn(after.content, ['content'])) {
     if (!held.has(`content/${path}`) && !had.has(path)) problems.push({ path: pathText(keys), message: `names the file ${quote(path)}, which the package does not hold: a change cannot add a file` })
   }
-  // A library the content names now that the file does not hold: it plays here, with the pack's.
+  // A library the content names now that the file does not hold: it plays here, with the pack's. A folder
+  // with no version in its name holds its library at whatever version, which only its library.json says.
   const folders = new Set(names.map((name) => /^([^/]+)-(\d+\.\d+)\/library\.json$/.exec(name)).filter((match) => match !== null).map((match) => `${match[1]} ${match[2]}`))
+  const bare = new Set(names.map((name) => /^([^/-]+)\/library\.json$/.exec(name)?.[1]).filter((name) => name !== undefined))
   const named = new Set(librariesIn(before.content))
-  const libraries = [...new Set(librariesIn(after.content))].filter((library) => !folders.has(library) && !named.has(library))
+  const libraries = [...new Set(librariesIn(after.content))].filter((library) => !folders.has(library) && !bare.has(library.split(' ')[0]) && !named.has(library))
   const linked = linksIn(before)
   const links = [...linksIn(after)].filter((link) => !linked.has(link))
-  return { checked: now !== null, problems: alike(problems), notes: alike(notes), libraries, links }
+  return { checked: now !== null, problems: alike(problems), notes: alike(notes), libraries, links, versions: now?.versions ?? [] }
 }
 
 /**

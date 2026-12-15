@@ -262,15 +262,19 @@ $('link-copy').addEventListener('click', async () => {
 let attachments = []
 // The package h5p_edit was called with, the same way, and the changes the server checked the form of.
 let packaged = null
+// A saved reply of h5p_edit before 0.7, a whole source with the person's package: the files it names are in that package.
+let fromPackage = false
+let gavePackage = false
 function fromResult(meta, output) {
   madeWithFrom(meta)
   const given = meta?.['h5p/package'] ?? output?.package
   const id = given?.file_id ?? given?.fileId
   if (!packaged && typeof id === 'string') packaged = { id, name: given.file_name ?? given.fileName, mime: given.mime_type }
   const listed = meta?.['h5p/changes'] ?? output?.changes
-  if (!changes.length && Array.isArray(listed)) changes = listed.slice(0, 500)
+  if (!changes.length && Array.isArray(listed)) changes = listed.slice(0, 200)
   // The source, where no input came: a reply drawn with its result alone plays all the same (#276).
   const source = meta?.['h5p/source']
+  if ((meta?.['h5p/edit'] === true || output?.edit === true) && source && typeof source === 'object') fromPackage = true
   if (!shown && source && typeof source === 'object') void show({ source })
   else if (!shown && (meta?.['h5p/open'] === true || output?.open === true)) openPackage()
   if (!attachments.length) {
@@ -323,8 +327,13 @@ function matched(names) {
 // page plays or fetches from. The card fetches none: its policy names no site to ask.
 let needed = null
 async function answer() {
-  if (!attachments.length || !needed?.length) return
+  if ((!attachments.length && !fromPackage) || !needed?.length) return
   await give(matched(needed))
+  if (!fromPackage || gavePackage || !needed.some((name) => !byName.has(name))) return
+  // What no attachment is for is in the package, given once; where none came, the page asks the person for it too.
+  gavePackage = true
+  if (packaged) await givePackage()
+  else toPage({ type: 'no-package' })
 }
 // The package's address, asked of the chat as a file's is: or that none came with the call.
 async function givePackage() {
@@ -505,7 +514,7 @@ const listed = (problems) => {
   return all.length > LISTED_MOST ? [...all.slice(0, LISTED_MOST), `- and ${all.length - LISTED_MOST} more like these`] : all
 }
 const texts = (list) => (Array.isArray(list) ? list : []).filter((each) => typeof each === 'string').slice(0, LISTED_MOST).map((each) => each.slice(0, 200))
-function findingsWords({ title, applied, total, failed, did, problems, notes, libraries, links, checked, stopped }) {
+function findingsWords({ title, applied, total, failed, did, problems, notes, libraries, links, versions, checked, stopped }) {
   const count = Number(total) || 0
   const head = `The card applied ${Number(applied) || 0} of the ${count} changes of your last h5p_edit call to ${namedIn(title)} in the browser (changes counted from 0, as in your list).`
   const fix = [...listed(failed), ...listed(problems)]
@@ -520,6 +529,7 @@ function findingsWords({ title, applied, total, failed, did, problems, notes, li
   for (const library of texts(libraries)) info.push(`- The changes use ${library}, which the file does not hold. It plays here, but the Download holds only the file's own libraries, so a site without ${library} refuses it; the card's button "With current libraries" makes one that holds it. Say so to the person.`)
   const addresses = texts(links)
   if (addresses.length) info.push(`- The changes add these web addresses, which the activity loads or links as it plays: ${addresses.join(', ')}. Name them to the person.`)
+  for (const version of texts(versions)) info.push(`- The file is made for ${version}: a field the newer one does not name was not checked.`)
   if (checked === false) info.push('- The changed content could not be checked here.')
   if (info.length) lines.push('No fix, only for your reply:', ...info)
   if (!fix.length && !stopped && !check.length && checked !== false) lines.push('The check of the changed content found nothing the file had not.')

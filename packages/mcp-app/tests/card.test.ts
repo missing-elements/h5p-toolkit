@@ -157,6 +157,9 @@ addEventListener('message', (event) => {
     else if (input === 'open') { say('ui/notifications/tool-input', { arguments: { package: { download_url: 'https://files.example/never', file_id: 'file_pkg' } } }); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The package opens in the card' }], _meta: { 'h5p/edit': true, 'h5p/open': true, 'h5p/package': ${inScript(PACKAGE)} } }) }
     else if (input === 'opennone') { say('ui/notifications/tool-input', { arguments: {} }); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The package opens in the card' }], _meta: { 'h5p/edit': true, 'h5p/open': true } }) }
     else if (input === 'changed') { say('ui/notifications/tool-input', { arguments: { package: { download_url: 'https://files.example/never', file_id: 'file_pkg' }, changes: ${inScript(CHANGES)} } }); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The card applies the changes' }], _meta: { 'h5p/edit': true, 'h5p/open': true, 'h5p/package': ${inScript(PACKAGE)}, 'h5p/changes': ${inScript(CHANGES)} } }) }
+    // A reply of h5p_edit before 0.7, kept in a chat: a whole source, with the package its files are in, or none.
+    else if (input === 'edited') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/edit': true, 'h5p/package': ${inScript(PACKAGE)}, 'h5p/files': ${inScript(attachedNow)} } }) }
+    else if (input === 'editednone') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/edit': true, 'h5p/files': ${inScript(attachedNow)} } }) }
     else if (input === 'attached') { whole(); say('ui/notifications/tool-result', { content: [{ type: 'text', text: 'The activity is checked' }], _meta: { 'h5p/source': ${inScript(SOURCE)}, 'h5p/files': ${inScript(attachedNow)} } }) }
   }
   else if (message.method === 'ui/open-link') { window.asked.push(message.params.url); answer(${url.searchParams.get('answer') === 'no' ? "{ error: { code: -32000, message: 'no' } }" : '{ result: {} }'}) }
@@ -547,6 +550,7 @@ describe('the card, with a package of the person\'s to change (h5p_edit)', () =>
       notes: [{ path: 'content.question.task.dropZones[20].correctElements', message: 'names element 34, which is not there' }],
       libraries: ['H5P.MultiChoice 1.16'],
       links: ['https://example.org/more'],
+      versions: ['H5P.DragQuestion 1.13, checked as 1.14'],
       checked: true
     }
     // What to fix first, with what to do; then the likely mistakes; then what is only for the reply.
@@ -561,7 +565,8 @@ describe('the card, with a package of the person\'s to change (h5p_edit)', () =>
       'No fix, only for your reply:',
       '- changes[0] removed content.question.task.dropZones[34], which held "35"',
       '- The changes use H5P.MultiChoice 1.16, which the file does not hold. It plays here, but the Download holds only the file\'s own libraries, so a site without H5P.MultiChoice 1.16 refuses it; the card\'s button "With current libraries" makes one that holds it. Say so to the person.',
-      '- The changes add these web addresses, which the activity loads or links as it plays: https://example.org/more. Name them to the person.'
+      '- The changes add these web addresses, which the activity loads or links as it plays: https://example.org/more. Name them to the person.',
+      '- The file is made for H5P.DragQuestion 1.13, checked as 1.14: a field the newer one does not name was not checked.'
     ].join('\n')
     fetched.length = 0
     try {
@@ -594,6 +599,39 @@ describe('the card, with a package of the person\'s to change (h5p_edit)', () =>
       await neither.page.close()
     } finally {
       reports = null
+    }
+  })
+})
+
+describe('the card, with a reply of h5p_edit before 0.7 kept in a chat', () => {
+  const got = (page: Page, card: Frame) => page.frames().find((frame) => frame.parentFrame() === card)!.evaluate<Got[]>('window.got')
+  it('gives the page the package for the files no attachment is, once, or says none came', async () => {
+    needs = ['a.png', 'map.png']
+    needsAgain = ['map.png']
+    attachedNow = [ATTACHED[0]!]
+    fetched.length = 0
+    try {
+      const { page, card } = await open('kind=framed&input=edited&stored')
+      await card.waitForSelector('#page.on')
+      await expect.poll(async () => (await got(page, card)).filter((message) => message.type === 'package').length).toBe(1)
+      await page.waitForTimeout(800)
+      const all = await got(page, card)
+      // The attachment under its name, and the package for the name it left; asked again, the package is not given twice.
+      expect(all.filter((message) => message.type === 'links').map((message) => idsOf(message.links))).toEqual([{ 'a.png': 'file_a' }])
+      expect(all.filter((message) => message.type === 'package').map((message) => new URL(message.link!).pathname.slice(1))).toEqual(['file_pkg'])
+      expect(fetched).toEqual([])
+      await page.close()
+      // No package came with the source: the page is told so once, and asks the person, who may choose the .h5p.
+      const none = await open('kind=framed&input=editednone&stored')
+      await none.card.waitForSelector('#page.on')
+      await expect.poll(async () => (await got(none.page, none.card)).filter((message) => message.type === 'no-package').length).toBe(1)
+      await none.page.waitForTimeout(500)
+      expect((await got(none.page, none.card)).filter((message) => ['no-package', 'package', 'failed'].includes(message.type)).map((message) => message.type)).toEqual(['no-package'])
+      await none.page.close()
+    } finally {
+      needs = []
+      needsAgain = []
+      attachedNow = []
     }
   })
 })

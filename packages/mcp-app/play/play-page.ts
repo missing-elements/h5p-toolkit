@@ -898,7 +898,7 @@ function keepChanged(file: File): void {
  * not apply, and what the check found that the file had not. The person sees how many, not each.
  */
 async function reportChanges(before: Saved & { names: string[] }, applied: ReturnType<typeof applyChanges>): Promise<void> {
-  let found: Awaited<ReturnType<typeof findingsOf>> = { checked: false, problems: [], notes: [], libraries: [], links: [] }
+  let found: Awaited<ReturnType<typeof findingsOf>> = { checked: false, problems: [], notes: [], libraries: [], links: [], versions: [] }
   try {
     found = await findingsOf(await openedPack(CURRENT), before, applied.saved, before.names)
   } catch {
@@ -936,7 +936,14 @@ function findingsTold(ok: boolean): void {
   const unchecked = report.checked === false ? ' The changed content could not be checked here.' : ''
   const mend = toMend()
   const things = `${mend} thing${mend === 1 ? '' : 's'} to fix`
-  if (!mend) return under(`${done}${stop}${needs}${linked}${unchecked || (typeof report.stopped === 'string' ? '' : ' The check found nothing new.')}`)
+  // Nothing to fix, but a note, a library or an address the chat should say: the press still tells it where no word reached it.
+  const more = ['notes', 'libraries', 'links', 'versions'].some((key) => ((report![key] as unknown[] | undefined)?.length ?? 0) > 0)
+  if (!mend) {
+    under(`${done}${stop}${needs}${linked}${unchecked || (typeof report.stopped === 'string' ? '' : ' The check found nothing new.')}`)
+    keepAsk.hidden = ok || !more || !hostAsks
+    keepAsk.disabled = false
+    return
+  }
   if (ok) return under(`${done}${stop} ${things[0].toUpperCase()}${things.slice(1)}: send the chat a message and it fixes them.${needs}${linked}${unchecked}`)
   under(`${done}${stop} ${things[0].toUpperCase()}${things.slice(1)}, which the chat does not know of${hostAsks ? '' : ': tell it'}.${needs}${linked}${unchecked}`)
   keepAsk.hidden = !hostAsks
@@ -1005,7 +1012,11 @@ function notPlaying(): void {
       report.stopped = changedStop
       tellFindings()
     }
-    return under(`The changed activity does not play here: ${why}`)
+    // An end to the loading, with the changed file's download kept, and no file asked for again.
+    errorTitle.textContent = 'The changed activity does not play here'
+    errorText.textContent = why
+    fix.hidden = true
+    return show('error', `The changed activity does not play here. ${why}`)
   }
   if (!unread && framed && (stopped.code === 'bad-archive' || stopped.code === 'quota')) return elsewhere('kept')
   const why = (unread || stopped.message).trim().replace(/\.?$/, '. ')

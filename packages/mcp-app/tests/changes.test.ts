@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { buildPackage, openPack } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
 import { describe, expect, it } from 'vitest'
-import { applyChanges, checkChanges, findingsOf, pathOf, type Change } from '../lib/changes.mjs'
+import { applyChanges, checkChanges, findingsOf, pathOf, pathText, type Change } from '../lib/changes.mjs'
 
 /**
  * The changes a chat asks for in a person's .h5p (h5p_edit), with no browser: their form as the
@@ -44,6 +44,8 @@ describe('a change\'s path', () => {
     // A pointer's segment with a leading zero is a field's name, as JSON Pointer has it.
     expect(pathOf('/content/x/01')).toEqual(['content', 'x', '01'])
     for (const nowhere of ['nowhere.x', 'content..x', 'content.a[', '', 42, null, 'content.__proto__.x', '/content/constructor/prototype']) expect(pathOf(nowhere)).toBeNull()
+    // Written back and read again as the same keys, a name with a dot, a bracket or a quote too.
+    for (const keys of [['content', 'odd.key', 'x'], ['content', 'a"].b["x', 3], ['content', "it's", 'a/b~c'], ['h5p', 'title']]) expect(pathOf(pathText(keys))).toEqual(keys)
   })
 })
 
@@ -136,6 +138,9 @@ describe('the changes applied to a package\'s two files', () => {
     ]))
     expect(out.saved.content.list).toEqual(['a', 'b', 'X', 'Y', 'c', 'E', 'f', 'h'])
     expect(out.failed).toEqual([{ path: 'changes[0]', message: 'content.list[20] is not in the file' }, { path: 'changes[6]', message: 'content.list[3] is not in the file' }])
+    // The list's end as given stays its end once an item is removed.
+    const ended = applyChanges({ manifest: {}, content: { items: ['A', 'B', 'C'] } }, kept([{ op: 'remove', path: 'content.items[2]' }, { op: 'add', path: 'content.items[3]', value: 'D' }]))
+    expect({ items: ended.saved.content.items, failed: ended.failed }).toEqual({ items: ['A', 'B', 'D'], failed: [] })
   })
 
   it('find a text by its words only where a person reads it, never in what names a library or a file', () => {
@@ -172,19 +177,27 @@ describe('what the check finds in changed content', () => {
       const file = await readSaved(new File([await readFile(join(dir, 'quiz.h5p'))], 'quiz.h5p'))
       // Unchanged but for its title: nothing is found.
       const titled = applyChanges(file, kept([{ op: 'set', path: 'h5p.title', value: 'Boiling' }]))
-      expect(await findingsOf(pack, file, titled.saved, file.names)).toEqual({ checked: true, problems: [], notes: [], libraries: [], links: [] })
+      expect(await findingsOf(pack, file, titled.saved, file.names)).toEqual({ checked: true, problems: [], notes: [], libraries: [], links: [], versions: [] })
       const wrong = applyChanges(file, kept([
         { op: 'set', path: 'content.correct', value: 'perhaps' },
         { op: 'set', path: 'content.media', value: { type: { library: 'H5P.MultiChoice 1.16', params: {} } } },
         { op: 'set', path: 'content.question', value: '<p>See <a href="https://example.org/more">this</a>.</p>' },
-        { op: 'set', path: 'content.image', value: { path: 'images/new.png', mime: 'image/png' } }
+        { op: 'set', path: 'content.image', value: { path: 'images/new.png', mime: 'image/png' } },
+        { op: 'set', path: 'content.video', value: { path: 'https://example.org/new.mp4', mime: 'video/mp4' } }
       ]))
       const { checked, problems, libraries, links } = await findingsOf(pack, file, wrong.saved, file.names)
       expect(checked).toBe(true)
       expect(problems.map((finding) => finding.path)).toContain('content.correct')
       expect(problems).toContainEqual({ path: 'content.image.path', message: 'names the file "images/new.png", which the package does not hold: a change cannot add a file' })
       expect(libraries).toEqual(['H5P.MultiChoice 1.16'])
-      expect(links).toEqual(['https://example.org/more'])
+      // An address as a file's path is one too.
+      expect(links).toEqual(['https://example.org/more', 'https://example.org/new.mp4'])
+      // A folder with no version in its name holds its library.
+      expect((await findingsOf(pack, file, wrong.saved, [...file.names, 'H5P.MultiChoice/library.json'])).libraries).toEqual([])
+      // Made for an earlier minor than the pack has: checked at the pack's, and said so.
+      const main = (file.manifest.preloadedDependencies as { machineName: string, majorVersion: number, minorVersion: number }[]).find((each) => each.machineName === 'H5P.TrueFalse')!
+      const earlier = { ...file, manifest: { ...file.manifest, preloadedDependencies: [{ ...main, minorVersion: main.minorVersion - 1 }] } }
+      expect((await findingsOf(pack, earlier, earlier, file.names)).versions).toEqual([`H5P.TrueFalse ${main.majorVersion}.${main.minorVersion - 1}, checked as ${main.majorVersion}.${main.minorVersion}`])
       // Content of a type the pack has not is not checked, and said so.
       const other = { ...file, manifest: { ...file.manifest, mainLibrary: 'H5P.Nowhere' } }
       expect((await findingsOf(pack, other, other, file.names)).checked).toBe(false)

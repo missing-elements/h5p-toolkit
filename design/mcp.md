@@ -300,8 +300,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
     since a model counts a list's places wrong; a text is found by its words only where a person
     reads it, never in what names a library, a file or a part (`library`, `path`,
     `subContentId`…), where "Quiz" to "Test" renamed `H5P.Quiz` and `images/Quiz.png`. Each
-    removal is said with its first words, so the model sees which it took. At most 50 changes are
-    found by their words in a call, and a text a change makes is at most 1 MiB. The package is written again with the two files first and every other entry copied as
+    removal is said with its first words, so the model sees which it took. At most 20 changes are
+    found by their words in a call, and a change adds at most 1 MiB to the texts, reckoned before
+    it is made. The package is written again with the two files first and every other entry copied as
     stored (`changedPackage`, zip.js `appendZip`): its libraries, pictures and videos are the same
     bytes, so it plays on a site of the file's own versions. Download saves it, under its own name.
   - **The check, against the file's own, and the chat told.** `findingsOf`: the author package's
@@ -313,8 +314,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
     and a hostile file's key of 80,000 characters took 12.6 s in the quadratic pattern. Alike
     findings once, with how many more. Apart: a file the content names that the package does not
     hold (a change cannot add one), each library it names that the file does not hold (it plays
-    here, with the pack's, but the download lacks it), and each web address it adds, which plays
-    unasked. The card tells the model in its context, for its next turn: what to fix and how first,
+    here, with the pack's, but the download lacks it; a folder with no version in its name holds its
+    library at any), each web address it adds, in a text or as a file's path, which plays unasked,
+    and each library the check read at another minor than the file names, whose fields that minor
+    does not name go unchecked. The card tells the model in its context, for its next turn: what to fix and how first,
     then the likely mistakes, then what is only for its reply (a library, an address, a removal to
     check), each list cut at 15 and not the words, so a long one never cuts off what to do. The
     person sees how many to fix, that the chat fixes them at their next message, an address the
@@ -330,6 +333,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
     The core it needs is said, and how many fields the read left out or changed. The press then
     goes back and forth between the two files, so a curious press loses neither. One made for a
     later minor than the pack's is not built, and that is said.
+  - **A saved reply of `h5p_edit` before 0.7**, a whole source with the person's package, is drawn
+    by this card too: the files it names that no attachment is for are taken from that package, as
+    then.
   - **On the 64 packages on the owner's computer** (2026-12-13, with the read of 0.6): 60 play as
     opened; 4 are of types the pack has not. Their two files read for any package that is a zip.
   - **Not seen in a chat:** the context's way, either chat's, and whether a 33,000-character text
