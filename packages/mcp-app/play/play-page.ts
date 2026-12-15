@@ -1039,8 +1039,8 @@ function notPlaying(): void {
   askPackage(`It does not play here: ${why}`)
 }
 
-/** The button that hands the package's source to the chat: there once the package plays and is
- * read, where the parent passes it on. Why the chat cannot change one is said in its place, once. */
+/** The button that hands the package's source to the chat, once it plays, where the chat would not
+ * take it in its context. Why the chat cannot change one is said in its place, once. */
 function offerHand(): void {
   if (!opening || !packaged || main.dataset.state !== 'ready' || (!readText && !unread)) return
   // A changed one: the chat has its changes, and the file they apply to; once the package plays, the
@@ -1052,10 +1052,14 @@ function offerHand(): void {
   }
   if (!hostAsks) return
   const long = readText.length > HANDED_MOST
-  hand.hidden = !readText || long
-  // The chat took the text in its context: the press is there only for one that says it has not got it.
-  if (!hand.hidden && readTold && keepBox.hidden) return under('The chat has this activity\'s text: tell it what to change.')
-  if (!hand.hidden || !keepBox.hidden) return
+  // A press puts the whole text in the chat as one message, shown as the person's: no button where the
+  // chat took it in its context, or has yet to say, for a tap not meant (one on a phone sent it, 2026-12-15).
+  hand.hidden = !readText || long || readTold !== false
+  if (readText && !long) {
+    if (readTold && keepBox.hidden) under('The chat has this activity\'s text: tell it what to change.')
+    return
+  }
+  if (!keepBox.hidden) return
   under(long
     ? `The chat cannot change this activity here: its source is ${readText.length.toLocaleString('en-GB')} characters, and one message to the chat carries ${HANDED_MOST.toLocaleString('en-GB')}.`
     : `The chat cannot change this activity: ${unread}`)

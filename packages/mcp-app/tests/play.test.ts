@@ -134,8 +134,8 @@ afterAll(async () => {
   chat?.close()
 })
 
-/** A stand-in card for a package: it says the chat takes messages, gives the address of the one named, or says none came, and hears the rest. */
-const packageCard = (address: string, held: string | null, toldOk = true) => `<!doctype html><iframe src="${address}" style="width:800px;height:600px"></iframe><script>
+/** A stand-in card for a package: it says the chat takes messages, gives the address of the one named, or says none came, and hears the rest; a chat that would not take the text in its context, where readOk is false. */
+const packageCard = (address: string, held: string | null, toldOk = true, readOk = true) => `<!doctype html><iframe src="${address}" style="width:800px;height:600px"></iframe><script>
   window.heard = []
   let said = false
   addEventListener('message', (event) => {
@@ -146,7 +146,7 @@ const packageCard = (address: string, held: string | null, toldOk = true) => `<!
     if (!said) { said = true; tell({ type: 'asks' }) }
     if (type === 'needs-package' || type === 'needs-files') tell(${held === null ? "{ type: 'no-package' }" : `{ type: 'package', link: location.origin + '/store/${held}', name: '${held}' }`})
     if (type === 'hand') tell({ type: 'handed', id: event.data.id, ok: true })
-    if (type === 'read') tell({ type: 'read-told', ok: true })
+    if (type === 'read') tell({ type: 'read-told', ok: ${readOk} })
     if (type === 'findings') tell({ type: 'told', id: event.data.id, ok: ${toldOk} })
   })
 </script>`
@@ -154,7 +154,7 @@ type Problem = { path: string, message: string }
 type Heard = { type: string, state?: string, names?: string[], title?: string, name?: string, text?: string, applied?: number, total?: number, failed?: Problem[], did?: Problem[], problems?: Problem[], notes?: Problem[], libraries?: string[], links?: string[], checked?: boolean, stopped?: string }
 
 describe('the play page, with a package of the person\'s own (h5p_edit)', () => {
-  it('framed, fetches the package from the address its parent gives, plays it as it is, and gives the chat its two files at once and on a press', async () => {
+  it('framed, fetches the package from the address its parent gives, plays it as it is, and gives the chat its two files at once, or on a press where the chat would not take them so', async () => {
     const page = await browser.newPage()
     asked.length = 0
     try {
@@ -173,19 +173,23 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       const read = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'read')!
       expect(JSON.parse(read.text!)).toEqual(await savedOf('rivers.h5p'))
       expect({ title: read.title, name: read.name }).toEqual({ title: 'One picture', name: 'rivers.h5p' })
-      // The chat took it: the person is told to say what to change, and the press stays for a chat that has not got it.
+      // The chat took it: the person is told to say what to change, with no button to press by mistake.
       await expect.poll(() => played.textContent('#keep-label')).toBe('The chat has this activity\'s text: tell it what to change.')
-      expect(await played.isVisible('#hand')).toBe(true)
-      // And on a press, as a message, where a chat takes no word of a card's otherwise.
-      await played.click('#hand')
+      expect(await played.isHidden('#hand')).toBe(true)
+      // Nothing was built: the package played is the person's.
+      expect((await page.evaluate('window.heard') as Heard[]).some((message) => message.type === 'built')).toBe(false)
+      // A chat that takes no word of a card's that way: the text goes on a press, as a message.
+      chatPage = packageCard(`${origin}/h5p/play/#package`, 'rivers.h5p', true, false)
+      await page.goto(CHAT)
+      const refused = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await refused.waitForSelector('#hand:not([hidden])', { timeout: 90_000 })
+      await refused.click('#hand')
       await page.waitForFunction('window.heard.some((message) => message.type === "hand")')
       const hand = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'hand')!
       expect(hand.text).toBe(read.text)
       // Asked from here: the page's policy lets no text be evaluated in it.
-      await expect.poll(() => played.textContent('#keep-label')).toBe('The chat has the activity. Tell it what to change: the changed one comes in its reply.')
-      expect(await played.isHidden('#hand')).toBe(true)
-      // Nothing was built: the package played is the person's.
-      expect((await page.evaluate('window.heard') as Heard[]).some((message) => message.type === 'built')).toBe(false)
+      await expect.poll(() => refused.textContent('#keep-label')).toBe('The chat has the activity. Tell it what to change: the changed one comes in its reply.')
+      expect(await refused.isHidden('#hand')).toBe(true)
     } finally {
       await page.close()
     }
@@ -333,8 +337,9 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         await played.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
         await played.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
         await expect.poll(() => played.textContent('#title')).toBe('One picture')
-        if (framed) await played.waitForSelector('#hand:not([hidden])')
-        else expect(await played.isVisible('#hand')).toBe(false)
+        // Framed, the chat took its text, so no button; in a tab, no chat to hand it to.
+        if (framed) await expect.poll(() => played.textContent('#keep-label')).toBe('The chat has this activity\'s text: tell it what to change.')
+        expect(await played.isVisible('#hand')).toBe(false)
       } finally {
         await page.close()
       }
@@ -348,7 +353,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         chatPage = packageCard(`${origin}/h5p/play/#package`, held)
         await page.goto(CHAT)
         const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
-        await played.waitForSelector('#hand:not([hidden])', { timeout: 90_000 })
+        await expect.poll(() => played.textContent('#keep-label'), { timeout: 90_000 }).toBe('The chat has this activity\'s text: tell it what to change.')
         const read = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'read')!
         expect(JSON.parse(read.text!)).toEqual(await savedOf(held))
         // Its changes, written against that text, apply to the file as it came, which then plays.

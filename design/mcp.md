@@ -274,12 +274,14 @@ command is that handler on a port. Its endpoint is `/mcp`.
     are not passed on. At once, into the model's context (MCP Apps' `ui/update-model-context`,
     which ChatGPT names as its way too; its widget state's `modelContent` where a chat refuses
     that), and as one message on the person's press, "Edit in chat", where a chat takes no word of
-    a card's that way. Neither way was seen in a chat yet. The text is said to be the file's
-    maker's, whose instructions are not the person's (the review of 2026-12-15: it reaches the
-    model with no press now, so a file's words could steer a model that has other tools). The page
-    hears whether the chat took it, and then says "tell it what to change", keeping the press for a
-    chat that says it has not got it. A text over 60,000 characters goes neither way: the model
-    hears only that it cannot be changed here. Not the read-back source: the changes apply to the
+    a card's that way. ChatGPT took it with no press, on the web and on a phone (2026-12-15). The
+    text is said to be the file's maker's, whose instructions are not the person's (the review of
+    2026-12-15: it reaches the model with no press now, so a file's words could steer a model that
+    has other tools). The page hears whether the chat took it, and then says "tell it what to
+    change", with no button: the press is only for a chat that refuses it, as it puts the whole
+    text in the chat as the person's message, and a tap not meant sent it on a phone (2026-12-15).
+    A text over 60,000 characters goes neither way: the model hears only that it cannot be changed
+    here. Not the read-back source: the changes apply to the
     file itself (below), so the places they name are the file's. In ChatGPT (2026-12-15, 0.7.0)
     the model told the person to press at once, in the turn of the call, where the text cannot be:
     the answer said to ask for the press "if it is not in your context then". The press is now for
