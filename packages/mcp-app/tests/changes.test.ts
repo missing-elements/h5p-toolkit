@@ -207,6 +207,11 @@ describe('a change mended where it has one reading alone', () => {
     const latex = applyChanges(saved(), kept([{ op: 'replace', path: 'content.question.task.dropZones[0].label', old: '<div>01</div>\\n', new: '<div>\\theta</div>\\n' }]))
     expect(latex.failed).toEqual([{ path: 'changes[0]', message: '"<div>01</div>\\\\n" is in no text of the file (write old and new as the text reads, " and a new line, not as JSON escapes them)' }])
     expect(latex.saved.content).toEqual(saved().content)
+    // Read so at its place, it is changed there, not in another text that holds it as written.
+    const two = { manifest: {}, content: { text: 'say "hi"', code: 'say \\"hi\\"' } }
+    const here = applyChanges(two, kept([{ op: 'replace', path: 'content.text', old: 'say \\"hi\\"', new: 'say \\"bye\\"' }]))
+    expect(here.saved.content).toEqual({ text: 'say "bye"', code: 'say \\"hi\\"' })
+    expect(here.did).toEqual([{ path: 'changes[0]', message: '"say \\\\\\"hi\\\\\\"" is written as JSON escapes it: read as the text reads, and new so' }])
   })
 
   it('takes a replace a list says twice as done, as a list of every change so far may, and does one whose text is back', () => {
@@ -222,6 +227,15 @@ describe('a change mended where it has one reading alone', () => {
       { op: 'replace', path: 'h5p.title', old: 'Der', new: 'Die' }
     ]))
     expect({ title: back.saved.manifest.title, did: back.did, failed: back.failed }).toEqual({ title: 'Die Stickstoffkreislauf', did: [], failed: [] })
+    // One whose new holds its old, as a word added does: the old in its new is the one it put there.
+    const cat = { manifest: {}, content: { text: 'the cat' } }
+    const black = { op: 'replace', path: 'content.text', old: 'cat', new: 'black cat' }
+    expect(applyChanges(cat, kept([black, black])).saved.content.text).toBe('the black cat')
+    const everywhere = { op: 'replace', old: 'cat', new: 'black cat', all: true }
+    expect(applyChanges(cat, kept([everywhere, everywhere])).saved.content.text).toBe('the black cat')
+    // A cat a later change put there is changed, and the one it made is not.
+    const added = applyChanges(cat, kept([black, { op: 'replace', path: 'content.text', old: 'the ', new: 'a cat, the ' }, black]))
+    expect({ text: added.saved.content.text, did: added.did }).toEqual({ text: 'a black cat, the black cat', did: [] })
   })
 
   it('finds a text by its words only in what the chat is shown, never in the people, notes and licence it is not', () => {

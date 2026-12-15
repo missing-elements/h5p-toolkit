@@ -302,6 +302,12 @@ function changing(saved) {
 const count = (text, part) => text.split(part).length - 1
 
 /**
+ * A text's parts outside each `kept`, the new text a change said again put there, which holds its old too,
+ * as "cat" to "black cat" does: that old is not replaced again. @param {string} text @param {string} kept
+ */
+const outside = (text, kept) => kept ? text.split(kept) : [text]
+
+/**
  * Every text in a value with its path, in order, as walked now: of what the chat is shown (`shown`), and not
  * what names a library or a file. A metadata's title alone: its people and notes the chat never saw.
  * @param {unknown} value
@@ -391,15 +397,22 @@ export function applyChanges(saved, changes) {
         applied++
       }
       const held = place ? valueIn(place) : undefined
-      if (keys && replaced.has(said) && !(typeof held === 'string' && held.includes(old))) return done()
-      let missed = replace(old, change.new)
-      if (missed?.absent && replaced.has(said)) return done()
+      const kept = replaced.has(said) && change.new.includes(old) ? change.new : ''
+      if (keys && replaced.has(said) && !(typeof held === 'string' && outside(held, kept).some((part) => part.includes(old)))) return done()
       // Written as JSON escapes it, as the chat is shown the file: read as it reads, and new so.
-      const read = missed?.absent ? unescaped(old) : null
-      const into = read === null ? null : change.new.includes('\\') ? unescaped(change.new) : change.new
-      if (read !== null && into !== null) {
-        const again = replace(read, into)
+      const readOld = unescaped(old)
+      const readNew = readOld === null ? null : change.new.includes('\\') ? unescaped(change.new) : change.new
+      const mend = readOld === null || readNew === null ? null : () => {
+        const again = replace(readOld, readNew)
         if (!again) did.push({ path: at, message: `${quote(old)} is written as JSON escapes it: read as the text reads, and new so` })
+        return again
+      }
+      // Read so at its place, mended there, before a text elsewhere that holds it as written is looked for.
+      const here = mend && readOld !== null && typeof held === 'string' && !held.includes(old) && held.includes(readOld)
+      let missed = here ? mend() : replace(old, change.new, kept)
+      if (missed?.absent && replaced.has(said)) return done()
+      if (missed?.absent && mend) {
+        const again = mend()
         missed = again && again.absent ? missed : again
       }
       if (missed) return fail(missed.absent && /\\["n]/.test(old) ? `${missed.message} (write old and new as the text reads, " and a new line, not as JSON escapes them)` : missed.message)
@@ -407,12 +420,14 @@ export function applyChanges(saved, changes) {
       return void applied++
     }
     /**
-     * A text replaced: at its path, where it is once or all is asked; elsewhere, in the one text alone
-     * that holds it; or, with no path, everywhere. What kept it from that, else null; `absent` for a text in no text.
-     * @param {string} old @param {string} into
+     * A text replaced, but inside `kept`: at its path, where it is once or all is asked; elsewhere, in the one text
+     * alone that holds it; or, with no path, everywhere. What kept it from that, else null; `absent` for a text in no text.
+     * @param {string} old @param {string} into @param {string} [kept]
      * @returns {{ message: string, absent?: boolean } | null}
      */
-    function replace(old, into) {
+    function replace(old, into, kept = '') {
+      const timesIn = (/** @type {string} */ text) => outside(text, kept).reduce((sum, part) => sum + count(part, old), 0)
+      const changed = (/** @type {string} */ text) => outside(text, kept).map((part) => part.split(old).join(into)).join(kept)
       // Reckoned before a text is made: one made first may be longer than a string can be.
       const tooLong = (/** @type {number} */ times) => {
         const more = times * (into.length - old.length)
@@ -422,31 +437,31 @@ export function applyChanges(saved, changes) {
       if (!keys) {
         const texts = walk()
         if (!texts) return { message: 'is one of more changes found by their words alone than a file this long takes: give each a path' }
-        const holding = texts.filter(({ text }) => text.includes(old)).map((each) => ({ ...each, times: count(each.text, old) }))
+        const holding = texts.filter(({ text }) => text.includes(old)).map((each) => ({ ...each, times: timesIn(each.text) })).filter(({ times }) => times)
         if (!holding.length) return { message: `${quote(old)} is in no text of the file`, absent: true }
         const times = holding.reduce((sum, each) => sum + each.times, 0)
         const long = tooLong(times)
         if (long) return long
-        for (const { keys: where, text } of holding) putFound(where, text.split(old).join(into))
+        for (const { keys: where, text } of holding) putFound(where, changed(text))
         did.push({ path: at, message: `replaced ${quote(old)} ${times} time${times === 1 ? '' : 's'}, in ${holding.length} text${holding.length === 1 ? '' : 's'}` })
         return null
       }
       const value = place ? valueIn(place) : undefined
-      const times = typeof value === 'string' ? count(value, old) : 0
+      const times = typeof value === 'string' ? timesIn(value) : 0
       if (place && typeof value === 'string' && times && (times === 1 || change.op === 'replace' && change.all)) {
         const long = tooLong(times)
         if (long) return long
-        put(place, value.split(old).join(into))
+        put(place, changed(value))
         return null
       }
       if (times > 1) return { message: `${quote(old)} is ${times} times in ${change.path}: give more of the text around it, or all: true for each` }
       // Not at its path: where it is in one text alone, there, since a model counts a list's places wrong.
       const texts = walk()
       if (!texts) return { message: `${quote(old)} is not in ${change.path}, and the file is too long to look for it elsewhere in this call: name its place` }
-      const holding = texts.filter(({ text }) => text.includes(old))
-      if (holding.length === 1 && count(holding[0].text, old) === 1) {
+      const holding = texts.filter(({ text }) => text.includes(old) && timesIn(text))
+      if (holding.length === 1 && timesIn(holding[0].text) === 1) {
         const where = asGiven(holding[0].keys)
-        putFound(holding[0].keys, holding[0].text.replace(old, () => into))
+        putFound(holding[0].keys, changed(holding[0].text))
         did.push({ path: at, message: `${quote(old)} was not in ${change.path}: replaced in ${where}, the one text that holds it` })
         return null
       }

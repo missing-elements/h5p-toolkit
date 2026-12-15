@@ -329,15 +329,18 @@ command is that handler on a port. Its endpoint is `/mcp`.
     was weighed and left out (the review of 2026-12-15: Claude asks the person first and says to
     send on their act alone, not on a timer; each copy of a card sends again on a reload). So the
     page mends what reads one way, each in `did`, which the chat reads: a text written as JSON
-    escapes it, as the chat is shown the file, when only so is it in a text (and `new` read so,
-    unless it would then hold a control character but the line's end, as `\theta` does); an add
-    past a list's end as given, or a set at `[-]` or past it, at its end; and a replace the list
-    says again whose text is gone since from its place, as done, not looked for in another text,
-    where a repeat renamed a second (one whose text a later change put back is done again). A text many places hold, a list's place a removal emptied, and a
-    second removal at one place stay failures: a model that counted the list as changed meant
-    another. The package is written again with the two files first and every other entry copied as
-    stored (`changedPackage`, zip.js `appendZip`): its libraries, pictures and videos are the same
-    bytes, so it plays on a site of the file's own versions. Download saves it, under its own name.
+    escapes it, as the chat is shown the file, where only so is it at its place, or in any text
+    (`new` read so too; one that would then hold a control character but the line's end, as
+    `\theta` does, leaves the change failed, with how to write it); an add past a list's end as
+    given, or a set at `[-]` or past it, at its end; and a replace the list says again whose text
+    is gone since from its place, or is there only in its own `new`, as "cat" to "black cat" leaves
+    it, as done, not looked for in another text, where a repeat renamed a second (one whose text a
+    later change put back is done again, there alone). A text many places hold, a list's place a
+    removal emptied, and a second removal at one place stay failures: a model that counted the list
+    as changed meant another. The package is written again with the two files first and every other
+    entry copied as stored (`changedPackage`, zip.js `appendZip`): its libraries, pictures and
+    videos are the same bytes, so it plays on a site of the file's own versions. Download saves it,
+    under its own name.
   - **The check, against the file's own, and the chat told.** `findingsOf`: the author package's
     check of saved content (`checkContent`, with its notes of what H5P allows and is almost surely a
     mistake) of the file and of the changed one, and what the changed one has that the file had not:
