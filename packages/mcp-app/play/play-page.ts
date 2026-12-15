@@ -5,7 +5,7 @@ import { pack } from '@missing-elements/h5p-libraries'
 import { earlier } from '@missing-elements/h5p-libraries/earlier'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { MADE_BEFORE, pinned, type Packs } from './libraries'
-import { applyChanges, checkChanges, documentOf, findingsOf, type Change, type Saved } from '../lib/changes.mjs'
+import { applyChanges, checkChanges, findingsOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
 import { baseName, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
@@ -844,7 +844,7 @@ async function openPackage(file: File): Promise<void> {
   let applied: ReturnType<typeof applyChanges> | null = null
   // A file a hostile maker nests deeper than a stack, or zips with an entry twice, throws here: said, not hung.
   try {
-    if (saved) readText = JSON.stringify(documentOf(saved))
+    if (saved) readText = JSON.stringify(viewOf(saved))
     if (saved && changes.length) {
       applied = applyChanges(saved, changes)
       changed = await changedPackage(file, applied.saved)
@@ -873,7 +873,7 @@ async function openPackage(file: File): Promise<void> {
     // The chat was told the card applies its changes: it hears they were not.
     report = { title: saved?.manifest.title ?? file.name, applied: 0, total: changes.length, stopped: changesLost }
     telling = ++askedId
-    toParent({ type: 'findings', id: telling, ...report })
+    toParent({ type: 'findings', id: telling, ...report, ...asGiven() })
   } else if (saved && readText) {
     // The chat is given the two files at once, in its context, where the chat takes that: no press.
     // One too long is not, and the chat hears that instead.
@@ -917,8 +917,12 @@ async function reportChanges(before: Saved & { names: string[] }, applied: Retur
 function tellFindings(): void {
   if (!report) return
   telling = ++askedId
-  toParent({ type: 'findings', id: telling, ...report })
+  toParent({ type: 'findings', id: telling, ...report, ...asGiven() })
 }
+
+/** The file's text as the chat was given it, with each report in its context, which the report takes the place of:
+ * the next changes name places in it. Not in a message on a press, where the context still holds it. */
+const asGiven = (): { text?: string } => readText && readText.length <= HANDED_MOST ? { text: readText } : {}
 
 /** How many things the chat has to fix, of the report: what did not apply, what H5P would not take, and what stopped it. */
 const toMend = (): number => report ? ((report.failed as unknown[] | undefined)?.length ?? 0) + ((report.problems as unknown[] | undefined)?.length ?? 0) + (report.stopped ? 1 : 0) : 0
