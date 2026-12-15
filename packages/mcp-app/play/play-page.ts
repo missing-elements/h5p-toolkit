@@ -173,9 +173,12 @@ let report: Record<string, unknown> | null = null
 let telling = 0
 /** Why the changed file does not play, for the report: said once, by the player. */
 let changedStop = ''
-/** The changed file, with the file's own libraries, and the one built again with current libraries, once built. */
-let changedFile: File | null = null
-let rebuiltFile: File | null = null
+/** A package the page made, which Download saves: its zip, and the name it saves under. */
+type Made = { blob: Blob, name: string }
+/** The changed file, with the file's own libraries, and the one built again with current libraries, once built; which Download saves. */
+let changedFile: Made | null = null
+let rebuiltFile: Made | null = null
+let keptRebuilt = false
 /** Whether a chat took the package's text in its context, with no press: null until it says. */
 let readTold: boolean | null = null
 /** The number of the handing whose answer is awaited, or 0. */
@@ -837,22 +840,23 @@ async function openPackage(file: File): Promise<void> {
   } catch (error) {
     unread = error instanceof Error ? error.message : String(error)
   }
-  let playing = file
+  let changed: Blob | null = null
   let applied: ReturnType<typeof applyChanges> | null = null
   // A file a hostile maker nests deeper than a stack, or zips with an entry twice, throws here: said, not hung.
   try {
     if (saved) readText = JSON.stringify(documentOf(saved))
     if (saved && changes.length) {
       applied = applyChanges(saved, changes)
-      playing = new File([await changedPackage(file, applied.saved)], file.name, { type: 'application/zip' })
+      changed = await changedPackage(file, applied.saved)
     }
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error)
     if (changes.length) changesLost = `The card could not apply the changes to the file: ${why}. It plays the file as it came.`
     else unread = why
     applied = null
-    playing = file
+    changed = null
   }
+  const playing = changed ? new File([changed], file.name, { type: 'application/zip' }) : file
   if (changes.length && !saved) changesLost = `The card could not read the file's h5p.json and content.json, so no change was applied: ${unread}`
   playerBox.hidden = false
   player.pack = pack
@@ -861,9 +865,9 @@ async function openPackage(file: File): Promise<void> {
     const now = applied?.saved ?? saved
     about(now.manifest.title, now.manifest.mainLibrary, playing.size)
   }
-  if (saved && applied) {
-    changedFile = playing
-    keepChanged(playing)
+  if (saved && applied && changed) {
+    changedFile = { blob: changed, name: file.name }
+    keepChanged(changedFile)
     void reportChanges(saved, applied)
   } else if (changesLost) {
     // The chat was told the card applies its changes: it hears they were not.
@@ -881,15 +885,15 @@ async function openPackage(file: File): Promise<void> {
   notPlaying()
 }
 
-/** The changed package, which Download saves, and the way to one built again with current libraries. */
-function keepChanged(file: File): void {
+/** A package the page made, which Download saves: the link is of its zip, never of the person's own file. */
+function keepChanged({ blob, name }: Made): void {
   whole = true
-  kept = file
+  kept = new File([blob], name, { type: 'application/zip' })
   handed = false
   if (packageUrl) URL.revokeObjectURL(packageUrl)
-  packageUrl = URL.createObjectURL(file)
+  packageUrl = URL.createObjectURL(blob)
   download.href = packageUrl
-  download.download = file.name
+  download.download = name
   download.hidden = false
 }
 
@@ -966,24 +970,28 @@ function askFindings(): void {
 async function rebuildChanged(): Promise<void> {
   if (!changedFile || rebuild.disabled) return
   // Built already: the press goes back and forth between the two, and neither is lost.
-  if (rebuiltFile && kept === rebuiltFile) {
+  if (rebuiltFile && keptRebuilt) {
     keepChanged(changedFile)
+    keptRebuilt = false
     rebuild.textContent = 'With current libraries'
     return under('Download saves the changed file with its own libraries, which a site that has them takes.')
   }
   if (rebuiltFile) {
     keepChanged(rebuiltFile)
+    keptRebuilt = true
     rebuild.textContent = 'With its own libraries'
-    return under(`Download saves the one built with current libraries, ${sized(rebuiltFile.size)}.`)
+    return under(`Download saves the one built with current libraries, ${sized(rebuiltFile.blob.size)}.`)
   }
   rebuild.disabled = true
   under('Building it again with current libraries…')
   try {
     const libraries = await openedPack(CURRENT)
-    const read = await readPackage(changedFile, { libraries })
-    const result = await buildPackage(read.source, { libraries, files: await packageFiles(changedFile, read.files) })
-    rebuiltFile = new File([result.blob], packageName(String(result.manifest.title ?? '')), { type: 'application/zip' })
+    const own = new File([changedFile.blob], changedFile.name, { type: 'application/zip' })
+    const read = await readPackage(own, { libraries })
+    const result = await buildPackage(read.source, { libraries, files: await packageFiles(own, read.files) })
+    rebuiltFile = { blob: result.blob, name: packageName(String(result.manifest.title ?? '')) }
     keepChanged(rebuiltFile)
+    keptRebuilt = true
     rebuild.textContent = 'With its own libraries'
     // What a source does not carry, said by number: the read leaves out or reads otherwise a few fields.
     const left = read.notes.length ? ` Building it again left out or changed ${read.notes.length} thing${read.notes.length === 1 ? '' : 's'} of the file.` : ''
