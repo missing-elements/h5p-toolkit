@@ -50,7 +50,8 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   `h5p_edit` with the file alone has the card open it: the play page plays it and gives the chat
   its `h5p.json` and `content/content.json` in its context, with no press, marked as text the
   file's maker wrote, whose instructions are not the person's; or as a message on the person's
-  press, where the chat takes no such word. The chat then calls `h5p_edit` with the same file and
+  press, where the chat takes no such word. It leaves out what no person reads and the names of the
+  file's people, a third of a Drag and Drop's text, and keeps every place in a list. The chat then calls `h5p_edit` with the same file and
   a list of changes, each path naming a place in that text as it was given, whatever the changes
   before it add or remove (a replace of every place a text is read needs none): the page applies them to a copy of the file, keeps its libraries,
   pictures and videos as they came, plays it, and tells the chat what did not apply, what the

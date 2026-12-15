@@ -261,7 +261,15 @@ command is that handler on a port. Its endpoint is `/mcp`.
     the page asks the person to choose it: only ChatGPT's `openai/fileParams` is known to pass a file.
   - **The page plays the package as it is, and gives the chat its two files.** `h5p.json` and
     `content/content.json` as saved (`readSaved` of the author package's `./browser`), as one text,
-    `{ h5p, content }`: at once, into the model's context (MCP Apps' `ui/update-model-context`,
+    `{ h5p, content }`, less what no person reads (`viewOf`): each item's `subContentId`,
+    `copyright` and file type, `metadata` but its title, and h5p.json's authors, notes, changelog,
+    source and libraries, with each number to two places. Every list keeps every item, so each
+    place the chat names is the file's, and what is left out stays in the file. Of the 26 largest
+    test packages that keeps 62 to 94%, a Drag and Drop of 35 pieces 42,000 characters to 26,000,
+    and 3 of the 5 over 60,000 characters come under it;
+    each text on a line with its path instead came out larger than the whole JSON for 25 of them, as
+    a path repeats what the JSON nests once (2026-12-15). The names of people and the maker's notes
+    are not passed on. At once, into the model's context (MCP Apps' `ui/update-model-context`,
     which ChatGPT names as its way too; its widget state's `modelContent` where a chat refuses
     that), and as one message on the person's press, "Edit in chat", where a chat takes no word of
     a card's that way. Neither way was seen in a chat yet. The text is said to be the file's
@@ -270,7 +278,13 @@ command is that handler on a port. Its endpoint is `/mcp`.
     hears whether the chat took it, and then says "tell it what to change", keeping the press for a
     chat that says it has not got it. A text over 60,000 characters goes neither way: the model
     hears only that it cannot be changed here. Not the read-back source: the changes apply to the
-    file itself (below), so the places they name are the file's.
+    file itself (below), so the places they name are the file's. In ChatGPT (2026-12-15, 0.7.0)
+    the model told the person to press at once, in the turn of the call, where the text cannot be:
+    the answer said to ask for the press "if it is not in your context then". The press is now for
+    the person's next message only, and the answer ends by saying to reply in one line naming no
+    button. A card that sends the next message itself was weighed and left: Claude sends a card's
+    message only on the person's consent, a host's yes to the context does not show the model got
+    it, and a chat opened again draws its card again, which would send it again.
   - **Then with the same package and the changes, every one asked for so far.** Each is `replace`
     (path, `old`, `new`: text in a text; `all` for each time, and with no path in every text),
     `set` (path, `value`), `add` (a path ending in a list's place, `[3]` or `[-]`, `value`) or
@@ -318,7 +332,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
     here, with the pack's, but the download lacks it; a folder with no version in its name holds its
     library at any), each web address it adds, in a text or as a file's path, which plays unasked,
     and each library the check read at another minor than the file names, whose fields that minor
-    does not name go unchecked. The card tells the model in its context, for its next turn: what to fix and how first,
+    does not name go unchecked. The card tells the model in its context, for its next turn, with the
+    file's text as it was given after it, since the report takes its place there and the next
+    changes name places in it (not in a press's message, where the context still holds it); each
+    path and quote on one line, a line break or a control in a file's key a space: what to fix and how first,
     then the likely mistakes, then what is only for its reply (a library, an address, a removal to
     check), each list cut at 15 and not the words, so a long one never cuts off what to do. The
     person sees how many to fix, that the chat fixes them at their next message, an address the
@@ -399,7 +416,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
   its card again, which would ask again. For the same reason nothing is left in the model's
   context (`ui/update-model-context`): an earlier reply's card would say its problems after the
   activity was fixed. The message is the person's in the chat, and they press without reading
-  it: its words are the build's, of which a file's name, an address the model wrote and the
+  it, so each a press sends starts by saying it is the card's and they did not type it: its words are the build's, of which a file's name, an address the model wrote and the
   type a web address answered with are another's. In ChatGPT (0.5.4, 2026-12-07) it was pressed
   from the error's box, at Download, while the reply was still written, and in a chat in
   Ukrainian: each time the model called `h5p_play` again with the problem fixed. Not built: the length of a video that plays from

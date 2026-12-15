@@ -407,8 +407,39 @@ export function applyChanges(saved, changes) {
   return { saved: { manifest: document.h5p, content: document.content }, applied, failed, did }
 }
 
-/** The document a chat sees of a package: its two files, as the changes name them. @param {Saved} saved */
+/** The document of a package: its two files, as the changes name them. @param {Saved} saved */
 export const documentOf = (saved) => ({ h5p: saved.manifest, content: saved.content })
+
+/** The fields of h5p.json a chat is shown: what names the activity and its licence, not its people, notes or libraries. */
+const SHOWN = new Set(['title', 'mainLibrary', 'language', 'defaultLanguage', 'license', 'licenseVersion', 'licenseExtras', 'yearFrom', 'yearTo', 'extraTitle'])
+
+/** Keys no person reads and no change needs, left out of what a chat is shown and kept in the file. */
+const UNSHOWN = new Set(['subContentId', 'copyright', 'mime', 'mimeType'])
+
+/**
+ * A value as a chat is shown it: less the keys above, metadata but its title, and each number to two
+ * places. A list keeps every item, so each place it names is the file's.
+ * @param {unknown} value
+ * @param {string} key
+ * @returns {unknown}
+ */
+function shown(value, key) {
+  if (Array.isArray(value)) return value.map((each) => shown(each, ''))
+  if (typeof value === 'number') return Number.isInteger(value) ? value : Math.round(value * 100) / 100
+  if (!isObject(value)) return value
+  if (key === 'metadata') return typeof value.title === 'string' ? { title: value.title } : undefined
+  return Object.fromEntries(Object.entries(value).filter(([each]) => !UNSHOWN.has(each)).map(([each, held]) => [each, shown(held, each)]).filter(([, held]) => held !== undefined))
+}
+
+/**
+ * What a chat is shown of a package, a third smaller for a Drag and Drop: its two files, less what no
+ * person reads and the names of its people (`shown`). Its paths are the file's: design/mcp.md.
+ * @param {Saved} saved
+ */
+export const viewOf = (saved) => ({
+  h5p: Object.fromEntries(Object.entries(saved.manifest).filter(([key]) => SHOWN.has(key)).map(([key, value]) => [key, shown(value, key)])),
+  content: shown(saved.content, '')
+})
 
 /**
  * The main library as `h5p.json` names it with its saved version, `H5P.DragQuestion 1.14`, or null.

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { buildPackage } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
+import { viewOf } from '../lib/changes.mjs'
 import * as verify from '@missing-elements/h5p-verify'
 import type { Browser, Frame } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -29,11 +30,8 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAY
 /** The stand-in chat's store, readable from any site as ChatGPT's is: what it holds, and what it was asked. */
 const HELD: Record<string, Uint8Array> = { 'photo.png': Buffer.from(PNG, 'base64'), 'clip.mp4': mp4(true, { seconds: 10 }) }
 const asked: string[] = []
-/** The two files the chat is given of a package the store holds, as saved: `{ h5p, content }`. */
-const savedOf = async (name: string) => {
-  const { manifest, content } = await readSaved(new File([Buffer.from(HELD[name]!)], name))
-  return { h5p: manifest, content }
-}
+/** What the chat is given of a package the store holds: its two files as saved, less what no person reads. */
+const savedOf = async (name: string) => viewOf(await readSaved(new File([Buffer.from(HELD[name]!)], name)))
 /** The two files of what the page's Download saves, read from its own address in the frame. */
 const savedOfDownload = async (frame: Frame) => {
   const base64 = await frame.evaluate(`(async () => {
@@ -359,6 +357,8 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         await page.waitForFunction('window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
         const report = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
         expect({ applied: report.applied, total: report.total, failed: report.failed, stopped: report.stopped }).toEqual({ applied: 1, total: 1, failed: [], stopped: undefined })
+        // With the file's text as it was given, which the report takes the place of in the chat's context.
+        expect(JSON.parse(report.text!)).toEqual(await savedOf(held))
         const changed = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
         expect((await savedOfDownload(changed)).h5p.title).toBe('Changed')
       } finally {

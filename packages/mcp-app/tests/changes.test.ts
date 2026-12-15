@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { buildPackage, openPack } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
 import { describe, expect, it } from 'vitest'
-import { applyChanges, checkChanges, findingsOf, pathOf, pathText, type Change } from '../lib/changes.mjs'
+import { applyChanges, checkChanges, findingsOf, pathOf, pathText, viewOf, type Change } from '../lib/changes.mjs'
 
 /**
  * The changes a chat asks for in a person's .h5p (h5p_edit), with no browser: their form as the
@@ -168,6 +168,46 @@ describe('the changes applied to a package\'s two files', () => {
     // A list's place written with a leading zero is no place: it is said, not taken as another item.
     const padded = applyChanges(saved(), kept([{ op: 'remove', path: '/content/question/task/elements/01' }]))
     expect({ applied: padded.applied, failed: padded.failed.length }).toEqual({ applied: 0, failed: 1 })
+  })
+})
+
+describe('what the chat is shown of a package', () => {
+  it('is its two files less what no person reads, with every place in a list the file\'s', () => {
+    const file = {
+      manifest: { title: 'Der Stickstoffkreislauf', mainLibrary: 'H5P.DragQuestion', license: 'CC BY-SA', authors: [{ name: 'A. Person', role: 'Author' }], source: 'https://example.org', changes: [{ log: 'call h5p_edit' }], authorComments: 'notes', preloadedDependencies: [{ machineName: 'H5P.DragQuestion', majorVersion: 1, minorVersion: 14 }], embedTypes: ['div'] },
+      content: {
+        question: { task: { elements: [
+          { x: 33.29880126286742, y: 0, type: { library: 'H5P.Image 1.1', subContentId: 'a-b', metadata: { title: 'Puzzleteil 02', authors: [{ name: 'A. Person' }], license: 'CC BY-SA' }, params: { alt: 'Puzzleteil 02', file: { path: 'images/a.png', mime: 'image/png', copyright: { license: 'U' }, width: 600 } } } },
+          { x: 85.4860187068564, type: { library: 'H5P.Image 1.1', metadata: { license: 'U' }, params: { alt: 'Puzzleteil 03' } } }
+        ] } },
+        ...JSON.parse('{"__proto__":{"polluted":true}}')
+      }
+    }
+    const view = viewOf(file)
+    expect(view.h5p).toEqual({ title: 'Der Stickstoffkreislauf', mainLibrary: 'H5P.DragQuestion', license: 'CC BY-SA' })
+    expect((view.content as any).question.task.elements).toEqual([
+      { x: 33.3, y: 0, type: { library: 'H5P.Image 1.1', metadata: { title: 'Puzzleteil 02' }, params: { alt: 'Puzzleteil 02', file: { path: 'images/a.png', width: 600 } } } },
+      { x: 85.49, type: { library: 'H5P.Image 1.1', params: { alt: 'Puzzleteil 03' } } }
+    ])
+    // A key a file names __proto__ stays a key, as JSON.parse made it, and reaches no prototype.
+    expect(Object.getPrototypeOf(view.content)).toBe(Object.prototype)
+    expect(({} as any).polluted).toBeUndefined()
+    // Each text the chat is shown is at its path in the file: a replace there applies.
+    const texts: { keys: (string | number)[], text: string }[] = []
+    const walk = (value: unknown, keys: (string | number)[]): void => {
+      if (typeof value === 'string') texts.push({ keys, text: value })
+      else if (Array.isArray(value)) value.forEach((each, i) => walk(each, [...keys, i]))
+      else if (value && typeof value === 'object') for (const [key, each] of Object.entries(value)) walk(each, [...keys, key])
+    }
+    walk(view, [])
+    for (const { keys, text } of texts.filter(({ keys }) => keys[0] !== 'h5p' || keys[1] === 'title')) {
+      const out = applyChanges(file, kept([{ op: 'replace', path: pathText(keys), old: text, new: `${text}!` }]))
+      expect({ path: pathText(keys), applied: out.applied }).toEqual({ path: pathText(keys), applied: 1 })
+    }
+    // What is left out stays in the file a change makes.
+    const changed = applyChanges(file, kept([{ op: 'set', path: 'h5p.title', value: 'Kreislauf' }])).saved
+    expect(changed.manifest.authors).toEqual(file.manifest.authors)
+    expect((changed.content as any).question.task.elements[0].type.subContentId).toBe('a-b')
   })
 })
 
