@@ -1035,6 +1035,8 @@ function notPlaying(): void {
   packaged = null
   source = undefined
   readText = unread = ''
+  // The next one's text is the chat's to take or not: what it said of this one is no answer for that.
+  readTold = null
   stopped = null
   askPackage(`It does not play here: ${why}`)
 }

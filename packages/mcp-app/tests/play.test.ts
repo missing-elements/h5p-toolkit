@@ -113,6 +113,10 @@ beforeAll(async () => {
         main.minorVersion = Number(main.minorVersion) + by
       })
     }
+    // One that reads, as its two files are whole, and does not play, as no library is its main one.
+    HELD['nowhere.h5p'] = await exportedAs(HELD['rivers.h5p'], (manifest) => {
+      manifest.mainLibrary = 'H5P.Nowhere'
+    })
     // Image Hotspots as 1.10 saved it: its step to 1.11 renames `color`, so a step runs in the page.
     await writeFile(join(dir, 'delta.png'), HELD['photo.png']!)
     const { color: _, ...rest } = HOTSPOTS.params
@@ -134,9 +138,10 @@ afterAll(async () => {
   chat?.close()
 })
 
-/** A stand-in card for a package: it says the chat takes messages, gives the address of the one named, or says none came, and hears the rest; a chat that would not take the text in its context, where readOk is false. */
-const packageCard = (address: string, held: string | null, toldOk = true, readOk = true) => `<!doctype html><iframe src="${address}" style="width:800px;height:600px"></iframe><script>
+/** A stand-in card for a package: it says the chat takes messages, gives the address of the one named, or says none came, and hears the rest; a chat that would not take the text in its context, where readOk is false (for a list, each read in turn). */
+const packageCard = (address: string, held: string | null, toldOk = true, readOk: boolean | boolean[] = true) => `<!doctype html><iframe src="${address}" style="width:800px;height:600px"></iframe><script>
   window.heard = []
+  const reads = ${JSON.stringify([readOk].flat())}
   let said = false
   addEventListener('message', (event) => {
     if (event.data?.source !== 'h5p-play') return
@@ -146,7 +151,7 @@ const packageCard = (address: string, held: string | null, toldOk = true, readOk
     if (!said) { said = true; tell({ type: 'asks' }) }
     if (type === 'needs-package' || type === 'needs-files') tell(${held === null ? "{ type: 'no-package' }" : `{ type: 'package', link: location.origin + '/store/${held}', name: '${held}' }`})
     if (type === 'hand') tell({ type: 'handed', id: event.data.id, ok: true })
-    if (type === 'read') tell({ type: 'read-told', ok: ${readOk} })
+    if (type === 'read') tell({ type: 'read-told', ok: reads.length > 1 ? reads.shift() : reads[0] })
     if (type === 'findings') tell({ type: 'told', id: event.data.id, ok: ${toldOk} })
   })
 </script>`
@@ -385,6 +390,22 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await expect.poll(() => tab.textContent('#title')).toBe('One picture')
     } finally {
       await tab.close()
+    }
+  })
+
+  it('hears for each package chosen whether the chat took its text, so one that did not play leaves its answer behind', async () => {
+    const page = await browser.newPage()
+    try {
+      // The chat took the text of one that does not play, and not of the one chosen next: that one has the button.
+      chatPage = packageCard(`${origin}/h5p/play/#package`, 'nowhere.h5p', true, [true, false])
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await expect.poll(() => played.textContent('#ask-text'), { timeout: 90_000 }).toMatch(/^It does not play here: /)
+      await played.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
+      await played.waitForSelector('#hand:not([hidden])', { timeout: 90_000 })
+      expect((await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'read').map((message) => message.name)).toEqual(['nowhere.h5p', 'rivers.h5p'])
+    } finally {
+      await page.close()
     }
   })
 })
