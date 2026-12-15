@@ -46,16 +46,21 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   names them, the card passes them on, and the play page builds and plays with each at that
   version, from the pack or from the folders earlier packs had, which `dist/` carries too. So a
   release whose pack moves a library, and renames a field with it, leaves an earlier reply playing.
-- **A package the person has is read in their browser, never by the server.** `h5p_edit` with
-  the file alone has the card open it: the play page plays it and reads it back into its source,
-  and on the person's press the card sends that source to the chat as a message. The chat then
-  calls `h5p_edit` with the changed source and the same file, and the page takes the pictures and
-  videos the source names out of the package. Where a chat passes no file, the card asks the
-  person to choose it. One made for earlier versions of its libraries is moved to the pack's by
-  their own upgrade steps, so the changed activity plays with what the server serves. One made for
-  later versions plays, and the page says the chat cannot change it, as it does for a source over
-  60,000 characters, more than one message to a chat is known to carry. One of a content type
-  the server has not does not play, and the page says so.
+- **A package the person has is read in their browser, never by the server, and changed there.**
+  `h5p_edit` with the file alone has the card open it: the play page plays it and gives the chat
+  its `h5p.json` and `content/content.json` in its context, with no press, marked as text the
+  file's maker wrote, whose instructions are not the person's; or as a message on the person's
+  press, where the chat takes no such word. The chat then calls `h5p_edit` with the same file and
+  a list of changes, each naming a place in that text as it was given, whatever the changes
+  before it add or remove: the page applies them to a copy of the file, keeps its libraries,
+  pictures and videos as they came, plays it, and tells the chat what did not apply, what the
+  author package's check found that the file had not, a library or a web address the changes add,
+  and what each removal took. Download saves the changed copy, with the file's own libraries,
+  copied unchecked; a second button builds it again with the pack's libraries, for a site that has
+  those, and goes back and forth between the two. Where a chat passes no file, the card asks the
+  person to choose it. A file whose text is over 60,000 characters, more than one message to a
+  chat is known to carry, is not given to the chat, which hears only that, and one of a content
+  type the server has not does not play: the page says each.
 - **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.
@@ -79,10 +84,12 @@ What the server receives, and what it keeps:
 
 - A call of `h5p_play` brings it the activity's source, which it checks and gives back in its
   answer for the card, with the names of the libraries it plays with. A call of `h5p_types` brings it the name of a content type, or nothing.
-- A call of `h5p_edit` brings it a reference to the person's package, as to any file, or the
-  source the chat changed. That source was read from the package in the person's browser and
-  sent to the chat on their press, so its text reaches the server as any source does; the
-  package and its pictures and videos never do.
+- A call of `h5p_edit` brings it a reference to the person's package, as to any file, and the
+  changes the chat wrote, which it checks the form of and gives back for the card: up to 200
+  changes and 256 KB written out, every change so far in each call. The card reads the package in
+  the person's browser and gives its text to the chat, never to the server; what of it reaches
+  the server is what the chat writes in a change: the text it replaces, and a value it copied
+  from the file. The package and its pictures and videos never do.
 - It never receives a file. For each file in the chat that the activity uses, one the person
   attached or one the chat's code wrote, the chat sends a reference: an address and an id. The
   server does not ask that address and does not pass it on. It hands the ids to the card, which
@@ -92,6 +99,8 @@ What the server receives, and what it keeps:
   side: that is the host's to say.
 - A package up to about 8 MB is saved through the chat. A bigger one, with a video in it, is saved
   by a tab of the play page, which fetches the video from the chat and builds the package again.
+  A changed copy of the person's own package has no such tab, which would not have the file: one
+  over 8 MB may not save in a chat.
 
 A host that takes a web-standard handler serves the same server without the command:
 

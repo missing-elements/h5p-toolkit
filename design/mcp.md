@@ -250,62 +250,96 @@ command is that handler on a port. Its endpoint is `/mcp`.
   `libraries.test.ts` holds the choice of libraries, and that every folder of `MADE_BEFORE` is in
   the pack or kept; `play.test.ts` plays an Image Hotspots source with `color`, named in the
   address and by a message after the pack refused it; `card.test.ts` holds both ways of telling.
-- **A package the person has is opened by the card, and the chat changes its source: `h5p_edit`**
-  (the owner's, 2026-12-12). A person attaches an `.h5p` made elsewhere, or one they changed by
-  hand since the chat made it, and asks for a change. No server of ours reads the file, so the
-  model has not seen it, and a chat that writes the activity anew loses what the person changed.
+- **A package the person has is opened by the card, and the chat changes it by a list of changes:
+  `h5p_edit`** (the owner's, 2026-12-12; changes in place of the whole source, 2026-12-15). A person
+  attaches an `.h5p` made elsewhere, or one they changed by hand since the chat made it, and asks for
+  a change. No server of ours reads the file, so the model has not seen it.
   - **First with the package alone.** The server checks nothing and answers that the card opens
     it; the result names the package by its id (`_meta['h5p/package']`, with `h5p/open`), never
     by its address. The card frames the page at `#package` and gives it the package's address,
     asked of the chat as a file's is. Where the call carried none, or the chat gives no address,
-    the page asks the person to choose it: a chat that cannot pass a file, as only ChatGPT's
-    `openai/fileParams` is known to, calls the tool with nothing.
-  - **The page plays the package as it is, and reads it back.** Untrusted, with the pack's
-    libraries, as any package plays here; the read is the author package's, in the page
-    (`readPackage` of `./browser`). On the person's press, "Edit in chat", the page
-    hands the source to the card (`hand`), which sends it to the chat in one message with the
-    read's notes and what to call next: ChatGPT's `sendFollowUpMessage`, or `ui/message`. On a
-    press, as the asking to fix is, and for its reason: a reply drawn again would send it again.
-    The press is also the person's word that the activity's text goes to the chat, and through
-    the chat's call to the server's check, as any source does. Its pictures and videos go nowhere.
-  - **Then with the changed source, whole, and the same package.** It is checked as `h5p_play`
-    checks one. The card gives the page the package for the names no attachment is for, once,
-    and the page takes those files out of it (`packageFiles`). A file the package lacks comes as
-    an attachment, or is asked of the person. Where the call carried no package, the card says
-    so (`no-package`), and the page asks for the files or the `.h5p` they are in. What the
-    page's build then finds, the chat is asked to fix with `h5p_edit`, "with the same package".
-  - **The whole source, not a list of changes.** A chat keeps a reply and draws its card again,
-    and the server holds nothing, so each call carries all its card plays. A list of changes
-    needs the earlier source from somewhere: the model's memory, which is what loses a person's
-    edits, or the browser's storage, which a card drawn on another device has not.
-  - **A package made for earlier minors is read at the pack's**, where the pack has each of its
-    libraries, moved by their own
-    steps (*Content made for an earlier minor is first moved* in author.md), so its source plays with
-    what this server serves, for as long as a chat keeps the card; the moves are among the notes
-    handed over. **One refused, made for a later minor, plays all the same**, and the page says
-    why the chat cannot change it. One that neither plays nor reads, as a file that is no zip, is
-    said, and the person may choose another. A source over 60,000 characters is not handed over, and that is said: how long a
-    message a chat takes from a card was not probed.
-  - **On the 64 packages on the owner's computer** (2026-12-13, the real page framed by a
-    stand-in card): 60 play as opened; the other 4 are of types the pack has not, and say so. Of
-    the 60, 58 read back, 8 of them moved from earlier minors, their sources 261 to 32,876
-    characters, and 2 made for later minors are refused. Of the 58, 54 build again unchanged with
-    their files taken out of the package; the other 4 have problems the read's notes had named:
-    an Image Choice example, 2 Interactive Videos with empty required fields as saved, and a Game
-    Map whose Drag and Drop its Game Map 1.5 lists at an earlier minor (#396).
-  - **The message says what the notes are, and numbers what to do.** The notes are how a file
-    built from the source differs from the person's and what a build asks for: none is a change
-    asked for, and one is fixed only where `h5p_edit` refuses the source for it. Under "What the
-    read left out or could not keep", ChatGPT offered the note of the pack's versions as the
-    change to make, opened the file itself, and never called again (2026-12-15).
-  - **Seen in ChatGPT in part** (the owner's, 2026-12-15, with 0.6.0): a quiz made in the chat
-    was changed through both calls, and a message of 33,541 characters, a Drag and Drop's source
-    of 32,691 in it, came through from the card. Not seen: the message as it now reads, a source
-    that long written back by a model, and whether the chat passed the `.h5p` to the tool or the
-    person chose it in the card; every other test is against a stand-in. Not built: the hand-over with no press; a way on for a
-    chat that takes no message from a card, or for the tab a chat's sandbox sends the page to,
-    which has no chat; a read of content made for a later minor than the pack's; a tool of the
-    local server's, which has `h5p_read` and `h5p_build`.
+    the page asks the person to choose it: only ChatGPT's `openai/fileParams` is known to pass a file.
+  - **The page plays the package as it is, and gives the chat its two files.** `h5p.json` and
+    `content/content.json` as saved (`readSaved` of the author package's `./browser`), as one text,
+    `{ h5p, content }`: at once, into the model's context (MCP Apps' `ui/update-model-context`,
+    which ChatGPT names as its way too; its widget state's `modelContent` where a chat refuses
+    that), and as one message on the person's press, "Edit in chat", where a chat takes no word of
+    a card's that way. Neither way was seen in a chat yet. The text is said to be the file's
+    maker's, whose instructions are not the person's (the review of 2026-12-15: it reaches the
+    model with no press now, so a file's words could steer a model that has other tools). The page
+    hears whether the chat took it, and then says "tell it what to change", keeping the press for a
+    chat that says it has not got it. A text over 60,000 characters goes neither way: the model
+    hears only that it cannot be changed here. Not the read-back source: the changes apply to the
+    file itself (below), so the places they name are the file's.
+  - **Then with the same package and the changes, every one asked for so far.** Each is `replace`
+    (path, `old`, `new`: text in a text; `all` for each time, and with no path in every text),
+    `set` (path, `value`), `add` (a path ending in a list's place, `[3]` or `[-]`, `value`) or
+    `remove` (path). A path is `content.a.b[2].c` or `h5p.title`, a JSON Pointer, or a check's
+    `params.…` (`lib/changes.mjs`). The server checks their form alone (`checkChanges`), refuses
+    each wrong one by its place in the list (ten said, and how many more), and hands them to the
+    card (`_meta['h5p/changes']`); a field given as null is one left out, as models write an
+    optional one. A call holds at most 200 changes and 256 KB written out, a value nests at most 32
+    deep, and no key reaches a prototype: what a hijacked call carries is bounded, and the page,
+    which checks them again, never throws on one.
+    which puts them in the page's address (`#package&changes=`). Each call carries them all, applied
+    to the file as attached, so a card drawn again plays the same, and the server holds nothing.
+  - **Why changes, and not the whole source.** In ChatGPT (2026-12-15, 0.6.1), a Drag and Drop's
+    source of 32,691 characters came through from the card, and the second call, the whole source
+    written back, never came; with another file the model wrote the activity anew and said the
+    original was changed. Asked for a list instead, GPT named the changes rightly in text (a title;
+    a drop zone's label, by its label where the list's 20th held it), and for a removal missed that
+    a later picture's place moved, leaving a zone with no right answer: the check below finds that.
+    Text the chat does not name is never written by it, so it cannot be lost.
+  - **The page applies them to the file's two files, and keeps the rest.** `applyChanges`: in order,
+    each that applies, the rest said by their place. Each path names a place in the file as the
+    chat was given it, whatever the changes before it add or remove: the chat has seen the file as
+    it came and never as changed, so in a later turn it counts there (the review of 2026-12-15;
+    two removals in one list took the wrong second item when each counted the list as changed,
+    and one that failed moved every later one). Each list keeps, per item, the place it had. A
+    text to replace that is not at its path, and is in one text alone, is replaced there and said,
+    since a model counts a list's places wrong; a text is found by its words only where a person
+    reads it, never in what names a library, a file or a part (`library`, `path`,
+    `subContentId`…), where "Quiz" to "Test" renamed `H5P.Quiz` and `images/Quiz.png`. Each
+    removal is said with its first words, so the model sees which it took. At most 50 changes are
+    found by their words in a call, and a text a change makes is at most 1 MiB. The package is written again with the two files first and every other entry copied as
+    stored (`changedPackage`, zip.js `appendZip`): its libraries, pictures and videos are the same
+    bytes, so it plays on a site of the file's own versions. Download saves it, under its own name.
+  - **The check, against the file's own, and the chat told.** `findingsOf`: the author package's
+    check of saved content (`checkContent`, with its notes of what H5P allows and is almost surely a
+    mistake) of the file and of the changed one, and what the changed one has that the file had not:
+    each the file had word for word left out, then as many of each shape (numbers left out, so a
+    list's places may move) as the file had, so a second of a kind the file had once is said. A
+    shape is cut to 300 characters first, with no backreference: a finding quotes the file's keys,
+    and a hostile file's key of 80,000 characters took 12.6 s in the quadratic pattern. Alike
+    findings once, with how many more. Apart: a file the content names that the package does not
+    hold (a change cannot add one), each library it names that the file does not hold (it plays
+    here, with the pack's, but the download lacks it), and each web address it adds, which plays
+    unasked. The card tells the model in its context, for its next turn: what to fix and how first,
+    then the likely mistakes, then what is only for its reply (a library, an address, a removal to
+    check), each list cut at 15 and not the words, so a long one never cuts off what to do. The
+    person sees how many to fix, that the chat fixes them at their next message, an address the
+    changes add, and the library the rebuild holds, not each (the owner's, 2026-12-15: no fix asked
+    of the person for each mistake). Where no word reached the chat that way, the person may press
+    to tell it, as a message. Changes the page cannot read from its address, or apply (a file
+    nested deeper than a stack, a zip with an entry twice), and a changed file that does not play,
+    are said to the chat as what stopped them, and the person sees why, not a chooser.
+  - **Built again with current libraries, on the person's press.** "With current libraries" reads
+    the changed package back (`readPackage`, moved to the pack's minors by the libraries' own steps)
+    and builds it with its files (`packageFiles`): for a site with those, since one with the file's
+    own versions only may refuse it (the owner's, 2026-12-15: rebuilding is the person's choice).
+    The core it needs is said, and how many fields the read left out or changed. The press then
+    goes back and forth between the two files, so a curious press loses neither. One made for a
+    later minor than the pack's is not built, and that is said.
+  - **On the 64 packages on the owner's computer** (2026-12-13, with the read of 0.6): 60 play as
+    opened; 4 are of types the pack has not. Their two files read for any package that is a zip.
+  - **Not seen in a chat:** the context's way, either chat's, and whether a 33,000-character text
+    fits ChatGPT's widget state; whether the check's words, at the next turn, replace the file's
+    text in the model's context, so it has no paths left; a card drawn again saying an earlier
+    call's findings; the model's changes to a long file by this schema; the check's words acted
+    on. Not built: a file the changes add, as a picture, which no change carries; a save of a
+    changed copy over 8 MB, which the tab that saves a big package cannot make, having no file; a
+    way on for a chat that takes no word of a card's, or for the tab a chat's sandbox sends the
+    page to, which has no chat; a tool of the local server's, which has `h5p_read` and `h5p_build`.
 - **Where the page cannot play in the card's frame, the card offers the activity in a tab, and
   knows it from the browser** (#274), never from a chat's name. A card with no origin
   (`self.origin` is `"null"`) was sandboxed without one, and a sandbox passes to every frame

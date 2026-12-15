@@ -1,0 +1,527 @@
+/**
+ * The changes a chat asks for in a person's .h5p (h5p_edit), checked for their form by the server and
+ * applied in the browser to `h5p.json` and `content/content.json`, seen as `{ h5p, content }`: design/mcp.md.
+ *
+ * @typedef {{ manifest: Record<string, unknown>, content: Record<string, unknown> }} Saved
+ * @typedef {string | number} Key a field's name, or a place in a list; `-` past a list's end
+ * @typedef {{ op: 'replace', path?: string, old?: string, new: string, all?: boolean }
+ *   | { op: 'set', path: string, value: unknown }
+ *   | { op: 'add', path: string, value: unknown }
+ *   | { op: 'remove', path: string }} Change
+ * @typedef {{ path: string, message: string }} Problem
+ * @typedef {Parameters<typeof loadLibraries>[0]} Libraries the pack a check loads libraries from
+ * @typedef {{ holder: Record<string, unknown> | unknown[], key: Key }} Place
+ */
+
+import { checkContent, librariesIn, loadLibraries } from '@missing-elements/h5p-author/core'
+
+/** Changes in one call: each call carries every change so far, so a long session adds up. */
+export const CHANGES_MOST = 200
+
+/** The changes of one call written out, at most: the card reads the chat a file of 60,000 characters. */
+export const CHANGES_SIZE = 256 * 1024
+
+/** How deep a change's value nests, at most: an H5P content nests far less. */
+const DEPTH_MOST = 32
+
+/** Changes found by their words alone, at most: each walks every text of the file. */
+const WALKS_MOST = 20
+
+/** How much longer a change makes the file's texts, at most: a replace in every text multiplies what it puts. */
+const TEXT_MOST = 1048576
+
+/** A path longer than any an H5P content nests to. */
+const PATH_MOST = 1000
+
+/** The fields of `h5p.json` a source writes at its top, which a path may name without `h5p.`. */
+const OWN = new Set(['title', 'language', 'license', 'licenseVersion', 'authors', 'source', 'yearFrom', 'yearTo', 'changes', 'authorComments', 'defaultLanguage', 'extraTitle'])
+
+/** Keys that name what H5P runs and finds, not what a person reads: a text found by its words is never one. */
+const WIRING = new Set(['library', 'path', 'mime', 'mimeType', 'subContentId', 'machineName', 'contentType'])
+
+/** Keys no path takes: on a plain object they reach its prototype, not a field. */
+const BARRED = new Set(['__proto__', 'constructor', 'prototype'])
+
+const OPS = new Set(['replace', 'set', 'add', 'remove'])
+
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** A text quoted in a message, cut short where long: a failed change is said, not echoed whole. @param {string} text */
+const quote = (text) => JSON.stringify(text.length > 80 ? `${text.slice(0, 80)}…` : text)
+
+/**
+ * A path as its keys, the first `h5p` or `content`: `content.a[19].label`, a JSON Pointer, a check's
+ * `params.…`, or a field of `h5p.json` alone, as `title`. Null for one that names neither file, or a prototype's key.
+ * @param {unknown} path
+ * @returns {Key[] | null}
+ */
+export function pathOf(path) {
+  if (typeof path !== 'string' || !path.trim() || path.length > PATH_MOST) return null
+  /** @type {Key[]} */
+  let keys = []
+  const text = path.trim()
+  if (text.startsWith('/')) {
+    // A place in a list as a number; one with a leading zero is a field's name, as a pointer has it.
+    keys = text.slice(1).split('/').map((key) => /^(?:0|[1-9]\d*)$/.test(key) ? Number(key) : key.replace(/~1/g, '/').replace(/~0/g, '~'))
+  } else {
+    const token = /(?:^|\.)([^.[\]]+)|\[(\d+|-)\]|\[(["'])(.*?)\3\]/gy
+    let at = 0
+    for (let match = token.exec(text); match; match = token.exec(text)) {
+      keys.push(match[1] ?? (match[2] === undefined ? match[4] : match[2] === '-' ? '-' : Number(match[2])))
+      at = token.lastIndex
+    }
+    if (at !== text.length) return null
+  }
+  if (keys.some((key) => typeof key === 'string' && BARRED.has(key))) return null
+  const [first, ...rest] = keys
+  // `h5p.json.title` as the file's name and a field, not a field `json`.
+  const inFile = rest[0] === 'json' ? rest.slice(1) : rest
+  if (first === 'h5p' || first === 'h5p.json') return ['h5p', ...(first === 'h5p' ? inFile : rest)]
+  if (first === 'content' || first === 'content.json' || first === 'params') return ['content', ...(first === 'content' ? inFile : rest)]
+  if (typeof first === 'string' && OWN.has(first)) return ['h5p', first, ...rest]
+  return null
+}
+
+/**
+ * A path written back as the chat reads it, `content.a.b[3].c`, and as `pathOf` reads it again:
+ * a field whose name a dot path cannot hold, in brackets.
+ * @param {Key[]} keys
+ */
+export const pathText = (keys) => keys.map((key, i) => typeof key === 'number' || key === '-'
+  ? `[${key}]`
+  : !key || /[.[\]"']/.test(key) ? `["${key}"]` : i ? `.${key}` : key).join('')
+
+/**
+ * A check's path, `params.…` of the content as saved, as the document's: `content.…`; a field of
+ * the source's top as `h5p.json`'s.
+ * @param {string} path
+ */
+export const documentPath = (path) => {
+  const keys = pathOf(path)
+  return keys ? pathText(keys) : path
+}
+
+/**
+ * What is wrong with a value's nesting, walked without recursion, as a value from a hostile call
+ * may nest deeper than a stack: too deep, or a key that reaches a prototype. Empty where nothing is.
+ * @param {unknown} value
+ * @param {number} most
+ */
+function tooDeep(value, most) {
+  /** @type {[unknown, number][]} */
+  const left = [[value, 0]]
+  while (left.length) {
+    const [each, depth] = /** @type {[unknown, number]} */ (left.pop())
+    if (each === null || typeof each !== 'object') continue
+    if (depth > most) return `nests deeper than ${most - 2} levels`
+    for (const [key, inner] of Object.entries(each)) {
+      if (BARRED.has(key)) return `holds the key ${key}, which no H5P content has`
+      left.push([inner, depth + 1])
+    }
+  }
+  return ''
+}
+
+/**
+ * The changes a call carried, in their form alone, since what is in the file is not known here. A field
+ * given as null is one left out, as a model writes an optional one.
+ * @param {unknown} changes
+ * @returns {{ changes: Change[], problems: Problem[] }}
+ */
+export function checkChanges(changes) {
+  /** @type {Problem[]} */
+  const problems = []
+  if (!Array.isArray(changes)) return { changes: [], problems: [{ path: 'changes', message: 'is not a list of changes' }] }
+  if (!changes.length) return { changes: [], problems: [{ path: 'changes', message: 'is empty: give at least one change' }] }
+  if (changes.length > CHANGES_MOST) return { changes: [], problems: [{ path: 'changes', message: `holds ${changes.length} changes, and a call takes at most ${CHANGES_MOST}` }] }
+  const deep = tooDeep(changes, DEPTH_MOST + 2)
+  if (deep) return { changes: [], problems: [{ path: 'changes', message: deep }] }
+  const size = JSON.stringify(changes).length
+  if (size > CHANGES_SIZE) return { changes: [], problems: [{ path: 'changes', message: `is ${size.toLocaleString('en-GB')} characters written out, and a call takes at most ${CHANGES_SIZE.toLocaleString('en-GB')}: change less at once` }] }
+  /** @type {Change[]} */
+  const kept = []
+  changes.forEach((change, i) => {
+    const at = `changes[${i}]`
+    const report = (/** @type {string} */ where, /** @type {string} */ message) => problems.push({ path: where ? `${at}.${where}` : at, message })
+    if (!isObject(change)) return report('', 'is not a change: an object with op and path')
+    const op = change.op
+    if (typeof op !== 'string' || !OPS.has(op)) return report('op', `is ${JSON.stringify(op) ?? 'missing'}: one of replace, set, add, remove`)
+    const path = change.path ?? undefined
+    const old = change.old ?? undefined
+    const keys = path === undefined ? null : pathOf(path)
+    if (path !== undefined && !keys) return report('path', `is ${JSON.stringify(path)}, which names no place in h5p or content: write it as content.a.b[2].c or h5p.title`)
+    if (keys && keys.length < 2) return report('path', 'names a whole file: name a field in it')
+    if (op === 'replace') {
+      if (typeof change.new !== 'string') return report('new', 'is not text: replace puts text in place of text; set puts any other value')
+      if (old !== undefined && (typeof old !== 'string' || !old)) return report('old', 'is not text: give the text to replace, or leave it out to replace the whole value')
+      if (!keys && !(change.all === true && typeof old === 'string')) return report('path', 'is missing: name the text\'s place, or give old with all: true to replace it everywhere')
+      if (keys?.at(-1) === '-') return report('path', 'ends past a list\'s end, where there is no text to replace')
+      return void kept.push({ op: 'replace', ...(keys ? { path: pathText(keys) } : {}), ...(old === undefined ? {} : { old }), new: change.new, ...(change.all === true ? { all: true } : {}) })
+    }
+    if (!keys) return report('path', 'is missing')
+    if (op === 'remove') {
+      if (keys.at(-1) === '-') return report('path', 'ends past a list\'s end, where there is nothing to remove')
+      return void kept.push({ op: 'remove', path: pathText(keys) })
+    }
+    if (change.value === undefined || change.value === null) return report('value', `is missing: ${op} needs the value to put there`)
+    if (op === 'add' && typeof keys.at(-1) !== 'number' && keys.at(-1) !== '-') return report('path', 'does not end in a place in a list, as [2], or [-] for after the last: add inserts into a list; set sets a field')
+    kept.push({ op: op === 'add' ? 'add' : 'set', path: pathText(keys), value: change.value })
+  })
+  return { changes: problems.length ? [] : kept, problems }
+}
+
+/**
+ * The document as the changes change it, each path counted in it as the chat was given it, which it never
+ * sees changed: each list keeps, per item, the place it had then, or -1 for one a change put there.
+ * @param {Saved} saved
+ */
+function changing(saved) {
+  const document = structuredClone({ h5p: saved.manifest, content: saved.content })
+  /** @type {WeakMap<unknown[], number[]>} */
+  const origins = new WeakMap()
+  /** @param {unknown[]} list */
+  const originOf = (list) => {
+    let origin = origins.get(list)
+    if (!origin) origins.set(list, origin = list.map((_, i) => i))
+    return origin
+  }
+  /** A place in a list as the chat counts it, where that item is now; -1 where it is not there. @param {unknown[]} list @param {Key} key */
+  const now = (list, key) => {
+    const at = typeof key === 'number' ? key : typeof key === 'string' && /^\d+$/.test(key) ? Number(key) : NaN
+    return Number.isInteger(at) ? originOf(list).indexOf(at) : -1
+  }
+  return {
+    document,
+    /**
+     * Where a path leads: the holder of its last key, and that key as the holder takes it, a list's
+     * place where the item is now. Null where a key before the last is not there.
+     * @param {Key[]} keys
+     * @returns {Place | null}
+     */
+    placeOf(keys) {
+      /** @type {unknown} */
+      let holder = document
+      for (const [i, raw] of keys.entries()) {
+        const last = i === keys.length - 1
+        if (Array.isArray(holder)) {
+          if (last) return { holder, key: raw === '-' ? '-' : raw }
+          const at = now(holder, raw)
+          if (at < 0) return null
+          holder = holder[at]
+        } else if (isObject(holder)) {
+          const key = String(raw)
+          if (last) return { holder, key }
+          if (!Object.hasOwn(holder, key)) return null
+          holder = holder[key]
+        } else return null
+      }
+      return null
+    },
+    /** The value at a place. @param {Place} place */
+    valueIn({ holder, key }) {
+      if (!Array.isArray(holder)) return typeof key === 'string' && Object.hasOwn(holder, key) ? holder[key] : undefined
+      const at = now(holder, key)
+      return at < 0 ? undefined : holder[at]
+    },
+    /** A value put at a place, a field made where it is not there; false for a place a list has not. @param {Place} place @param {unknown} value */
+    put({ holder, key }, value) {
+      if (!Array.isArray(holder)) {
+        holder[String(key)] = value
+        return true
+      }
+      const at = now(holder, key)
+      if (at < 0) return false
+      holder[at] = value
+      return true
+    },
+    /** An item of a list taken out, by the place the chat counts; false where it is not there. @param {unknown[]} list @param {Key} key */
+    remove(list, key) {
+      const at = now(list, key)
+      if (at < 0) return false
+      list.splice(at, 1)
+      originOf(list).splice(at, 1)
+      return true
+    },
+    /**
+     * An item put in a list before the one the chat counts at that place, after any put there
+     * already; at the end for `-`, or for a place past the list as it came.
+     * @param {unknown[]} list @param {Key} key @param {unknown} value
+     */
+    add(list, key, value) {
+      const origin = originOf(list)
+      const length = origin.reduce((most, place) => Math.max(most, place + 1), 0)
+      const k = key === '-' ? Infinity : Number(key)
+      if (k !== Infinity && k > length) return length
+      const at = origin.findIndex((place) => place >= k)
+      const there = at < 0 ? list.length : at
+      list.splice(there, 0, value)
+      origin.splice(there, 0, -1)
+      return -1
+    },
+    /** A path the walk found, as the chat counts it; an item a change put there is said as `[+]`. @param {Key[]} keys */
+    asGiven(keys) {
+      /** @type {unknown} */
+      let holder = document
+      return pathText(keys.map((key) => {
+        if (!Array.isArray(holder)) {
+          holder = isObject(holder) ? holder[String(key)] : undefined
+          return key
+        }
+        const list = holder
+        holder = list[Number(key)]
+        const place = originOf(list)[Number(key)]
+        return place < 0 ? '+' : place
+      }))
+    }
+  }
+}
+
+/** How many times a text holds another. @param {string} text @param {string} part */
+const count = (text, part) => text.split(part).length - 1
+
+/**
+ * Every text in a value with its path, in order, as walked now.
+ * @param {unknown} value
+ * @param {Key[]} keys
+ * @returns {{ keys: Key[], text: string }[]}
+ */
+function textsIn(value, keys) {
+  if (typeof value === 'string') return [{ keys, text: value }]
+  if (Array.isArray(value)) return value.flatMap((each, i) => textsIn(each, [...keys, i]))
+  if (isObject(value)) return Object.entries(value).flatMap(([key, each]) => WIRING.has(key) ? [] : textsIn(each, [...keys, key]))
+  return []
+}
+
+/** The texts a person reads, which a change found by its words may change: the content's, and `h5p.json`'s own fields. @param {{ h5p: Record<string, unknown>, content: Record<string, unknown> }} document */
+const readTexts = (document) => [
+  ...Object.entries(document.h5p).flatMap(([key, value]) => OWN.has(key) ? textsIn(value, ['h5p', key]) : []),
+  ...textsIn(document.content, ['content'])
+]
+
+/** A removed value's first words, so the chat sees which it removed. @param {unknown} value */
+const wordsOf = (value) => {
+  const text = textsIn(value, []).map(({ text }) => text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).find(Boolean)
+  return text ? `, which held ${quote(text)}` : ''
+}
+
+/**
+ * The changes applied in order to a copy of the two files, each that applies; one that does not is said by
+ * its place in the list. `did` is what the chat should check it meant, as a text found elsewhere.
+ * @param {Saved} saved
+ * @param {Change[]} changes as `checkChanges` kept them
+ * @returns {{ saved: Saved, applied: number, failed: Problem[], did: Problem[] }}
+ */
+export function applyChanges(saved, changes) {
+  const { document, placeOf, valueIn, put, remove, add, asGiven } = changing(saved)
+  /** @type {Problem[]} */
+  const failed = []
+  /** @type {Problem[]} */
+  const did = []
+  let applied = 0
+  let walks = 0
+  /** Every text a person reads, for a change found by its words; null past the walks a call has. */
+  const walked = () => ++walks > WALKS_MOST ? null : readTexts(document)
+  changes.forEach((change, i) => {
+    const at = `changes[${i}]`
+    const keys = change.path === undefined ? null : pathOf(change.path)
+    const place = keys ? placeOf(keys) : null
+    const fail = (/** @type {string} */ message) => failed.push({ path: at, message })
+    // Reckoned before a text is made: one made first may be longer than a string can be.
+    const tooLong = (/** @type {number} */ more) => more > TEXT_MOST && (fail(`would add ${more.toLocaleString('en-GB')} characters to the file's texts: replace less`), true)
+    const grows = (/** @type {number} */ times, /** @type {string} */ old) => times * (change.op === 'replace' ? change.new.length - old.length : 0)
+    if (change.op === 'replace') {
+      const { old } = change
+      // Written as JSON escapes it: the texts hold the quote or the line's end, not a backslash before it.
+      const escaped = old !== undefined && /\\["n]/.test(old) ? ' (write old as the text reads, " and a new line, not as JSON escapes them)' : ''
+      if (old === undefined) {
+        if (!place || typeof valueIn(place) !== 'string' || !put(place, change.new)) return fail(`${change.path} is no text in the file`)
+        return void applied++
+      }
+      // Everywhere, where no path is given: every text a person reads that holds it.
+      if (!keys) {
+        const texts = walked()
+        if (!texts) return fail(`is one of more than ${WALKS_MOST} changes found by their words alone: give each a path`)
+        const holding = texts.filter(({ text }) => text.includes(old)).map((each) => ({ ...each, times: count(each.text, old) }))
+        if (!holding.length) return fail(`${quote(old)} is in no text of the file${escaped}`)
+        const times = holding.reduce((sum, each) => sum + each.times, 0)
+        if (tooLong(grows(times, old))) return
+        for (const { keys: where, text } of holding) putFound(where, text.split(old).join(change.new))
+        did.push({ path: at, message: `replaced ${quote(old)} ${times} time${times === 1 ? '' : 's'}, in ${holding.length} text${holding.length === 1 ? '' : 's'}` })
+        return void applied++
+      }
+      const value = place ? valueIn(place) : undefined
+      const times = typeof value === 'string' ? count(value, old) : 0
+      if (place && typeof value === 'string' && times && (times === 1 || change.all)) {
+        if (tooLong(grows(times, old))) return
+        put(place, value.split(old).join(change.new))
+        return void applied++
+      }
+      if (times > 1) return fail(`${quote(old)} is ${times} times in ${change.path}: give more of the text around it, or all: true for each`)
+      // Not at its path: where it is in one text alone, there, since a model counts a list's places wrong.
+      const texts = walked()
+      if (!texts) return fail(`${quote(old)} is not in ${change.path}, and more than ${WALKS_MOST} changes were looked for elsewhere: name its place`)
+      const holding = texts.filter(({ text }) => text.includes(old))
+      if (holding.length === 1 && count(holding[0].text, old) === 1) {
+        const where = asGiven(holding[0].keys)
+        putFound(holding[0].keys, holding[0].text.replace(old, () => change.new))
+        did.push({ path: at, message: `${quote(old)} was not in ${change.path}: replaced in ${where}, the one text that holds it` })
+        return void applied++
+      }
+      return fail(holding.length
+        ? `${quote(old)} is not in ${change.path}, and ${holding.length} texts elsewhere hold it: name the one`
+        : `${quote(old)} is in no text of the file${escaped}`)
+    }
+    if (!place) return fail(`${change.path}: the place before its last key is not in the file`)
+    const { holder, key } = place
+    if (change.op === 'remove') {
+      const value = valueIn(place)
+      if (Array.isArray(holder) ? !remove(holder, key) : !(typeof key === 'string' && Object.hasOwn(holder, key) && delete holder[key])) return fail(`${change.path} is not in the file`)
+      did.push({ path: at, message: `removed ${change.path}${wordsOf(value)}` })
+      return void applied++
+    }
+    if (change.op === 'add') {
+      if (!Array.isArray(holder)) return fail(`${change.path}: what holds it is not a list`)
+      const length = add(holder, key, structuredClone(change.value))
+      if (length >= 0) return fail(`${change.path}: the list held ${length} as the card gave it, so add at [${length}] or [-] at most`)
+      return void applied++
+    }
+    // set: a field, made where it is not there, or a place already in a list.
+    if (!put(place, structuredClone(change.value))) return fail(`${change.path}: the list has no such place; add puts a new one in a list`)
+    applied++
+  })
+  /** A text found by its words, put back where the walk found it. @param {Key[]} where @param {string} text */
+  function putFound(where, text) {
+    /** @type {any} */
+    let holder = document
+    for (const key of where.slice(0, -1)) holder = holder[key]
+    holder[/** @type {any} */ (where.at(-1))] = text
+  }
+  return { saved: { manifest: document.h5p, content: document.content }, applied, failed, did }
+}
+
+/** The document a chat sees of a package: its two files, as the changes name them. @param {Saved} saved */
+export const documentOf = (saved) => ({ h5p: saved.manifest, content: saved.content })
+
+/**
+ * The main library as `h5p.json` names it with its saved version, `H5P.DragQuestion 1.14`, or null.
+ * @param {Record<string, unknown>} manifest
+ */
+function mainOf(manifest) {
+  const main = manifest.mainLibrary
+  const named = (Array.isArray(manifest.preloadedDependencies) ? manifest.preloadedDependencies : []).find((each) => isObject(each) && each.machineName === main)
+  return typeof main === 'string' && named && /^\d+$/.test(String(named.majorVersion)) && /^\d+$/.test(String(named.minorVersion)) ? `${main} ${named.majorVersion}.${named.minorVersion}` : null
+}
+
+/**
+ * A finding as compared with the file's own, its numbers left out as a list's places move. Cut short, with
+ * no backreference: a finding quotes the file's own keys, which a hostile file makes long.
+ * @param {Problem} problem
+ */
+const shapeOf = ({ path, message }) => `${path.slice(0, 300)}\u0000${message.slice(0, 300)}`.replace(/\d+/g, '#').replace(/#(?:, #)+/g, '#…')
+
+/**
+ * The findings the file's own had not: those it had word for word left out, then as many of each shape as
+ * it had, so a second of a kind the file had once is said.
+ * @param {Problem[]} was
+ * @param {Problem[]} now
+ */
+function newIn(was, now) {
+  const exact = new Map()
+  for (const each of was) exact.set(`${each.path}\u0000${each.message}`, (exact.get(`${each.path}\u0000${each.message}`) ?? 0) + 1)
+  const left = now.filter((each) => {
+    const key = `${each.path}\u0000${each.message}`
+    const times = exact.get(key) ?? 0
+    if (times) exact.set(key, times - 1)
+    return !times
+  })
+  const shapes = new Map()
+  for (const [key, times] of exact) {
+    const [path, message] = key.split('\u0000')
+    shapes.set(shapeOf({ path, message }), (shapes.get(shapeOf({ path, message })) ?? 0) + times)
+  }
+  return left.filter((each) => {
+    const shape = shapeOf(each)
+    const times = shapes.get(shape) ?? 0
+    if (times) shapes.set(shape, times - 1)
+    return !times
+  })
+}
+
+/**
+ * Each file the changed content names by its path that the package does not hold, nor named
+ * before: a change cannot add one. An address on the web is not one.
+ * @param {unknown} value
+ * @param {Key[]} keys
+ * @returns {{ keys: Key[], path: string }[]}
+ */
+function filesIn(value, keys) {
+  if (Array.isArray(value)) return value.flatMap((each, i) => filesIn(each, [...keys, i]))
+  if (!isObject(value)) return []
+  const own = typeof value.path === 'string' && value.path && !/^[a-z][\w+.-]*:/i.test(value.path) ? [{ keys: [...keys, 'path'], path: value.path.replace(/#tmp$/, '') }] : []
+  return [...own, ...Object.entries(value).flatMap(([key, each]) => filesIn(each, [...keys, key]))]
+}
+
+/** The web addresses in a document's texts and files, each once. @param {Saved} saved */
+const linksIn = (saved) => new Set([...textsIn(saved.content, []), ...textsIn(saved.manifest, []), ...filesIn(saved.content, []).map(({ path }) => ({ text: path }))]
+  .flatMap(({ text }) => text.match(/\bhttps?:\/\/[^\s"'<>)\]]+/gi) ?? []))
+
+/**
+ * What the changed content has that the file had not, by the author package's check of saved content, with
+ * each file, library and web address it adds; `checked` is false for a type the pack has not: design/mcp.md.
+ * @param {Libraries} pack
+ * @param {Saved} before the file's own
+ * @param {Saved} after with the changes
+ * @param {string[]} names the file's entries
+ * @returns {Promise<{ checked: boolean, problems: Problem[], notes: Problem[], libraries: string[], links: string[] }>}
+ */
+export async function findingsOf(pack, before, after, names) {
+  /** @param {Saved} saved @returns {Promise<{ problems: Problem[], notes: Problem[] } | null>} */
+  const check = async (saved) => {
+    const type = mainOf(saved.manifest)
+    if (!type) return null
+    const tags = [saved.manifest.defaultLanguage, saved.manifest.language].filter((each) => typeof each === 'string' && each.trim())
+    try {
+      const libraries = await loadLibraries(pack, { type, language: String(tags[0] ?? 'en'), params: saved.content })
+      const { problems, notes } = checkContent(libraries, { type, params: saved.content })
+      return { problems, notes }
+    } catch {
+      return null
+    }
+  }
+  const [was, now] = await Promise.all([check(before), check(after)])
+  const at = (/** @type {Problem[]} */ found) => found.map(({ path, message }) => ({ path: documentPath(path), message }))
+  /** @type {Problem[]} */
+  const problems = now ? at(newIn(was?.problems ?? [], now.problems)) : []
+  const notes = now ? at(newIn(was?.notes ?? [], now.notes)) : []
+  const held = new Set(names)
+  const had = new Set(filesIn(before.content, []).map(({ path }) => path))
+  for (const { keys, path } of filesIn(after.content, ['content'])) {
+    if (!held.has(`content/${path}`) && !had.has(path)) problems.push({ path: pathText(keys), message: `names the file ${quote(path)}, which the package does not hold: a change cannot add a file` })
+  }
+  // A library the content names now that the file does not hold: it plays here, with the pack's.
+  const folders = new Set(names.map((name) => /^([^/]+)-(\d+\.\d+)\/library\.json$/.exec(name)).filter((match) => match !== null).map((match) => `${match[1]} ${match[2]}`))
+  const named = new Set(librariesIn(before.content))
+  const libraries = [...new Set(librariesIn(after.content))].filter((library) => !folders.has(library) && !named.has(library))
+  const linked = linksIn(before)
+  const links = [...linksIn(after)].filter((link) => !linked.has(link))
+  return { checked: now !== null, problems: alike(problems), notes: alike(notes), libraries, links }
+}
+
+/**
+ * Findings alike but for their places said once, with how many more there are: a list item removed
+ * leaves a reference to it in each of the 34 others.
+ * @param {Problem[]} findings
+ * @returns {Problem[]}
+ */
+function alike(findings) {
+  /** @type {Map<string, { first: Problem, more: number }>} */
+  const by = new Map()
+  for (const finding of findings) {
+    const key = shapeOf(finding)
+    const seen = by.get(key)
+    if (seen) seen.more++
+    else by.set(key, { first: finding, more: 0 })
+  }
+  return [...by.values()].map(({ first, more }) => more ? { path: first.path, message: `${first.message} (and in ${more} more place${more === 1 ? '' : 's'} like it)` } : first)
+}

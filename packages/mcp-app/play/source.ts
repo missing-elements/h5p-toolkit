@@ -56,6 +56,27 @@ export async function sourceFromFragment(hash: string): Promise<string | null> {
   throw new Error('The link’s #source= is neither JSON nor deflated JSON in base64url')
 }
 
+/**
+ * The changes h5p_edit's card put in the address, `#package&changes=`, base64url of their JSON,
+ * raw-deflated where that was shorter: the list, or null where there is none or it cannot be read.
+ */
+export async function changesFromFragment(hash: string): Promise<unknown[] | null> {
+  const value = new URLSearchParams(hash.replace(/^#/, '')).get('changes')
+  if (!value) return null
+  const base64 = value.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '')
+  if (base64.length > Math.ceil(PARSED_MAX_SIZE / 3) * 4) return null
+  try {
+    const bytes = Uint8Array.from(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4)), (char) => char.charCodeAt(0))
+    // A list, where a source is an object: plain JSON starts with its bracket, and deflate seldom does.
+    const plain = new TextDecoder().decode(bytes)
+    const text = /^\s*\[/.test(plain) ? plain : await textUpTo(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')), PARSED_MAX_SIZE)
+    const list: unknown = text === null ? null : JSON.parse(text)
+    return Array.isArray(list) ? list : null
+  } catch {
+    return null
+  }
+}
+
 const tooLarge = (): Error => new Error(`The link’s #source= is a source of more than ${PARSED_MAX_SIZE} bytes, the most the page reads`)
 
 /** A stream's text, or `null` once it holds more than `limit` bytes, read no further: a link's
