@@ -14,6 +14,12 @@ import { englishDefaults } from './translate.mjs'
 const MAX_DEPTH = 4
 
 /**
+ * A line break a chat escaped twice, `\n` as a backslash and an n, after a sentence's end or before
+ * another, as in "lava.\nMagma": H5P shows the two characters. Code that prints `\n` seldom does so twice.
+ */
+const ESCAPED_BREAK = /(?<=[.!?]["'\u201D\u2019)\]]?|\\n)\\n/g
+
+/**
  * The shape H5P keeps a sub-content id in (H5PContentValidator's `validateLibrary`); one in any
  * other is removed, and the part's statements then name it as the content itself.
  */
@@ -984,6 +990,11 @@ export class ContentGenerator {
     const box = !this.saved && !markup && editorWidget(field) === 'text'
     if (box && /[\r\n]/.test(written.trim())) this.note(path, 'has a line break, which the editor\'s one-line box cannot hold and H5P shows as a space')
     if (box && field.maxLength === undefined && Array.from(written.trim()).length > 255) this.note(path, `is ${Array.from(written.trim()).length} characters; the editor's box for it takes 255`)
+    // Only where the text has no line break of its own, so a text that breaks its lines and also
+    // shows code is taken; a file as saved is not the chat's to fix.
+    if (!this.saved && !/[\r\n]/.test(written) && (written.match(ESCAPED_BREAK) ?? []).length >= 2) {
+      this.report(path, 'has \\n as two characters, a backslash and an n, where its lines should break, and H5P shows them as written: in the JSON a line break is \\n, with one backslash')
+    }
     const stored = markup
       ? markupText(written, field, (message) => this.report(path, message), { saved: this.saved, note: (message) => this.note(path, message) })
       : plainText(written, (message) => this.note(path, message), { filtered: allowedTags(field) !== null })

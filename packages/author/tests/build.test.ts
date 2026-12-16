@@ -1671,3 +1671,16 @@ describe('text as the editor\'s boxes take it (#302)', () => {
     expect(await problems({ ...META, type: 'H5P.TrueFalse', params: { question: '<hr>', correct: 'true' } })).toContain('params.question: is required and is empty')
   })
 })
+
+describe('line breaks a chat escaped twice', () => {
+  it('refuses \\n written as two characters where sentences end, and takes code that prints one', async () => {
+    const words = (textField: string) => ({ ...META, type: 'H5P.DragText', params: { textField } })
+    const said = 'params.textField: has \\n as two characters, a backslash and an n, where its lines should break, and H5P shows them as written: in the JSON a line break is \\n, with one backslash'
+    expect(await problems(words('Rock melts into *magma*.\\nMagma rises.\\nIt leaves through a *vent*.'))).toEqual([said])
+    expect(await problems(words('Rock melts into *magma*.\\n\\nIt leaves through a *vent*.'))).toEqual([said])
+    // Real line breaks, and code that prints a \n beside them or once.
+    expect((await build(words('Rock melts into *magma*.\nMagma rises.\nIt leaves through a *vent*.'))).content.textField).toContain('*magma*.\nMagma')
+    expect((await build(words('In C, *printf* writes "Done.\\n".\nAnd "Next.\\n" after it.'))).content.textField).toContain('Done.\\n')
+    expect((await build(words('In C, *printf("Done.\\n")* ends the line.'))).content.textField).toContain('Done.\\n')
+  })
+})
