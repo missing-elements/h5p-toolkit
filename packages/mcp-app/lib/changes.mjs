@@ -15,7 +15,7 @@
 
 import { checkContent, librariesIn, loadLibraries } from '@missing-elements/h5p-author/core'
 
-/** Changes in one call: each call carries every change so far, so a long session adds up. */
+/** Changes in one call: each call carries every change for the file, so a long session adds up. */
 export const CHANGES_MOST = 200
 
 /** The changes of one call written out, at most: the card reads the chat a file of 60,000 characters. */
@@ -369,7 +369,7 @@ export function applyChanges(saved, changes) {
   const did = []
   let applied = 0
   let walked = 0
-  /** Each replace applied, by what it says, with its place in the list: a list of every change so far may say one twice. */
+  /** Each replace applied, by what it says, with its place in the list: a list of every change for the file may say one twice. */
   const replaced = new Map()
   /** Every text a person reads, for a change found by its words; null once a call has walked its most. */
   const walk = () => {
@@ -389,7 +389,7 @@ export function applyChanges(saved, changes) {
         if (!place || typeof valueIn(place) !== 'string' || !put(place, change.new)) return fail(`${change.path} is no text in the file`)
         return void applied++
       }
-      // Said again, as a list of every change so far may: done where its text is gone from its place, not
+      // Said again, as a list of every change for the file may: done where its text is gone from its place, not
       // looked for in another text; one a later change put back there is done again.
       const said = JSON.stringify([change.path ?? null, old, change.new, change.all === true])
       const done = () => {
@@ -529,6 +529,21 @@ export const viewOf = (saved) => ({
   h5p: Object.fromEntries(Object.entries(saved.manifest).filter(([key]) => SHOWN.has(key)).map(([key, value]) => [key, shown(value, key)])),
   content: shown(saved.content, '')
 })
+
+/**
+ * A short mark of the text a chat is shown, FNV-1a of its UTF-16 units in 8 hex digits, which the card
+ * writes too: changes name it, so none apply to another file. A mistake's guard, not a forger's.
+ * @param {string} text
+ * @returns {string}
+ */
+export function markOf(text) {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+/** A fingerprint as `markOf` writes one. */
+export const MARK = /^[0-9a-f]{8}$/
 
 /**
  * The main library as `h5p.json` names it with its saved version, `H5P.DragQuestion 1.14`, or null.

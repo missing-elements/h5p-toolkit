@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { buildPackage } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
-import { viewOf } from '../lib/changes.mjs'
+import { markOf, viewOf } from '../lib/changes.mjs'
 import * as verify from '@missing-elements/h5p-verify'
 import type { Browser, Frame } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -44,7 +44,7 @@ const savedOfDownload = async (frame: Frame) => {
   return { h5p: manifest, content }
 }
 /** The changes h5p_edit's card puts in the page's address. */
-const changesLink = (changes: object[]) => `${origin}/h5p/play/#package&changes=${Buffer.from(JSON.stringify(changes)).toString('base64url')}`
+const changesLink = (changes: object[], mark = '') => `${origin}/h5p/play/#package&changes=${Buffer.from(JSON.stringify(changes)).toString('base64url')}${mark ? `&mark=${mark}` : ''}`
 /** Answers the store holds back, for an address marked `stall`: a fetch still on its way. */
 const stalled: ServerResponse[] = []
 
@@ -145,8 +145,8 @@ const packageCard = (address: string, held: string | null, toldOk = true, readOk
   let said = false
   addEventListener('message', (event) => {
     if (event.data?.source !== 'h5p-play') return
-    const { type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped } = event.data
-    window.heard.push({ type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped })
+    const { type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped, otherFile } = event.data
+    window.heard.push({ type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped, otherFile })
     const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
     if (!said) { said = true; tell({ type: 'asks' }) }
     if (type === 'needs-package' || type === 'needs-files') tell(${held === null ? "{ type: 'no-package' }" : `{ type: 'package', link: location.origin + '/store/${held}', name: '${held}' }`})
@@ -156,7 +156,7 @@ const packageCard = (address: string, held: string | null, toldOk = true, readOk
   })
 </script>`
 type Problem = { path: string, message: string }
-type Heard = { type: string, state?: string, names?: string[], title?: string, name?: string, text?: string, applied?: number, total?: number, failed?: Problem[], did?: Problem[], problems?: Problem[], notes?: Problem[], libraries?: string[], links?: string[], checked?: boolean, stopped?: string }
+type Heard = { type: string, state?: string, names?: string[], title?: string, name?: string, text?: string, applied?: number, total?: number, failed?: Problem[], did?: Problem[], problems?: Problem[], notes?: Problem[], libraries?: string[], links?: string[], checked?: boolean, stopped?: string, otherFile?: boolean }
 
 describe('the play page, with a package of the person\'s own (h5p_edit)', () => {
   it('framed, fetches the package from the address its parent gives, plays it as it is, and gives the chat its two files at once, or on a press where the chat would not take them so', async () => {
@@ -289,6 +289,55 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await expect.poll(() => played.textContent('#keep-label')).toBe('No change was applied. The card could not read the changes from its address. It plays the file as it came. 1 thing to fix: send the chat a message and it fixes them.')
       expect(await played.isHidden('#hand')).toBe(true)
       expect(await played.isHidden('#rebuild')).toBe(true)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('applies no change written for another file\'s text, as a list sent again on a download is, and those written for its own', async () => {
+    const page = await browser.newPage()
+    try {
+      const retitle = [{ op: 'set', path: 'h5p.title', value: 'Changed' }]
+      chatPage = packageCard(changesLink(retitle, '0a1b2c3d'), 'rivers.h5p')
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "ready") && window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      const report = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
+      const stopped = 'The chat\'s changes were for a different file, or for an earlier copy of this one.'
+      expect({ applied: report.applied, total: report.total, stopped: report.stopped, otherFile: report.otherFile }).toEqual({ applied: 0, total: 1, stopped, otherFile: true })
+      // This file's text goes with it, so the chat writes its list anew, for this one's fingerprint.
+      expect(typeof report.text).toBe('string')
+      await expect.poll(() => played.textContent('#title')).toBe('One picture')
+      await expect.poll(() => played.textContent('#keep-label')).toBe(`No change was applied. ${stopped} 1 thing to fix: send the chat a message and it fixes them.`)
+      expect(await played.isHidden('#rebuild')).toBe(true)
+      await page.close()
+      // Written for this file's text: applied.
+      const again = await browser.newPage()
+      chatPage = packageCard(changesLink(retitle, markOf(report.text!)), 'rivers.h5p')
+      await again.goto(CHAT)
+      await again.waitForFunction('window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
+      const changed = (await again.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
+      expect({ applied: changed.applied, stopped: changed.stopped, otherFile: changed.otherFile }).toEqual({ applied: 1, stopped: undefined, otherFile: undefined })
+      await again.close()
+    } finally {
+      if (!page.isClosed()) await page.close()
+    }
+  })
+
+  it('compares each file chosen anew: after one for another text that does not play, an unreadable one says only its own trouble', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = packageCard(changesLink([{ op: 'set', path: 'h5p.title', value: 'Changed' }], '0a1b2c3d'), 'nowhere.h5p')
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await expect.poll(() => played.textContent('#ask-text'), { timeout: 90_000 }).toMatch(/^It does not play here: /)
+      const findings = async () => (await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'findings')
+      expect((await findings()).map((report) => report.otherFile)).toEqual([true])
+      await played.setInputFiles('#files', { name: 'notes.h5p', mimeType: 'application/zip', buffer: Buffer.from('not a zip at all') })
+      await expect.poll(async () => (await findings()).length, { timeout: 30_000 }).toBe(2)
+      const second = (await findings())[1]!
+      expect(second.otherFile).toBeUndefined()
+      expect(second.stopped).toMatch(/^The card could not read the file's h5p\.json and content\.json, so no change was applied: /)
     } finally {
       await page.close()
     }
@@ -790,6 +839,8 @@ describe('the build page', () => {
     // No inline script: a host's own `script-src 'self'` takes the page as it is.
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/)
     expect(html).toContain('Paste your chat\'s JSON')
+    // What the person changes here reaches the chat only in the file: said to one a chat sent.
+    expect(html).toMatch(/<p class="hint when-linked">\s*Changed it here\? The chat sees your changes only in the file: attach the \.h5p you\s+downloaded to the chat, and ask it there for the next change\.\s*<\/p>/)
     // Its script under the name that stays is one line, which loads the hashed script kept for good.
     const named = await fetch(`${origin}/h5p/build/build-page.js`)
     expect(named.headers.get('cache-control')).toBe('no-cache')
