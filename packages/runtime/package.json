@@ -50,7 +50,7 @@
     "prepublishOnly": "pnpm test && pnpm build"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@zip.js/zip.js": "^2.25.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
