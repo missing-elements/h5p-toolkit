@@ -302,14 +302,17 @@ command is that handler on a port. Its endpoint is `/mcp`.
     never throws on one. The card puts them in the page's address (`#package&changes=`). Each call
     carries them all, applied to the file as attached, so a card drawn again plays the same, and
     the server holds nothing.
-  - **A file attached again starts the list anew, told by its text's fingerprint** (the review of
-    2026-12-16). One downloaded from the card already holds the changes, and a list said again on
-    it is not found out: an add comes twice, a removal takes the next item, "cat" to "black cat"
-    gives "black black cat". So the card gives the text with its FNV-1a, 8 hex digits, and says
-    that a file attached later is opened with the package alone, and a text of another fingerprint
-    takes only what is asked after; the same file opened again keeps its list. The card's report
-    and `h5p_edit`'s answer say it too, as the report takes the read's place in the context. Not a
-    check of the file: no one forges it here.
+  - **Changes name the text they were written for, and apply to no other** (the review of
+    2026-12-16). One downloaded from the card already holds them, and a list said again on it is
+    not found out by its changes: an add comes twice, a removal takes the next item, "cat" to
+    "black cat" gives "black black cat". So the card gives the text with its fingerprint (`markOf`,
+    FNV-1a in 8 hex digits, the card's own copy held alike by its test), the chat passes it as
+    `fingerprint` with the changes, the server checks its form, and the page applies none to a
+    file whose text has another, saying so with the file's text. A file attached later is opened
+    with the package alone and its list starts anew; the same file opened again keeps it. The
+    card's report and `h5p_edit`'s answer say so too, as the report takes the read's place in the
+    context. A call with no fingerprint, as a saved reply from before, is applied as before. It
+    guards a mistake, not a forger.
   - **Why changes, and not the whole source.** In ChatGPT (2026-12-15, 0.6.1), a Drag and Drop's
     source of 32,691 characters came through from the card, and the second call, the whole source
     written back, never came; with another file the model wrote the activity anew and said the

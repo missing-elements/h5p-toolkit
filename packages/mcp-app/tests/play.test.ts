@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { buildPackage } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
-import { viewOf } from '../lib/changes.mjs'
+import { markOf, viewOf } from '../lib/changes.mjs'
 import * as verify from '@missing-elements/h5p-verify'
 import type { Browser, Frame } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -44,7 +44,7 @@ const savedOfDownload = async (frame: Frame) => {
   return { h5p: manifest, content }
 }
 /** The changes h5p_edit's card puts in the page's address. */
-const changesLink = (changes: object[]) => `${origin}/h5p/play/#package&changes=${Buffer.from(JSON.stringify(changes)).toString('base64url')}`
+const changesLink = (changes: object[], mark = '') => `${origin}/h5p/play/#package&changes=${Buffer.from(JSON.stringify(changes)).toString('base64url')}${mark ? `&mark=${mark}` : ''}`
 /** Answers the store holds back, for an address marked `stall`: a fetch still on its way. */
 const stalled: ServerResponse[] = []
 
@@ -291,6 +291,36 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       expect(await played.isHidden('#rebuild')).toBe(true)
     } finally {
       await page.close()
+    }
+  })
+
+  it('applies no change written for another file\'s text, as a list sent again on a download is, and those written for its own', async () => {
+    const page = await browser.newPage()
+    try {
+      const retitle = [{ op: 'set', path: 'h5p.title', value: 'Changed' }]
+      chatPage = packageCard(changesLink(retitle, '0a1b2c3d'), 'rivers.h5p')
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "ready") && window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      const report = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
+      const stopped = 'The changes were written for another file than this one, or for this one before they were made, as a download from the card holds them: none was applied, and it plays as it came.'
+      expect({ applied: report.applied, total: report.total, stopped: report.stopped }).toEqual({ applied: 0, total: 1, stopped })
+      // This file's text goes with it, so the chat writes its list anew, for this one's fingerprint.
+      expect(typeof report.text).toBe('string')
+      await expect.poll(() => played.textContent('#title')).toBe('One picture')
+      await expect.poll(() => played.textContent('#keep-label')).toBe(`No change was applied. ${stopped} 1 thing to fix: send the chat a message and it fixes them.`)
+      expect(await played.isHidden('#rebuild')).toBe(true)
+      await page.close()
+      // Written for this file's text: applied.
+      const again = await browser.newPage()
+      chatPage = packageCard(changesLink(retitle, markOf(report.text!)), 'rivers.h5p')
+      await again.goto(CHAT)
+      await again.waitForFunction('window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
+      const changed = (await again.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
+      expect({ applied: changed.applied, stopped: changed.stopped }).toEqual({ applied: 1, stopped: undefined })
+      await again.close()
+    } finally {
+      if (!page.isClosed()) await page.close()
     }
   })
 

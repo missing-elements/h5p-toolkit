@@ -531,6 +531,21 @@ export const viewOf = (saved) => ({
 })
 
 /**
+ * A short mark of the text a chat is shown, FNV-1a of its UTF-16 units in 8 hex digits, which the card
+ * writes too: changes name it, so none apply to another file. A mistake's guard, not a forger's.
+ * @param {string} text
+ * @returns {string}
+ */
+export function markOf(text) {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+/** A fingerprint as `markOf` writes one. */
+export const MARK = /^[0-9a-f]{8}$/
+
+/**
  * The main library as `h5p.json` names it with its saved version, `H5P.DragQuestion 1.14`, or null.
  * @param {Record<string, unknown>} manifest
  */
