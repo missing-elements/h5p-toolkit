@@ -5,7 +5,7 @@ import { pack } from '@missing-elements/h5p-libraries'
 import { earlier } from '@missing-elements/h5p-libraries/earlier'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { MADE_BEFORE, pinned, type Packs } from './libraries'
-import { applyChanges, checkChanges, findingsOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
+import { MARK, applyChanges, checkChanges, findingsOf, markOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
 import { baseName, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
@@ -163,6 +163,8 @@ let unread = ''
 let changes: Change[] = []
 /** Why the changes the address carried were not applied, said to the chat: they were not read, or did not apply. */
 let changesLost = ''
+/** The fingerprint of the text the changes were written for (`&mark=`): none apply to a file of another. */
+const changesMark = opening ? new URLSearchParams(location.hash.slice(1)).get('mark') ?? '' : ''
 const changesRead = opening ? changesFromFragment(location.hash).then((list) => {
   const checked = list ? checkChanges(list) : null
   if (checked && !checked.problems.length) changes = checked.changes
@@ -842,10 +844,16 @@ async function openPackage(file: File): Promise<void> {
   }
   let changed: Blob | null = null
   let applied: ReturnType<typeof applyChanges> | null = null
+  // Changes written for another file's text, this one's alone: a file chosen next is compared anew.
+  let otherFile = false
   // A file a hostile maker nests deeper than a stack, or zips with an entry twice, throws here: said, not hung.
   try {
     if (saved) readText = JSON.stringify(viewOf(saved))
-    if (saved && changes.length) {
+    // A list sent again on a download, which already holds it, would add twice or remove the next item.
+    if (saved && changes.length && MARK.test(changesMark) && markOf(readText) !== changesMark) {
+      changesLost = 'The chat\'s changes were for a different file, or for an earlier copy of this one.'
+      otherFile = true
+    } else if (saved && changes.length) {
       applied = applyChanges(saved, changes)
       changed = await changedPackage(file, applied.saved)
     }
@@ -871,7 +879,7 @@ async function openPackage(file: File): Promise<void> {
     void reportChanges(saved, applied)
   } else if (changesLost) {
     // The chat was told the card applies its changes: it hears they were not.
-    report = { title: saved?.manifest.title ?? file.name, applied: 0, total: changes.length, stopped: changesLost }
+    report = { title: saved?.manifest.title ?? file.name, applied: 0, total: changes.length, stopped: changesLost, ...(otherFile ? { otherFile } : {}) }
     telling = ++askedId
     toParent({ type: 'findings', id: telling, ...report, ...asGiven() })
   } else if (saved && readText) {

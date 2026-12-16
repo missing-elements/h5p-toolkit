@@ -118,11 +118,14 @@ describe('the app server', () => {
     // A package to change: one file as the chat's reference writes one, and the changes, neither required:
     // nothing of the file's text comes back, the changes alone.
     const edit = tools.find((tool) => tool.name === 'h5p_edit')!
-    expect(Object.keys(edit.inputSchema.properties ?? {})).toEqual(['package', 'changes'])
+    expect(Object.keys(edit.inputSchema.properties ?? {})).toEqual(['package', 'changes', 'fingerprint'])
     expect(edit.inputSchema.required).toBeUndefined()
     expect(edit.inputSchema.properties?.package).toMatchObject({ type: 'object', required: ['download_url', 'file_id'], additionalProperties: false })
     const change = (edit.inputSchema.properties?.changes as any)?.items
     expect(edit.inputSchema.properties?.changes).toMatchObject({ type: 'array', items: { type: 'object', required: ['op'] } })
+    expect((edit.inputSchema.properties?.changes as { description?: string } | undefined)?.description).toBe('Every change asked for in this file since it was attached, in order: one left out is undone')
+    // The fingerprint of the text the changes were written for: the card applies none to another file.
+    expect(edit.inputSchema.properties?.fingerprint).toEqual({ type: 'string' })
     expect(Object.keys(change.properties)).toEqual(['op', 'path', 'old', 'new', 'all', 'value'])
     expect(change.properties).toMatchObject({ op: { type: 'string', enum: ['replace', 'set', 'add', 'remove'] }, path: { type: 'string' }, old: { type: 'string' }, new: { type: 'string' }, all: { type: 'boolean' }, value: {} })
     expect(edit._meta).toMatchObject({ 'openai/fileParams': ['package'], 'openai/outputTemplate': play._meta!['openai/outputTemplate'] })
@@ -209,6 +212,8 @@ describe('the app server', () => {
     // with no session: the way where no card comes is said too, h5p-author's route 4 (#276).
     expect(textOf(played)).toContain(`Where this chat draws no card, as a terminal or an editor's chat draws none, hand the activity over to be built in the person's browser: the whole source, once, in one json code block, and one line telling them to copy it, open ${new URL(address).origin}/h5p/build/, choose "Paste your chat's JSON"`)
     expect(textOf(played)).not.toMatch(/#source=/)
+    // A chat that may draw a card is told how changes made elsewhere come in, as one that draws it is.
+    expect(textOf(played)).toContain('their changes reach you only in its .h5p file: ask them to attach it, and change it with h5p_edit')
     // No structured part, which a chat may show the model in place of the text (#276).
     expect(played.structuredContent).toBeUndefined()
     expect(played._meta?.['h5p/files']).toBeUndefined()
@@ -240,12 +245,16 @@ describe('the app server', () => {
     const drawn = await asked({ extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } }, QUIZ)
     expect(textOf(drawn)).toMatch(/^The activity is checked and plays in the card: H5P\.TrueFalse/)
     expect(textOf(drawn)).not.toContain('draws no card')
+    // What the person changes in the build page never reaches the chat: only the file they attach again does.
+    expect(textOf(drawn)).toContain('Where the person says they changed this activity outside this chat, in the build page or another editor, their changes reach you only in its .h5p file: ask them to attach it, and change it with h5p_edit, not from what they tell you and not with h5p_play, whose build would lose them. Other fixes, and a new activity, are h5p_play as before.')
     expect(drawn._meta?.['h5p/source']).toEqual(QUIZ)
     // A chat that draws no card, or cards of another kind: the source, to the build page.
     for (const capabilities of [{}, { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/uri-list'] } } }]) {
       const none = await asked(capabilities, QUIZ)
       expect(textOf(none)).toMatch(/^The activity is checked: H5P\.TrueFalse, \d+ libraries\. Nothing was stored\. This chat draws no card, so hand the activity over to be built in the person's browser: the whole source, once, in one json code block/)
       expect(textOf(none)).toContain(`open ${new URL(address).origin}/h5p/build/, choose "Paste your chat's JSON", paste it into the box in place of the sample's, and press Build. Give the page's address as it is, with nothing after it.`)
+      // With no card there is no h5p_edit to change a file with.
+      expect(textOf(none)).not.toContain('h5p_edit')
       expect(textOf(none)).toContain('What it holds:\nWater boils at 100 °C at sea level.')
       expect(textOf(none)).not.toMatch(/the card|#source=/)
       expect(none.structuredContent).toBeUndefined()
@@ -390,6 +399,8 @@ describe('the app server', () => {
     expect(textOf(changed)).toMatch(/^The card applies the 6 changes to a copy of the person's file in their browser, keeps its libraries, pictures and videos as they are, and plays it: this server never gets the file, and nothing was stored\./)
     expect(textOf(changed)).toContain('tells you in your context, at the person\'s next message')
     expect(textOf(changed)).toContain('what you asked the card to change, not that it is done')
+    // A download attached again already holds these changes: sent again, an add would come twice.
+    expect(textOf(changed)).toContain('A file the person attaches later is opened with the package alone, and the card gives its text and fingerprint: where that is another than this file\'s, as a download from the card has, its list starts anew, with only what is asked after.')
     const kept = [
       { op: 'replace', path: 'h5p.title', old: 'Rivers', new: 'Lakes' },
       { op: 'replace', path: 'content.question.task.dropZones[19].label', old: '<div>17</div>', new: 'Nitrat' },
@@ -405,6 +416,21 @@ describe('the app server', () => {
     const without = await call('h5p_edit', { changes: [kept[0]] })
     expect(textOf(without)).toMatch(/^The card applies the change .* No file came with the call, so the card asks the person to choose it\./)
     expect(without.structuredContent).toEqual({ answer: textOf(without), edit: true, open: true, changes: [kept[0]] })
+    // With the fingerprint of the text they were written for, handed to the card, which checks the file against it.
+    const marked = await call('h5p_edit', { package: reference, changes: [kept[0]], fingerprint: '00112f1d' })
+    expect(marked._meta?.['h5p/fingerprint']).toBe('00112f1d')
+    expect(marked.structuredContent).toMatchObject({ changes: [kept[0]], fingerprint: '00112f1d' })
+    // Null is one left out; any other value than the card's 8 hex digits is refused, and nothing is opened.
+    const nulledMark = await call('h5p_edit', { package: reference, changes: [kept[0]], fingerprint: null })
+    expect(nulledMark.isError).toBeFalsy()
+    expect(nulledMark._meta?.['h5p/fingerprint']).toBeUndefined()
+    for (const fingerprint of ['00112F1D', '112f1d', 'rivers.h5p', 112]) {
+      const wrong = await call('h5p_edit', { package: reference, changes: [kept[0]], fingerprint })
+      expect(wrong.isError).toBe(true)
+      expect(textOf(wrong)).toBe('fingerprint is the 8 letters and digits the card gave with the file\'s text, as it gave them. Call h5p_edit again with it.')
+    }
+    // Without changes it names nothing: the package is only opened.
+    expect((await call('h5p_edit', { package: reference, fingerprint: '00112f1d' }))._meta?.['h5p/fingerprint']).toBeUndefined()
     // A change in a form the card cannot apply is refused, each by its place in the list, and nothing is opened.
     const refused = await call('h5p_edit', { package: reference, changes: [{ op: 'move', path: 'h5p.title' }, { op: 'add', path: 'content.questions', value: 1 }, { op: 'replace', new: 'x' }, { op: 'set', path: 'nowhere.x', value: 1 }, { op: 'remove', path: 'content' }] })
     expect(refused.isError).toBe(true)
@@ -414,14 +440,14 @@ describe('the app server', () => {
       'changes[2].path is missing: name the text\'s place, or give old with all: true to replace it everywhere',
       'changes[3].path is "nowhere.x", which names no place in h5p or content: write it as content.a.b[2].c or h5p.title',
       'changes[4].path names a whole file: name a field in it',
-      'Fix each and call h5p_edit again, with the same package and every change.'
+      'Fix each and call h5p_edit again, with the same package and fingerprint, and every change for this file.'
     ])
     expect(refused._meta).toBeUndefined()
     expect(textOf(await call('h5p_edit', { package: reference, changes: 'all of it' }))).toMatch(/^changes is not a list of changes/)
     // Many wrong the same way: ten said, and how many more.
     const lines = textOf(await call('h5p_edit', { package: reference, changes: Array(12).fill({ op: 'move' }) })).split('\n')
     expect(lines).toHaveLength(12)
-    expect(lines.slice(9)).toEqual(['changes[9].op is "move": one of replace, set, add, remove', 'and 2 more', 'Fix each and call h5p_edit again, with the same package and every change.'])
+    expect(lines.slice(9)).toEqual(['changes[9].op is "move": one of replace, set, add, remove', 'and 2 more', 'Fix each and call h5p_edit again, with the same package and fingerprint, and every change for this file.'])
     // The file's address is asked by nobody and goes nowhere.
     expect(JSON.stringify([opened, none, changed, without, refused])).not.toMatch(new RegExp(`KEY-TO-THE-FILE|${new URL(fileAddress).host}`))
     expect(asked).toBe(before)

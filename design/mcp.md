@@ -289,7 +289,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     button. A card that sends the next message itself was weighed and left: Claude sends a card's
     message only on the person's consent, a host's yes to the context does not show the model got
     it, and a chat opened again draws its card again, which would send it again.
-  - **Then with the same package and the changes, every one asked for so far.** Each is `replace`
+  - **Then with the same package and the changes, every one asked for in this file.** Each is `replace`
     (path, `old`, `new`: text in a text; `all` for each time, and with no path in every text),
     `set` (path, `value`), `add` (a path ending in a list's place, `[3]` or `[-]`, `value`) or
     `remove` (path). A path is `content.a.b[2].c` or `h5p.title`, a JSON Pointer, or a check's
@@ -302,6 +302,19 @@ command is that handler on a port. Its endpoint is `/mcp`.
     never throws on one. The card puts them in the page's address (`#package&changes=`). Each call
     carries them all, applied to the file as attached, so a card drawn again plays the same, and
     the server holds nothing.
+  - **Changes name the text they were written for, and apply to no other** (the review of
+    2026-12-16). One downloaded from the card already holds them, and a list said again on it is
+    not found out by its changes: an add comes twice, a removal takes the next item, "cat" to
+    "black cat" gives "black black cat". So the card gives the text with its fingerprint (`markOf`,
+    FNV-1a in 8 hex digits, the card's own copy held alike by its test), the chat passes it as
+    `fingerprint` with the changes, the server checks its form, and the page applies none to a
+    file whose text has another: the person reads that the changes were for a different file or an
+    earlier copy, and the chat, with the file's text, to write its list anew and not send the same
+    again, which would stop again. A file attached later is opened
+    with the package alone and its list starts anew; the same file opened again keeps it. The
+    card's report and `h5p_edit`'s answer say so too, as the report takes the read's place in the
+    context. A call with no fingerprint, as a saved reply from before, is applied as before. It
+    guards a mistake, not a forger.
   - **Why changes, and not the whole source.** In ChatGPT (2026-12-15, 0.6.1), a Drag and Drop's
     source of 32,691 characters came through from the card, and the second call, the whole source
     written back, never came; with another file the model wrote the activity anew and said the
@@ -586,3 +599,11 @@ page of its own.
   policy refuses a `<style>` the editor would add to the page.
 - **A link's source is followed in the address**, replaced, not added to the history, once the
   source is JSON and another source, so the address can be copied to send it on.
+- **What the person changes outside the chat reaches it only in the `.h5p` they attach again**
+  (the owner's, 2026-12-16). The build page and any other editor send the chat nothing, and a
+  small fix asked later of `h5p_play` builds the chat's own source again, without the person's
+  edits. So `h5p_play`'s answer, unless the chat draws no card, says that where the person says
+  they changed it elsewhere, the chat asks for the file and changes it with `h5p_edit`, not from
+  what they say; other fixes and a new activity stay `h5p_play`. The build page, opened from a
+  chat, says to attach the download there. Not in the instructions, which go with every message
+  and are at their size.

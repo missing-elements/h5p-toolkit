@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { buildPackage, openPack } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
 import { describe, expect, it } from 'vitest'
-import { applyChanges, checkChanges, findingsOf, pathOf, pathText, viewOf, type Change } from '../lib/changes.mjs'
+import { applyChanges, checkChanges, findingsOf, markOf, pathOf, pathText, viewOf, type Change } from '../lib/changes.mjs'
 
 /**
  * The changes a chat asks for in a person's .h5p (h5p_edit), with no browser: their form as the
@@ -30,6 +30,14 @@ const kept = (changes: unknown[]) => {
   expect(checked.problems).toEqual([])
   return checked.changes as Change[]
 }
+
+describe('a text\'s fingerprint', () => {
+  it('is FNV-1a of its UTF-16 units, 8 hex digits however many zeros lead: the card writes the same', () => {
+    expect([markOf(''), markOf('a'), markOf('foobar')]).toEqual(['811c9dc5', 'e40c292c', 'bf9cf968'])
+    expect(markOf('{"h5p":{"title":"Rivers 695"}}')).toBe('00112f1d')
+    expect(markOf('{"h5p":{"title":"Lakes"}}')).not.toBe(markOf('{"h5p":{"title":"Rivers"}}'))
+  })
+})
 
 describe('a change\'s path', () => {
   it('is read as the chat writes it, a JSON Pointer, or a check\'s params', () => {
