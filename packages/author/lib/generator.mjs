@@ -2,7 +2,7 @@ import { hostedVideo, writtenCopyright } from './media.mjs'
 import { checkMetadata } from './metadata.mjs'
 import { machineNameOf, namingKey } from './names.mjs'
 import { isInterfaceText } from './schema.mjs'
-import { allowedTags, blockTag, decodeEntities, editorWidget, escapeText, markupText, plainText, stripTags, takesMarkup, unwrapText } from './text.mjs'
+import { allowedTags, blockTag, decodeEntities, editorWidget, escapedBreaks, escapeText, markupText, plainText, stripTags, takesMarkup, unwrapText } from './text.mjs'
 import { englishDefaults } from './translate.mjs'
 
 /**
@@ -984,6 +984,10 @@ export class ContentGenerator {
     const box = !this.saved && !markup && editorWidget(field) === 'text'
     if (box && /[\r\n]/.test(written.trim())) this.note(path, 'has a line break, which the editor\'s one-line box cannot hold and H5P shows as a space')
     if (box && field.maxLength === undefined && Array.from(written.trim()).length > 255) this.note(path, `is ${Array.from(written.trim()).length} characters; the editor's box for it takes 255`)
+    // A file as saved is not the chat's to fix: h5p_edit mends what a change writes so (mcp-app's applyChanges).
+    if (!this.saved && escapedBreaks(written)) {
+      this.report(path, 'has \\\\n in the JSON where its lines should break, which H5P shows as a backslash and an n: write each line break as \\n, not \\\\n. Where the text should show \\n itself, as code does, write that backslash as &#92;')
+    }
     const stored = markup
       ? markupText(written, field, (message) => this.report(path, message), { saved: this.saved, note: (message) => this.note(path, message) })
       : plainText(written, (message) => this.note(path, message), { filtered: allowedTags(field) !== null })

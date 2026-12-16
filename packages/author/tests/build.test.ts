@@ -1671,3 +1671,30 @@ describe('text as the editor\'s boxes take it (#302)', () => {
     expect(await problems({ ...META, type: 'H5P.TrueFalse', params: { question: '<hr>', correct: 'true' } })).toContain('params.question: is required and is empty')
   })
 })
+
+describe('line breaks a chat escaped twice', () => {
+  const said = (path: string) => `${path}: has \\\\n in the JSON where its lines should break, which H5P shows as a backslash and an n: write each line break as \\n, not \\\\n. Where the text should show \\n itself, as code does, write that backslash as &#92;`
+  const words = (textField: string) => ({ ...META, type: 'H5P.DragText', params: { textField } })
+
+  it('refuses \\n written as two characters at sentences\' ends, in any script, after a tag, and over-fixed', async () => {
+    for (const end of ['.', '!', '?', '."', ".'", '.”', '.’', '.)', '.]', '.**', '. ', '。', '…']) {
+      expect(await problems(words(`Rock melts into *magma*${end}\\nMagma rises${end}\\nIt leaves through a *vent*.`))).toEqual([said('params.textField')])
+    }
+    expect(await problems(words('Rock melts into *magma*.\\n\\nIt leaves through a *vent*.'))).toEqual([said('params.textField')])
+    expect(await problems(words('Rock melts into *magma*.\\r\\nMagma rises.\\r\\nIt leaves through a *vent*.'))).toEqual([said('params.textField')])
+    expect(await problems(words('Rock melts into *magma*.\\\\nMagma rises.\\\\nIt leaves through a *vent*.'))).toEqual([said('params.textField')])
+    // A rich text field as well: the breaks between its paragraphs.
+    expect(await problems({ ...META, type: 'H5P.Blanks', params: { questions: ['<p>Rock *melts*.</p>\\n<p>Magma rises.</p>\\n<p>It leaves.</p>'] } })).toEqual([said('params.questions[0]')])
+  })
+
+  it('takes real line breaks, \\n that code prints once or beside them, LaTeX, paths and the &#92; the problem names', async () => {
+    const built = async (textField: string) => (await build(words(textField))).content.textField
+    expect(await built('Rock melts into *magma*.\nMagma rises.\nIt leaves through a *vent*.')).toContain('*magma*.\nMagma')
+    expect(await built('In C, *printf* writes "Done.\\n".\nAnd "Next.\\n" after it.')).toContain('Done.\\n')
+    expect(await built('In C, *printf("Done.\\n")* ends the line.')).toContain('Done.\\n')
+    expect(await built('*Hello*\\n\\n\\nBye')).toContain('*Hello*\\n\\n\\nBye')
+    expect(await built('If *n*! is not 0, $n!\\neq 0$ and $k!\\neq 0$.')).toContain('$n!\\neq 0$')
+    expect(await built('Run .\\new.ps1, then .\\notes.ps1 to *finish*.')).toContain('.\\new.ps1')
+    expect(await built('In C, *printf("Hi.&#92;n")* and printf("Bye.&#92;n") end lines.')).toContain('&#92;n')
+  })
+})

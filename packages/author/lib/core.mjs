@@ -13,6 +13,7 @@ export { lengthLine, mediaLine } from './media.mjs'
 export { sourceType } from './names.mjs'
 export { GENERATED_END, GENERATED_START } from './schema.mjs'
 export { SourceError } from './source-error.mjs'
+export { brokenLines, escapedBreaks } from './text.mjs'
 export { sourceSchema } from './source-schema.mjs'
 export { allowedTags, editorWidget, markupText, plainText, takesMarkup } from './text.mjs'
 

@@ -138,6 +138,12 @@ describe('checkContent', () => {
     expect(elements[0].neighbors).toEqual(['1', '2'])
     expect(edited.problems.map(({ path }) => path)).toEqual(['params.gamemapSteps.gamemap.elements[0].telemetry.x', 'params.gamemapSteps.gamemap.elements[2].neighbors[1]'])
   })
+
+  it('leaves a file\'s own \\n as two characters alone: a build refuses them, the check of a file as saved does not', async () => {
+    const output = await built('H5P.DragText', { textField: 'Rock melts into *magma*.\nIt leaves.' })
+    const checked = await checkPackage(output, (params) => ({ ...params, textField: 'Rock melts into *magma*.\\nMagma rises.\\nIt leaves through a *vent*.' }))
+    expect(checked.problems).toEqual([])
+  })
 })
 
 describe('packageLibraries', () => {
