@@ -71,7 +71,8 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   command's play page has no such link.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
-  opens it with the same source.
+  opens it with the same source. What the person changes there reaches the chat only in the `.h5p`
+  they attach to it again, which the chat changes with `h5p_edit`.
 - **Where a chat does not let a card frame a page**, or gives the card no origin of its own, the
   card asks the chat to open the same page in a new tab. It also shows the page's link to copy,
   in case no tab opens.
@@ -87,7 +88,7 @@ What the server receives, and what it keeps:
   answer for the card, with the names of the libraries it plays with. A call of `h5p_types` brings it the name of a content type, or nothing.
 - A call of `h5p_edit` brings it a reference to the person's package, as to any file, and the
   changes the chat wrote, which it checks the form of and gives back for the card: up to 200
-  changes and 256 KB written out, every change so far in each call. The card reads the package in
+  changes and 256 KB written out, every change since the package was attached in each call. The card reads the package in
   the person's browser and gives its text to the chat, never to the server; what of it reaches
   the server is what the chat writes in a change: the text it replaces, and a value it copied
   from the file. The package and its pictures and videos never do.

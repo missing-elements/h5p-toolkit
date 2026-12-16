@@ -240,12 +240,16 @@ describe('the app server', () => {
     const drawn = await asked({ extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } }, QUIZ)
     expect(textOf(drawn)).toMatch(/^The activity is checked and plays in the card: H5P\.TrueFalse/)
     expect(textOf(drawn)).not.toContain('draws no card')
+    // What the person changes in the build page never reaches the chat: only the file they attach again does.
+    expect(textOf(drawn)).toContain('their changes reach you only in its .h5p file: ask them to attach it, and change it with h5p_edit')
     expect(drawn._meta?.['h5p/source']).toEqual(QUIZ)
     // A chat that draws no card, or cards of another kind: the source, to the build page.
     for (const capabilities of [{}, { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/uri-list'] } } }]) {
       const none = await asked(capabilities, QUIZ)
       expect(textOf(none)).toMatch(/^The activity is checked: H5P\.TrueFalse, \d+ libraries\. Nothing was stored\. This chat draws no card, so hand the activity over to be built in the person's browser: the whole source, once, in one json code block/)
       expect(textOf(none)).toContain(`open ${new URL(address).origin}/h5p/build/, choose "Paste your chat's JSON", paste it into the box in place of the sample's, and press Build. Give the page's address as it is, with nothing after it.`)
+      // With no card there is no h5p_edit to change a file with.
+      expect(textOf(none)).not.toContain('h5p_edit')
       expect(textOf(none)).toContain('What it holds:\nWater boils at 100 °C at sea level.')
       expect(textOf(none)).not.toMatch(/the card|#source=/)
       expect(none.structuredContent).toBeUndefined()

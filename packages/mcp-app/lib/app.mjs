@@ -61,7 +61,7 @@ const PACKAGE = {
  */
 const CHANGES = {
   type: 'array',
-  description: 'Every change asked for in this file so far, in order: one left out is undone',
+  description: 'Every change asked for in this file since it was attached, in order: one left out is undone',
   items: {
     type: 'object',
     properties: {
@@ -285,6 +285,8 @@ export async function createApp(options = {}) {
           const one = came.length === 1
           lines.push(`${one ? 'An attachment' : `${came.length} attachments`} came with the call, and the source names no file, so ${one ? 'it is' : 'they are'} not used: name ${one ? 'it' : 'each'} in the source, as the type's notes say, to use ${one ? 'it' : 'them'}.`)
         }
+        // The build page and other editors send the chat nothing, so a rebuild here would drop what they changed.
+        lines.push('Should the person change this activity outside this chat, in the build page or another editor, their changes reach you only in its .h5p file: ask them to attach it, and change it with h5p_edit. Never write their changes in from what they tell you, nor make it again with h5p_play, which loses them.')
         lines.push(...heldLines(result))
         const text = lines.join('\n')
         return {

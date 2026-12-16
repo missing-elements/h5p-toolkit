@@ -302,6 +302,12 @@ command is that handler on a port. Its endpoint is `/mcp`.
     never throws on one. The card puts them in the page's address (`#package&changes=`). Each call
     carries them all, applied to the file as attached, so a card drawn again plays the same, and
     the server holds nothing.
+  - **A file attached again starts the list anew, told by its text's fingerprint** (the review of
+    2026-12-16). One downloaded from the card already holds the changes, and a list said again on
+    it is not found out: an add comes twice, a removal takes the next item, "cat" to "black cat"
+    gives "black black cat". So the card gives the text with its FNV-1a, 8 hex digits, and says
+    that a text of another fingerprint takes only what was asked since; the same file called
+    again with the package alone keeps its list. Not a check of the file: no one forges it here.
   - **Why changes, and not the whole source.** In ChatGPT (2026-12-15, 0.6.1), a Drag and Drop's
     source of 32,691 characters came through from the card, and the second call, the whole source
     written back, never came; with another file the model wrote the activity anew and said the
@@ -586,3 +592,10 @@ page of its own.
   policy refuses a `<style>` the editor would add to the page.
 - **A link's source is followed in the address**, replaced, not added to the history, once the
   source is JSON and another source, so the address can be copied to send it on.
+- **What the person changes outside the chat reaches it only in the `.h5p` they attach again**
+  (the owner's, 2026-12-16). The build page and any other editor send the chat nothing, and a
+  small fix asked later of `h5p_play` builds the chat's own source again, without the person's
+  edits. So `h5p_play`'s answer, where a card draws the activity, says to ask for the file and
+  change it with `h5p_edit`, never to write the edits in from what the person says; and the build
+  page, opened from a chat, says to attach the download there. Not in the instructions, which go
+  with every message and are at their size.
