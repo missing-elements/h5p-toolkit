@@ -689,6 +689,25 @@ plays every example untrusted.
 
   `*10:30*` as written is not refused: it is a tip to the library and may be one to its author.
   Over the 94 real packages of the owner's corpus and the demo, the two checks report nothing.
+- **A line break a chat escaped twice is a problem, and one a change writes so is mended.** A
+  chat that writes `\\n` in its JSON gives a text that holds a backslash and an n, which H5P shows
+  as written: ".\nThe plates move…" (Drag the Words in ChatGPT, h5p-mcp-app 0.8.0, 2026-12-16).
+  Drag the Words invites it: its feedback marks' backslash is doubled in JSON (`\\+`), `\n`'s is
+  not. `escapedBreaks` (`text.mjs`) takes a text as one where it has two or more such `\n` and no
+  line break of its own. Each `\n` stands at a sentence's end in any script (`\p{STerm}`, `…`, with
+  up to three closing marks and a space), after a tag, or after another, and before no small letter
+  (LaTeX's `\neq`, a path's `.\new`); more backslashes, an over-fix, count too. So:
+  - A build refuses a written text so. The problem says how a line break is written, and how a
+    text shows `\n` itself (`&#92;`), the one way for `printf("Hi.\n"); printf("Bye.\n");` on a
+    line. The check of a file as saved leaves it (`checkContent`).
+  - `applyChanges` makes line breaks of those a change wrote, in a text the file held no such
+    breaks in there, and says each in `did`.
+  - The Drag the Words notes say why `\n` takes one backslash and `\+` two.
+
+  A source that built before is refused, so it comes in a minor (`docs/compatibility.md`): it does
+  not play as written. Code that prints `\n` once or beside a real line break, a list with no
+  sentence ends and lines that start with a small letter are taken, as the check cannot tell them
+  from code. The demo's six packages hold none.
 - **What builds and is almost surely a mistake is a note** (#241, item 4 of #219). H5P allows
   each, so none is a problem, and nothing is judged: no answer marked correct (Multiple Choice's
   answers, Multimedia Choice's options; Find the Hotspot's areas are refused already), two

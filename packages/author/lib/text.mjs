@@ -280,6 +280,22 @@ export function markupText(value, field, report, { saved = false, note = () => {
 }
 
 /**
+ * `\n` a chat escaped twice, as a backslash and an n (or more backslashes, as an over-fix writes it), at a
+ * sentence's end in any script, a tag's or the break's before it; never before a small letter, as LaTeX's \neq.
+ */
+const ESCAPED_BREAK = /(?<=(?:[\p{STerm}\u2026](?:[\p{Pe}\p{Pf}"'*_]|&quot;|&#39;){0,3}[ \t]?|<\/?[a-zA-Z][^<>]*>)(?:(?:\\+r)?\\+n)*)(?:\\+r)?\\+n(?![a-z])/gu
+
+/**
+ * Whether a text breaks its lines with `\n` a chat escaped twice, which H5P shows as written: twice or more,
+ * and no line break of its own, so code that prints `\n` once, or beside real breaks, is taken.
+ * @param {string} text
+ */
+export const escapedBreaks = (text) => !/[\r\n]/.test(text) && (text.match(ESCAPED_BREAK) ?? []).length >= 2
+
+/** The text with each such `\n` a line break. @param {string} text */
+export const brokenLines = (text) => text.replace(ESCAPED_BREAK, '\n')
+
+/**
  * A plain text field's value as stored: escaped, as the platforms store typing. A tag in it shows
  * as written, right for a quiz on HTML and a mistake otherwise, so it is noted.
  * @param {string} value

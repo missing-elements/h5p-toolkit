@@ -201,6 +201,19 @@ describe('a change mended where it has one reading alone', () => {
     expect(out.failed).toEqual([{ path: 'changes[4]', message: 'content.list[1]: the list has no such place; add puts a new one in a list' }])
   })
 
+  it('writes as line breaks the \\n a change wrote as a backslash and an n, and leaves the file\'s own', () => {
+    const file = { manifest: { title: 'Volcanoes' }, content: { textField: 'Old.', note: 'A.\\nB.\\nC.' } }
+    const out = applyChanges(file, kept([
+      { op: 'set', path: 'content.textField', value: 'Rock melts into *magma*.\\nMagma rises.\\nIt leaves through a *vent*.' },
+      { op: 'replace', path: 'content.note', old: 'A.', new: 'Ash.' }
+    ]))
+    expect(out.saved.content.textField).toBe('Rock melts into *magma*.\nMagma rises.\nIt leaves through a *vent*.')
+    // A text the file held so already, a change to it aside, is the file's own.
+    expect(out.saved.content.note).toBe('Ash.\\nB.\\nC.')
+    expect(out.did).toEqual([{ path: 'content.textField', message: 'had \\n as a backslash and an n where its lines break, as JSON escapes a line break twice: written as line breaks' }])
+    expect(out.applied).toBe(2)
+  })
+
   it('reads a text written as JSON escapes it as it reads, new too, and refuses one new it cannot read so', () => {
     const out = applyChanges(saved(), kept([
       { op: 'replace', path: 'content.question.task.dropZones[0].label', old: '<div>01</div>\\n', new: '<div>\\"01\\"</div>\\n' },

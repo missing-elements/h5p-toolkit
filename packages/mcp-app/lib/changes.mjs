@@ -13,7 +13,7 @@
  * @typedef {{ holder: Record<string, unknown> | unknown[], key: Key }} Place
  */
 
-import { checkContent, librariesIn, loadLibraries } from '@missing-elements/h5p-author/core'
+import { brokenLines, checkContent, escapedBreaks, librariesIn, loadLibraries } from '@missing-elements/h5p-author/core'
 
 /** Changes in one call: each call carries every change for the file, so a long session adds up. */
 export const CHANGES_MOST = 200
@@ -499,6 +499,16 @@ export function applyChanges(saved, changes) {
     let holder = document
     for (const key of where.slice(0, -1)) holder = holder[key]
     holder[/** @type {any} */ (where.at(-1))] = text
+  }
+  // Line breaks a change wrote as a chat escapes them twice, which H5P shows as "\n", made line breaks: a text
+  // the file already held so, there or anywhere, is the file's own, as the check of a file as saved leaves it.
+  const before = readTexts({ h5p: saved.manifest, content: saved.content })
+  const held = new Set(before.map(({ text }) => text))
+  const brokenThere = new Set(before.filter(({ text }) => escapedBreaks(text)).map(({ keys }) => JSON.stringify(keys)))
+  for (const { keys, text } of readTexts(document)) {
+    if (held.has(text) || brokenThere.has(JSON.stringify(keys)) || !escapedBreaks(text)) continue
+    putFound(keys, brokenLines(text))
+    did.push({ path: asGiven(keys), message: 'had \\n as a backslash and an n where its lines break, as JSON escapes a line break twice: written as line breaks' })
   }
   return { saved: { manifest: document.h5p, content: document.content }, applied, failed, did }
 }
