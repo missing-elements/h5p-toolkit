@@ -386,7 +386,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
         await played.waitForSelector('main[data-state="asking"]')
         expect(await played.textContent('#ask-title')).toBe('Add your .h5p file')
-        expect(await played.textContent('#ask-text')).toBe('Choose the H5P activity to open. It stays in your browser.')
+        expect(await played.textContent('#ask-text')).toBe(`Choose the H5P activity to open. ${framed ? 'The file stays in your browser; its text goes to your chat, which writes the changes.' : 'It stays in your browser.'}`)
         expect(await played.getAttribute('#files', 'accept')).toBe('.h5p')
         await played.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
         await played.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
