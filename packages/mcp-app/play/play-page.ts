@@ -793,8 +793,8 @@ async function packageAt(address: string, name: string): Promise<File | null | u
 /** Asks for the package to open: the parent first, which answers within a moment where the chat
  * holds it, then the person. `why`: what went before, said first. */
 function askPackage(why = ''): void {
-  // Framed, the card gives the chat the file's text (`read`); a tab has no card to give it to.
-  const stays = framed ? 'The file stays in your browser; its text goes to your chat, which writes the changes.' : 'It stays in your browser.'
+  // Framed, the card gives the chat the file's text (`read`), up to HANDED_MOST; a tab has no card to give it to.
+  const stays = framed ? `The file stays in your browser; its text, up to ${HANDED_MOST.toLocaleString('en-GB')} characters, goes to your chat, which writes the changes.` : 'It stays in your browser.'
   askTitle.textContent = 'Add your .h5p file'
   askText.textContent = `${why}Choose the H5P activity to open. ${stays}`
   choose.textContent = 'Choose the file'
