@@ -163,8 +163,6 @@ let unread = ''
 let changes: Change[] = []
 /** Why the changes the address carried were not applied, said to the chat: they were not read, or did not apply. */
 let changesLost = ''
-/** Whether the changes were for another file's text, which the chat then writes its list anew for. */
-let otherFile = false
 /** The fingerprint of the text the changes were written for (`&mark=`): none apply to a file of another. */
 const changesMark = opening ? new URLSearchParams(location.hash.slice(1)).get('mark') ?? '' : ''
 const changesRead = opening ? changesFromFragment(location.hash).then((list) => {
@@ -846,6 +844,8 @@ async function openPackage(file: File): Promise<void> {
   }
   let changed: Blob | null = null
   let applied: ReturnType<typeof applyChanges> | null = null
+  // Changes written for another file's text, this one's alone: a file chosen next is compared anew.
+  let otherFile = false
   // A file a hostile maker nests deeper than a stack, or zips with an entry twice, throws here: said, not hung.
   try {
     if (saved) readText = JSON.stringify(viewOf(saved))
@@ -853,8 +853,7 @@ async function openPackage(file: File): Promise<void> {
     if (saved && changes.length && MARK.test(changesMark) && markOf(readText) !== changesMark) {
       changesLost = 'The chat\'s changes were for a different file, or for an earlier copy of this one.'
       otherFile = true
-    }
-    else if (saved && changes.length) {
+    } else if (saved && changes.length) {
       applied = applyChanges(saved, changes)
       changed = await changedPackage(file, applied.saved)
     }

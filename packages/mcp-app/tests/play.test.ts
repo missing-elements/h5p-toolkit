@@ -324,6 +324,25 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
     }
   })
 
+  it('compares each file chosen anew: after one for another text that does not play, an unreadable one says only its own trouble', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = packageCard(changesLink([{ op: 'set', path: 'h5p.title', value: 'Changed' }], '0a1b2c3d'), 'nowhere.h5p')
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await expect.poll(() => played.textContent('#ask-text'), { timeout: 90_000 }).toMatch(/^It does not play here: /)
+      const findings = async () => (await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'findings')
+      expect((await findings()).map((report) => report.otherFile)).toEqual([true])
+      await played.setInputFiles('#files', { name: 'notes.h5p', mimeType: 'application/zip', buffer: Buffer.from('not a zip at all') })
+      await expect.poll(async () => (await findings()).length, { timeout: 30_000 }).toBe(2)
+      const second = (await findings())[1]!
+      expect(second.otherFile).toBeUndefined()
+      expect(second.stopped).toMatch(/^The card could not read the file's h5p\.json and content\.json, so no change was applied: /)
+    } finally {
+      await page.close()
+    }
+  })
+
   it('keeps the press that tells the chat where no word reached it and the report has only what to say, as an address', async () => {
     const page = await browser.newPage()
     try {
