@@ -308,7 +308,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
     "black cat" gives "black black cat". So the card gives the text with its fingerprint (`markOf`,
     FNV-1a in 8 hex digits, the card's own copy held alike by its test), the chat passes it as
     `fingerprint` with the changes, the server checks its form, and the page applies none to a
-    file whose text has another, saying so with the file's text. A file attached later is opened
+    file whose text has another: the person reads that the changes were for a different file or an
+    earlier copy, and the chat, with the file's text, to write its list anew and not send the same
+    again, which would stop again. A file attached later is opened
     with the package alone and its list starts anew; the same file opened again keeps it. The
     card's report and `h5p_edit`'s answer say so too, as the report takes the read's place in the
     context. A call with no fingerprint, as a saved reply from before, is applied as before. It

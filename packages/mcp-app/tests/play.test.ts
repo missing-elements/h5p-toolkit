@@ -145,8 +145,8 @@ const packageCard = (address: string, held: string | null, toldOk = true, readOk
   let said = false
   addEventListener('message', (event) => {
     if (event.data?.source !== 'h5p-play') return
-    const { type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped } = event.data
-    window.heard.push({ type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped })
+    const { type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped, otherFile } = event.data
+    window.heard.push({ type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped, otherFile })
     const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
     if (!said) { said = true; tell({ type: 'asks' }) }
     if (type === 'needs-package' || type === 'needs-files') tell(${held === null ? "{ type: 'no-package' }" : `{ type: 'package', link: location.origin + '/store/${held}', name: '${held}' }`})
@@ -156,7 +156,7 @@ const packageCard = (address: string, held: string | null, toldOk = true, readOk
   })
 </script>`
 type Problem = { path: string, message: string }
-type Heard = { type: string, state?: string, names?: string[], title?: string, name?: string, text?: string, applied?: number, total?: number, failed?: Problem[], did?: Problem[], problems?: Problem[], notes?: Problem[], libraries?: string[], links?: string[], checked?: boolean, stopped?: string }
+type Heard = { type: string, state?: string, names?: string[], title?: string, name?: string, text?: string, applied?: number, total?: number, failed?: Problem[], did?: Problem[], problems?: Problem[], notes?: Problem[], libraries?: string[], links?: string[], checked?: boolean, stopped?: string, otherFile?: boolean }
 
 describe('the play page, with a package of the person\'s own (h5p_edit)', () => {
   it('framed, fetches the package from the address its parent gives, plays it as it is, and gives the chat its two files at once, or on a press where the chat would not take them so', async () => {
@@ -303,8 +303,8 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await page.waitForFunction('window.heard.some((message) => message.state === "ready") && window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
       const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
       const report = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
-      const stopped = 'The changes were written for another file than this one, or for this one before they were made, as a download from the card holds them: none was applied, and it plays as it came.'
-      expect({ applied: report.applied, total: report.total, stopped: report.stopped }).toEqual({ applied: 0, total: 1, stopped })
+      const stopped = 'The chat\'s changes were for a different file, or for an earlier copy of this one.'
+      expect({ applied: report.applied, total: report.total, stopped: report.stopped, otherFile: report.otherFile }).toEqual({ applied: 0, total: 1, stopped, otherFile: true })
       // This file's text goes with it, so the chat writes its list anew, for this one's fingerprint.
       expect(typeof report.text).toBe('string')
       await expect.poll(() => played.textContent('#title')).toBe('One picture')
@@ -317,7 +317,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await again.goto(CHAT)
       await again.waitForFunction('window.heard.some((message) => message.type === "findings")', undefined, { timeout: 90_000 })
       const changed = (await again.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
-      expect({ applied: changed.applied, stopped: changed.stopped }).toEqual({ applied: 1, stopped: undefined })
+      expect({ applied: changed.applied, stopped: changed.stopped, otherFile: changed.otherFile }).toEqual({ applied: 1, stopped: undefined, otherFile: undefined })
       await again.close()
     } finally {
       if (!page.isClosed()) await page.close()
