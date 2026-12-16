@@ -29,3 +29,15 @@ export async function exportedAs(bytes: Uint8Array, change: (manifest: any) => v
   }
   return new Uint8Array(await (await writer.close()).arrayBuffer())
 }
+
+/** Every file of a package by name, as its bytes: for a test that a rewrite kept an entry as it was. */
+export async function entriesOf(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+  const reader = new ZipReader(new Uint8ArrayReader(bytes))
+  try {
+    const files = new Map<string, Uint8Array>()
+    for (const entry of await reader.getEntries()) if (!entry.directory) files.set(entry.filename, await (entry as FileEntry).getData(new Uint8ArrayWriter()))
+    return files
+  } finally {
+    await reader.close()
+  }
+}

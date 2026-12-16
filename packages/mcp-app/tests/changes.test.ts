@@ -1,14 +1,16 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildPackage, openPack } from '@missing-elements/h5p-author'
-import { readSaved } from '@missing-elements/h5p-author/browser'
+import { changedPackage, readSaved } from '@missing-elements/h5p-author/browser'
 import { describe, expect, it } from 'vitest'
+import { png } from '../../author/tests/helpers/media'
+import { entriesOf } from '../../author/tests/helpers/repack'
 import { applyChanges, checkChanges, findingsOf, markOf, pathOf, pathText, viewOf, type Change } from '../lib/changes.mjs'
 
 /**
- * The changes a chat asks for in a person's .h5p (h5p_edit), with no browser: their form as the
- * server checks it, how the page applies them to the package's two files, and what its check finds.
+ * A chat's changes to a person's .h5p (h5p_edit), with no browser: their form as the server checks
+ * it, how the page applies them to the package's two files and writes it back, what its check finds.
  */
 
 const META = { language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 'Author' }] }
@@ -354,6 +356,77 @@ describe('what the check finds in changed content', () => {
       expect((await findingsOf(pack, other, other, file.names)).checked).toBe(false)
     } finally {
       await pack.close()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+/** The places two values differ, as paths: all that a change touched. */
+const differences = (a: unknown, b: unknown, at = ''): string[] => {
+  if (a === b) return []
+  if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+    return [...keys].flatMap((key) => differences((a as any)[key], (b as any)[key], Array.isArray(a) ? `${at}[${key}]` : `${at}.${key}`))
+  }
+  return [at]
+}
+
+describe('a small fix asked later', () => {
+  it('changes its one text in a file its author edited by hand, over an earlier change, and keeps the rest as the file has it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'h5p-changes-'))
+    try {
+      const choice = (question: string, ...answers: string[]) => ({ library: 'H5P.MultiChoice', params: { question: `<p>${question}</p>`, answers: answers.map((text, i) => ({ text: `<div>${text}</div>`, correct: i === 0 })) } })
+      await writeFile(join(dir, 'cycle.png'), png(1, 1))
+      const sun = choice('What drives the water cycle?', 'The sun', 'The moon', 'Wind')
+      Object.assign(sun.params, { media: { type: { library: 'H5P.Image', params: { file: { path: 'cycle.png' }, alt: 'The water cycle' } } } })
+      await buildPackage({ ...META, type: 'H5P.QuestionSet', title: 'The water cycle', params: { questions: [
+        sun,
+        choice('What is water vapour turning into droplets called?', 'Condensation', 'Evaporation', 'Runoff'),
+        choice('Where is most of the Earth\'s water?', 'The oceans', 'Rivers', 'Glaciers'),
+        choice('What is rain, snow or hail called?', 'Precipitation', 'Transpiration', 'Infiltration'),
+        choice('What do plants give off into the air?', 'Water vapour', 'Salt', 'Sand')
+      ] } }, join(dir, 'built.h5p'), { base: dir })
+      const builtBytes = new Uint8Array(await readFile(join(dir, 'built.h5p')))
+      const built = new File([builtBytes], 'built.h5p')
+      // Then edited by hand in an H5P editor: what no source of ours writes, so what a rebuild would lose.
+      const { manifest, content } = await readSaved(built)
+      const edited = structuredClone({ manifest, content }) as any
+      edited.manifest.authorComments = 'Checked with 7B in March.'
+      edited.content.passPercentage = 80
+      edited.content.texts.finishButton = 'Done'
+      edited.content.questions[0].params.answers[0].tipsAndFeedback = { tip: '', chosenFeedback: '<div>Yes: its heat lifts the water.</div>', notChosenFeedback: '' }
+      edited.content.questions[1].params.question = '<p>What is water vapour <strong>turning into droplets</strong> called?</p>'
+      edited.content.questions[2].params.behaviour.randomAnswers = false
+      const attached = new File([await changedPackage(built, edited)], 'water-cycle.h5p')
+      const file = await readSaved(attached)
+      expect({ manifest: file.manifest, content: file.content }).toEqual(edited)
+
+      // One chat: a question added first, then one distractor of question 4 swapped. Every call carries
+      // each change asked so far, so the later one carries both.
+      const earlier = { op: 'add', path: 'content.questions[-]', value: { library: edited.content.questions[0].library, params: { question: '<p>What is water turning into vapour called?</p>', answers: [{ text: '<div>Evaporation</div>', correct: true }, { text: '<div>Melting</div>', correct: false }] } } }
+      const fix = { op: 'replace', path: 'content.questions[3].params.answers[2].text', old: 'Infiltration', new: 'Condensation' }
+      const first = applyChanges(file, kept([earlier]))
+      const later = applyChanges(file, kept([earlier, fix]))
+      expect(later.failed).toEqual([])
+      expect(later.did).toEqual([])
+      expect(differences(first.saved, later.saved)).toEqual(['.content.questions[3].params.answers[2].text'])
+      expect((later.saved.content.questions as any)[3].params.answers[2].text).toBe('<div>Condensation</div>')
+      expect(differences(edited, later.saved)).toEqual(['.content.questions[3].params.answers[2].text', '.content.questions[5]'])
+      expect((later.saved.content.questions as any)[5]).toEqual(earlier.value)
+
+      // The changed copy: those two files as changed, and every other entry, libraries and the
+      // picture too, byte for byte as the build wrote it, through both rewrites.
+      const copy = new File([await changedPackage(attached, later.saved)], 'water-cycle.h5p')
+      const changed = await readSaved(copy)
+      expect({ manifest: changed.manifest, content: changed.content }).toEqual(later.saved)
+      const ours = new Set(['h5p.json', 'content/content.json'])
+      const rest = (files: Map<string, Uint8Array>) => new Map([...files].filter(([name]) => !ours.has(name)))
+      const before = await entriesOf(builtBytes)
+      const after = await entriesOf(new Uint8Array(await copy.arrayBuffer()))
+      expect([...after.keys()].sort()).toEqual([...before.keys()].sort())
+      expect([...before.keys()].some((name) => name.startsWith('content/images/'))).toBe(true)
+      expect(rest(after)).toEqual(rest(before))
+    } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
