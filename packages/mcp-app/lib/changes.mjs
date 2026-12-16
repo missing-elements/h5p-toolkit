@@ -15,7 +15,7 @@
 
 import { checkContent, librariesIn, loadLibraries } from '@missing-elements/h5p-author/core'
 
-/** Changes in one call: each call carries every change so far, so a long session adds up. */
+/** Changes in one call: each call carries every change for the file, so a long session adds up. */
 export const CHANGES_MOST = 200
 
 /** The changes of one call written out, at most: the card reads the chat a file of 60,000 characters. */
@@ -369,7 +369,7 @@ export function applyChanges(saved, changes) {
   const did = []
   let applied = 0
   let walked = 0
-  /** Each replace applied, by what it says, with its place in the list: a list of every change so far may say one twice. */
+  /** Each replace applied, by what it says, with its place in the list: a list of every change for the file may say one twice. */
   const replaced = new Map()
   /** Every text a person reads, for a change found by its words; null once a call has walked its most. */
   const walk = () => {
@@ -389,7 +389,7 @@ export function applyChanges(saved, changes) {
         if (!place || typeof valueIn(place) !== 'string' || !put(place, change.new)) return fail(`${change.path} is no text in the file`)
         return void applied++
       }
-      // Said again, as a list of every change so far may: done where its text is gone from its place, not
+      // Said again, as a list of every change for the file may: done where its text is gone from its place, not
       // looked for in another text; one a later change put back there is done again.
       const said = JSON.stringify([change.path ?? null, old, change.new, change.all === true])
       const done = () => {

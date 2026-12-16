@@ -289,7 +289,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     button. A card that sends the next message itself was weighed and left: Claude sends a card's
     message only on the person's consent, a host's yes to the context does not show the model got
     it, and a chat opened again draws its card again, which would send it again.
-  - **Then with the same package and the changes, every one asked for so far.** Each is `replace`
+  - **Then with the same package and the changes, every one asked for in this file.** Each is `replace`
     (path, `old`, `new`: text in a text; `all` for each time, and with no path in every text),
     `set` (path, `value`), `add` (a path ending in a list's place, `[3]` or `[-]`, `value`) or
     `remove` (path). A path is `content.a.b[2].c` or `h5p.title`, a JSON Pointer, or a check's
@@ -306,8 +306,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
     2026-12-16). One downloaded from the card already holds the changes, and a list said again on
     it is not found out: an add comes twice, a removal takes the next item, "cat" to "black cat"
     gives "black black cat". So the card gives the text with its FNV-1a, 8 hex digits, and says
-    that a text of another fingerprint takes only what was asked since; the same file called
-    again with the package alone keeps its list. Not a check of the file: no one forges it here.
+    that a file attached later is opened with the package alone, and a text of another fingerprint
+    takes only what is asked after; the same file opened again keeps its list. The card's report
+    and `h5p_edit`'s answer say it too, as the report takes the read's place in the context. Not a
+    check of the file: no one forges it here.
   - **Why changes, and not the whole source.** In ChatGPT (2026-12-15, 0.6.1), a Drag and Drop's
     source of 32,691 characters came through from the card, and the second call, the whole source
     written back, never came; with another file the model wrote the activity anew and said the
@@ -595,7 +597,8 @@ page of its own.
 - **What the person changes outside the chat reaches it only in the `.h5p` they attach again**
   (the owner's, 2026-12-16). The build page and any other editor send the chat nothing, and a
   small fix asked later of `h5p_play` builds the chat's own source again, without the person's
-  edits. So `h5p_play`'s answer, where a card draws the activity, says to ask for the file and
-  change it with `h5p_edit`, never to write the edits in from what the person says; and the build
-  page, opened from a chat, says to attach the download there. Not in the instructions, which go
-  with every message and are at their size.
+  edits. So `h5p_play`'s answer, unless the chat draws no card, says that where the person says
+  they changed it elsewhere, the chat asks for the file and changes it with `h5p_edit`, not from
+  what they say; other fixes and a new activity stay `h5p_play`. The build page, opened from a
+  chat, says to attach the download there. Not in the instructions, which go with every message
+  and are at their size.

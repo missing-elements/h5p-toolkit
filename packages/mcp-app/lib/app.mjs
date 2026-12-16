@@ -286,7 +286,7 @@ export async function createApp(options = {}) {
           lines.push(`${one ? 'An attachment' : `${came.length} attachments`} came with the call, and the source names no file, so ${one ? 'it is' : 'they are'} not used: name ${one ? 'it' : 'each'} in the source, as the type's notes say, to use ${one ? 'it' : 'them'}.`)
         }
         // The build page and other editors send the chat nothing, so a rebuild here would drop what they changed.
-        lines.push('Should the person change this activity outside this chat, in the build page or another editor, their changes reach you only in its .h5p file: ask them to attach it, and change it with h5p_edit. Never write their changes in from what they tell you, nor make it again with h5p_play, which loses them.')
+        lines.push('Where the person says they changed this activity outside this chat, in the build page or another editor, their changes reach you only in its .h5p file: ask them to attach it, and change it with h5p_edit, not from what they tell you and not with h5p_play, whose build would lose them. Other fixes, and a new activity, are h5p_play as before.')
         lines.push(...heldLines(result))
         const text = lines.join('\n')
         return {
@@ -362,11 +362,12 @@ export async function createApp(options = {}) {
           // Each wrong change said, up to ten: a list of 200 wrong in the same way needs one fix.
           const said = checked.problems.slice(0, 10).map(({ path, message }) => `${path} ${message}`)
           if (checked.problems.length > 10) said.push(`and ${checked.problems.length - 10} more`)
-          if (checked.problems.length) return refusal(`${said.join('\n')}\nFix each and call h5p_edit again, with the same package and every change.`)
+          if (checked.problems.length) return refusal(`${said.join('\n')}\nFix each and call h5p_edit again, with the same package and every change for this file.`)
           kept = checked.changes
           const many = kept.length === 1 ? 'the change' : `the ${kept.length} changes`
           lines.push(`The card applies ${many} to a copy of the person's file in their browser, keeps its libraries, pictures and videos as they are, and plays it: this server never gets the file, and nothing was stored.${noFile}`)
           lines.push('The card checks the changed copy and tells you in your context, at the person\'s next message, what did not apply and what to fix.')
+          lines.push('A file the person attaches later, even one downloaded from the card, already holds these changes: open it with the package alone, and list only what is asked after.')
           lines.push('Tell the person, in a line or two, what you asked the card to change, not that it is done: the card shows how it went. Name its button "With current libraries" only where the person asks about a newer site, or the card says the file lacks a library.')
         } else {
           lines.push(`The package opens in the card, read and played in the person's browser: this server never gets the file, and nothing was stored.${noFile}`)
