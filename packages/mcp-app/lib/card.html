@@ -297,6 +297,10 @@ async function linkNow(attachment) {
     return typeof href === 'string' && /^https?:\/\//i.test(href) ? href : null
   } catch { return null }
 }
+// Only ChatGPT gives a file's address by its id: in any other chat an id is one the model wrote, and no file comes of it.
+const fetchesFiles = () => typeof openai()?.getFileDownloadUrl === 'function'
+// The next call names the package by the chat's id; one the person chose in the card has none, and the next card asks again.
+const byChat = () => Boolean(packaged) && fetchesFiles()
 const kindOf = (name) => name.slice(name.lastIndexOf('.') + 1).toLowerCase()
 
 // Each name the page needs, matched to an attachment not given yet, as the page matches files: by name,
@@ -341,13 +345,15 @@ async function answer() {
 }
 // The package's address, asked of the chat as a file's is: or that none came with the call.
 async function givePackage() {
-  if (!packaged) return toPage({ type: 'no-package' })
+  if (!byChat()) return toPage({ type: 'no-package' })
   const href = await linkNow(packaged)
   toPage(href ? { type: 'package', link: href, name: packaged.name } : { type: 'failed' })
 }
 // A new address for each file, asked of the chat now, in one message with the type the chat said;
 // then each that got none, which the page asks the person for.
 async function give(pairs) {
+  // No word at all: the page asks the person a moment later, and says no fetch failed.
+  if (!fetchesFiles()) return
   const links = {}
   const types = {}
   const missed = []
@@ -495,7 +501,7 @@ function readWords({ title, name, text }) {
   const file = oneLine(name) ? ` from ${oneLine(name)}` : ''
   const steps = [
     'Where the person has said what to change in the activity, make that change and keep the rest as it is. Where they have not, ask them what to change, in one line, and wait for their answer.',
-    `Call h5p_edit with package, the same .h5p file; fingerprint, "${markOf(text)}", this text's; and changes: every change asked for in this file, in order, since the card applies them to the file as the person attached it, and none to a file of another fingerprint. A file the person attaches later, even one downloaded from this card, is opened with the package alone: where its text has another fingerprint, as a download from this card has, its list starts anew, with only what is asked after. A change is one of these:
+    `Call h5p_edit with ${byChat() ? 'package, the same .h5p file' : 'no package, as the person chose the file in the card: the next card asks them for it again'}; fingerprint, "${markOf(text)}", this text's; and changes: every change asked for in this file, in order, since the card applies them to the file as the person attached it, and none to a file of another fingerprint. A file the person attaches later, even one downloaded from this card, is opened with the package alone: where its text has another fingerprint, as a download from this card has, its list starts anew, with only what is asked after. A change is one of these:
 {"op":"replace","path":"content.question.task.dropZones[19].label","old":"Heart","new":"Lung"}: text in place of text, old written as the text reads, not as JSON escapes it. With "all":true and no path, everywhere a person reads it.
 {"op":"set","path":"h5p.title","value":"Cells"}: a field's whole value, of any kind. Set the smallest field: what the text above leaves out of a value goes with it.
 {"op":"add","path":"content.questions[-]","value":{…}}: an item put in a list before the one at [3], or after the last for [-], written as its others are, with no subContentId.
@@ -537,8 +543,8 @@ function findingsWords({ title, applied, total, failed, did, problems, notes, li
   if (typeof stopped === 'string' && stopped) lines.push(flat(stopped.slice(0, 400)))
   const given = typeof text === 'string' && text.trim() && text.length <= SOURCE_MOST
   // Sent again with the same fingerprint, they would stop again: the list is written anew for this file.
-  if (otherFile === true) lines.push(`Your changes were written for another text than this file's: the person attached another file, or one that already holds them, as a download from this card does. Do not send them again. Write this file's list anew, with only the changes the person asked for since attaching it, asking them where you cannot tell, and call h5p_edit with this package${given ? ` and fingerprint "${markOf(text)}", its text's below` : ' alone first, to be given its text'}.`)
-  else if (fix.length || stopped) lines.push('Fix only what is listed under "To fix", and change nothing else: put each fix in your list in place of the change it mends, and call h5p_edit again with the same package and fingerprint, and every change for this file. Where a fix needs the person\'s choice, ask them. Say in one line what you fix.')
+  if (otherFile === true) lines.push(`Your changes were written for another text than this file's: the person attached another file, or one that already holds them, as a download from this card does. Do not send them again. Write this file's list anew, with only the changes the person asked for since attaching it, asking them where you cannot tell, and call h5p_edit with ${byChat() ? 'this package' : 'no package'}${given ? ` and fingerprint "${markOf(text)}", its text's below` : `${byChat() ? ' alone' : ' and no changes'} first, to be given its text`}.`)
+  else if (fix.length || stopped) lines.push(`Fix only what is listed under "To fix", and change nothing else: put each fix in your list in place of the change it mends, and call h5p_edit again with ${byChat() ? 'the same package and fingerprint' : 'the same fingerprint and no package'}, and every change for this file. Where a fix needs the person's choice, ask them. Say in one line what you fix.`)
   if (fix.length) lines.push('To fix:', ...fix)
   const check = listed(notes)
   if (check.length) lines.push('Likely mistakes in the changed content, which H5P would still take: fix each unless the person asked for it:', ...check)
