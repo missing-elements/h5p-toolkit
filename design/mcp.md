@@ -259,6 +259,11 @@ command is that handler on a port. Its endpoint is `/mcp`.
     by its address. The card frames the page at `#package` and gives it the package's address,
     asked of the chat as a file's is. Where the call carried none, or the chat gives no address,
     the page asks the person to choose it: only ChatGPT's `openai/fileParams` is known to pass a file.
+    In a chat with no way to give an address by an id, any but ChatGPT, a reference is taken as none,
+    since only the model can have written it: the page asks without saying a fetch failed, and the
+    card tells the model to call again with no package, as the next card asks the person again
+    (Claude, 2026-12-17: the card asked at every call, and an id a model made up would have had
+    the page say the file "could not be fetched from the chat").
   - **The page plays the package as it is, and gives the chat its two files.** `h5p.json` and
     `content/content.json` as saved (`readSaved` of the author package's `./browser`), as one text,
     `{ h5p, content }`, less what no person reads (`viewOf`): each item's `subContentId`,
