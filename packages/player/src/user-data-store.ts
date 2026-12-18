@@ -107,9 +107,9 @@ const buildOf = (row: UserDataRow) => row.build ?? row.pkgId
 
 /**
  * Moves to the address what older releases kept under package ids, the first id's value winning:
- * all of it at once, as one value saved again under the address would hide the rest.
+ * all at once, as one value saved again there would hide the rest. Not what a clear at `since` meant.
  */
-export function adoptOlder(stateId: string, olderIds: readonly string[]): Promise<void> {
+export function adoptOlder(stateId: string, olderIds: readonly string[], since = 0): Promise<void> {
   return withStore('readwrite', async (store) => {
     const under = (id: string) => promisify(store.index('pkgId').getAll(id) as IDBRequest<UserDataRow[]>)
     const valueOf = (row: UserDataRow) => userDataKey(stateId, row.dataType, row.subContentId)
@@ -118,8 +118,10 @@ export function adoptOlder(stateId: string, olderIds: readonly string[]): Promis
       if (older === stateId) continue
       for (const row of await under(older)) {
         const key = valueOf(row)
-        if (!held.has(key)) await promisify(store.put({ ...row, key, pkgId: stateId, build: buildOf(row) }))
-        held.add(key)
+        if (!held.has(key) && row.updatedAt > since) {
+          await promisify(store.put({ ...row, key, pkgId: stateId, build: buildOf(row) }))
+          held.add(key)
+        }
         await promisify(store.delete(row.key))
       }
     }

@@ -3,7 +3,7 @@ import '../../src/h5p-offline-player'
 import type { H5PPlayerElement, UserDataDetail } from '../../src/h5p-offline-player'
 import { USER_DATA_DB_NAME } from '../../src/shared/constants'
 import { stateIdOf } from '../../src/shared/pkg-id'
-import { clearUserData, readUserData, writeUserData } from '../../src/user-data-store'
+import { adoptOlder, clearUserData, readUserData, writeUserData } from '../../src/user-data-store'
 import { FIXTURES, clearPackageCaches, createPlayer, frameDocument, frameWindow, play, waitFor, waitForEvent, waitForSettled } from './utils'
 
 /**
@@ -33,6 +33,20 @@ const kept = (player: H5PPlayerElement) => keptFor(player.getAttribute('src')!)
 
 /** A deploy of the test host: every file gets new validators, and with `as` other bytes at its address. */
 const redeploy = (deploy: number, as?: string) => fetch(`/redeployed/__deploy?n=${deploy}${as ? `&as=${as}` : ''}`)
+
+/** One press saved on deploy 1, left as an earlier release kept it: under that deploy's package id, which is returned. */
+async function savedUnderADeploysId(): Promise<string> {
+  await redeploy(1)
+  const player = await play(FIXTURES.redeployed, { resume: '' })
+  const before = player.pkgId!
+  expect((await completeAndSave(player)).data).toBe('{"clicks":1}')
+  player.remove()
+
+  const [{ pkgId: address, dataType, subContentId, revision, data, updatedAt }] = await kept(player)
+  await clearUserData(address)
+  await writeUserData({ pkgId: before, dataType, subContentId, revision, data, updatedAt })
+  return before
+}
 
 function forgetEverything(): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -172,16 +186,7 @@ describe('resume', () => {
   })
 
   it('finds the state an earlier release left under the id of a deploy before this one', async () => {
-    await redeploy(1)
-    const player = await play(FIXTURES.redeployed, { resume: '' })
-    const before = player.pkgId!
-    expect((await completeAndSave(player)).data).toBe('{"clicks":1}')
-    player.remove()
-
-    // As that release kept it: under the package id of its deploy, with nothing naming the address.
-    const [{ pkgId: address, dataType, subContentId, revision, data, updatedAt }] = await kept(player)
-    await clearUserData(address)
-    await writeUserData({ pkgId: before, dataType, subContentId, revision, data, updatedAt })
+    const before = await savedUnderADeploysId()
 
     // The deploy that brings this release gives the file other validators, as every deploy does.
     await redeploy(2)
@@ -190,6 +195,45 @@ describe('resume', () => {
     expect(count(again)).toBe('1')
     expect((await kept(again)).map((row) => [row.build, row.data])).toEqual([[before, '{"clicks":1}']])
     expect(await readUserData(before)).toEqual([])
+  })
+
+  it('forgets on clearUserData() what an earlier release left under another id, though the load keeps no state', async () => {
+    const before = await savedUnderADeploysId()
+    await redeploy(2)
+
+    // With `resume` off the load reads no state, and is still asked to forget the package's.
+    const player = await play(FIXTURES.redeployed)
+    await player.clearUserData()
+    expect(await readUserData(before)).toEqual([])
+
+    const again = await play(FIXTURES.redeployed, { resume: '' })
+    expect(count(again)).toBe('0')
+  })
+
+  it('stays cleared when clearUserData() comes before the load knows which ids the address had', async () => {
+    await savedUnderADeploysId()
+    await redeploy(2)
+
+    const player = createPlayer({ resume: '' })
+    const settled = waitForSettled(player)
+    player.setAttribute('src', FIXTURES.redeployed)
+    // As soon as the package is known: the worker has not answered the registration yet.
+    while (!player.pkgId) await new Promise((resolve) => setTimeout(resolve))
+    await player.clearUserData()
+
+    await settled
+    expect(count(player)).toBe('0')
+    expect(await kept(player)).toEqual([])
+  })
+
+  it('does not move to the address a state saved before the package was cleared', async () => {
+    const row = { dataType: 'state', revision: 'sha256:one', data: '{"clicks":1}' }
+    await writeUserData({ ...row, pkgId: 'a-deploy', subContentId: '0', updatedAt: 1000 })
+    await writeUserData({ ...row, pkgId: 'another', subContentId: 'a', updatedAt: 3000 })
+
+    await adoptOlder('address', ['a-deploy', 'another'], 2000)
+    expect((await readUserData('address')).map(({ subContentId, build }) => [subContentId, build])).toEqual([['a', 'another']])
+    expect(await readUserData('a-deploy')).toEqual([])
   })
 
   it('gives the content the same id across such a redeploy, as its place is kept under it', async () => {

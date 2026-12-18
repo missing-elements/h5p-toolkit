@@ -116,7 +116,7 @@ What reaches the host from the content: statements and the build they name, `fin
   `save-interval` is the `saveFreq` the frame is handed, ten seconds by default, read once per load
   the same way; the CMS plugins default to thirty and make it a setting. `resume.test.ts` drives
   all of it through the fixture content type, which counts presses of Complete.
-  **The state is kept under the package's address, not its id.** The package id folds in the
+  **On the device, the state is kept under the package's address, not its id.** The package id folds in the
   host's validator, so that a republished archive does not meet the old one's chunks, and a
   redeploy changes the validator of a file it did not change: GitHub Pages makes its `ETag` from
   the deploy's time (`"<time>-<size>"`), so every deploy of a site gave every package a new id and
@@ -130,7 +130,8 @@ What reaches the host from the content: statements and the build they name, `fin
   them to the address (`adoptOlder`), all at once, since one value saved again there would hide
   the rest: from its own id, then from the ids the worker lists for the address (`earlier` on the
   `register` answer), the last played first, as the deploy that brings this release changes the
-  validator too. One edge stays as it was: on a host without `Range` the frame can boot
+  validator too. `clearUserData()` clears under those ids as well, whatever `resume` is, and a row
+  a load finds under one after a clear (the worker had not named it yet) is dropped, not moved. One edge stays as it was: on a host without `Range` the frame can boot
   before the revision is known, and after a redeploy there the state is then kept back and the
   content starts over. A picked file has no address, and its state stays under its id. `resume.test.ts`
   plays from a host whose validators a test changes, with the same bytes and with others.

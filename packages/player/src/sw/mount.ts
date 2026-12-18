@@ -1094,10 +1094,6 @@ function failedEntry(failure: EntryFailure): Response {
 }
 
 /**
- * A write that only keeps the books (`lastPlayed`, `status`) and must not take a request down: an
- * origin filled to the last byte refuses these tiny writes along with the large ones.
- */
-/**
  * The other ids the list has for a package's address, the last played first: each deploy of a
  * host that makes its validator from the time left one, and older releases kept the state there.
  */
@@ -1114,6 +1110,10 @@ async function earlierIds({ pkgId, source }: PackageRecord): Promise<string[]> {
   }
 }
 
+/**
+ * A write that only keeps the books (`lastPlayed`, `status`) and must not take a request down: an
+ * origin filled to the last byte refuses these tiny writes along with the large ones.
+ */
 async function bookkeeping(write: Promise<unknown>): Promise<void> {
   try {
     await write

@@ -301,7 +301,7 @@ export class H5PPlayerElement extends HTMLElement {
    * The package played before this load, and its revision: a statement the old document sent as it
    * left arrives while `internalPkgId` is null, and is stamped with its own build.
    */
-  private previousStamp: { pkgId: string; stateId: string; revision: string | null } | null = null
+  private previousStamp: { pkgId: string; stateId: string; revision: string | null; earlier: string[] } | null = null
   /**
    * What the saved state is kept under: the package's address, without the validators a redeploy
    * changes (`stateIdOf`). The package's own id for a picked file, which has no address.
@@ -309,6 +309,8 @@ export class H5PPlayerElement extends HTMLElement {
   private internalStateId: string | null = null
   /** The other package ids the worker lists for this load's address, where an older release kept state. */
   private earlierIds: string[] = []
+  /** The last `clearUserData()`: an older row found for that address later was saved before it. */
+  private cleared: { stateId: string; at: number } | null = null
   /** Large deflated entries, in archive order, waiting to be pulled before the content asks. */
   private prefetchQueue: PrefetchEntry[] = []
   /** What the host handed in for the next load under `resume="host"`. */
@@ -431,11 +433,14 @@ export class H5PPlayerElement extends HTMLElement {
   async clearUserData(): Promise<void> {
     const pkgId = this.internalPkgId ?? this.previousStamp?.pkgId
     const stateId = this.internalStateId ?? this.previousStamp?.stateId
+    const earlier = this.internalPkgId ? this.earlierIds : (this.previousStamp?.earlier ?? [])
     this.userDataSession = null
     this.userDataMode = 'off'
-    if (stateId) await clearUserData(stateId)
-    // A row from before the state was kept by address sits under the package's own id.
-    if (pkgId && pkgId !== stateId) await clearUserData(pkgId)
+    if (!pkgId || !stateId) return
+    // The load may not know yet which ids the address had: what it then finds under them stays behind.
+    this.cleared = { stateId, at: Date.now() }
+    // Rows from before the state was kept by address sit under package ids, this one's and earlier deploys'.
+    for (const under of new Set([stateId, pkgId, ...earlier])) await clearUserData(under)
   }
 
   /** A `File` from a picker. Setting it loads, and takes precedence over `src`. */
@@ -619,7 +624,7 @@ export class H5PPlayerElement extends HTMLElement {
   /** No package loaded here any more; what it was is kept only to stamp its stragglers. */
   private forgetPackage(): void {
     if (this.internalPkgId) {
-      this.previousStamp = { pkgId: this.internalPkgId, stateId: this.internalStateId ?? this.internalPkgId, revision: this.internalRevision }
+      this.previousStamp = { pkgId: this.internalPkgId, stateId: this.internalStateId ?? this.internalPkgId, revision: this.internalRevision, earlier: this.earlierIds }
     }
     this.internalPkgId = null
     this.internalStateId = null
@@ -660,7 +665,8 @@ export class H5PPlayerElement extends HTMLElement {
       // Under a key of this load's own: another player on the origin may show the same package with
       // other settings, and the row is shared. An older worker keeps the row's alone.
       const view = loadKey()
-      const earlier = this.loadResumeMode === 'device' && stateId !== pkgId
+      // Asked whatever `resume` is: `clearUserData()` forgets what sits under those ids too.
+      const earlier = stateId !== pkgId
       const registered = step(await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view, ...(earlier && { earlier }) }))
       const load: LoadRef = registered.ok && registered.type === 'ack' && registered.views ? { pkgId, view } : { pkgId }
       this.earlierIds = (registered.ok && registered.type === 'ack' && registered.earlier) || []
@@ -1634,7 +1640,8 @@ export class H5PPlayerElement extends HTMLElement {
       let rows: Awaited<ReturnType<typeof readUserData>> = []
       try {
         // Saved before the state was kept by address: under a package id, this build's or a deploy's before.
-        if (stateId !== pkgId) await adoptOlder(stateId, [pkgId, ...this.earlierIds])
+        const since = this.cleared?.stateId === stateId ? this.cleared.at : 0
+        if (stateId !== pkgId) await adoptOlder(stateId, [pkgId, ...this.earlierIds], since)
         rows = await readUserData(stateId)
       } catch {
         // No store, no state: the content starts over, and the saves to come will fail the same way.
