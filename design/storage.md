@@ -76,6 +76,14 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   an extraction, because an entry the forward index named lies whole below the watermark of an
   archive still downloading. `tests/browser/jobs-worker.test.ts` builds the locations the way
   the server does, through `locationOf`.
+- **The forward index names only what the store holds.** The scan sees each network chunk whole
+  before the writer stores it, and a chunk that crosses a chunk boundary is stored in two parts,
+  with a progress report between them: a snapshot taken there named entries whose last bytes were
+  still in the writer's buffer, and the server, which reads a named entry without asking the
+  watermark, read them short. So a report carries the stored offset, and `snapshot(storedTo)`
+  cuts to the entries whole below it, neither done nor stopped while it holds any back.
+  `index-publisher.test.ts` runs the real scanner and writer over an archive with small entries
+  across the boundary.
 - **Bulk fetches are `cache: 'no-store'`.** The chunk store is the cache; a second copy in the
   browser's HTTP cache doubled the storage for nothing.
 - **Eviction empties a cache before it deletes it.** In Chromium `caches.delete()` frees nothing

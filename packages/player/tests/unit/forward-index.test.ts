@@ -129,3 +129,30 @@ describe('LocalHeaderScanner', () => {
     expect(scanner.entries).toEqual([])
   })
 })
+
+describe('LocalHeaderScanner.snapshot, with the store behind the scan', () => {
+  it('names only the entries that lie whole below what is stored, and is not done until all do', async () => {
+    const scanner = scan(await zipOf(files), 4096)
+    const [manifest, library, script] = scanner.entries
+    const endOf = (entry: { dataStart: number; compressedSize: number }) => entry.dataStart + entry.compressedSize
+
+    // The scan has reached the central directory; the store holds up to the middle of the script.
+    const cut = scanner.snapshot(endOf(script) - 1)
+    expect(cut.entries.map((entry) => entry.name)).toEqual([manifest.name, library.name])
+    expect(cut.parsedTo).toBe(endOf(library))
+    // Not done: a reader told so would take the script, and all after it, for absent.
+    expect(cut).toMatchObject({ done: false, stopped: null })
+
+    expect(scanner.snapshot(endOf(script)).entries).toHaveLength(3)
+    expect(scanner.snapshot(0)).toEqual({ entries: [], parsedTo: 0, done: false, stopped: null })
+  })
+
+  it('is the whole scan once everything found is stored, and when no store is named', async () => {
+    const scanner = scan(await zipOf(files), 4096)
+    const whole = scanner.snapshot()
+
+    expect(whole).toMatchObject({ done: true, stopped: 'central-directory' })
+    expect(whole.entries).toHaveLength(Object.keys(files).length)
+    expect(scanner.snapshot(scanner.parsedTo)).toEqual(whole)
+  })
+})

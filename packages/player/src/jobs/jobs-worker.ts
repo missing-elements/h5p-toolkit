@@ -282,7 +282,7 @@ async function downloadArchive(
         entry: ARCHIVE_ENTRY,
         totalSize,
         startOffset,
-        onProgress: (loaded) => index.report(() => send({ type: 'progress', pkgId, loaded, total: totalSize }))
+        onProgress: (loaded) => index.report(loaded, () => send({ type: 'progress', pkgId, loaded, total: totalSize }))
       }),
       { signal }
     )
