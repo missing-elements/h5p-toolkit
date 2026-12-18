@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
-import { CHUNK_SIZE, INLINE_MAX_SIZE } from '../../src/shared/constants'
-import { cacheNameFor } from '../../src/shared/chunk-store'
+import { CHUNK_SIZE, INLINE_MAX_SIZE, JOB_REQUEST_DEDUPE_MS } from '../../src/shared/constants'
+import { ChunkStore, cacheNameFor } from '../../src/shared/chunk-store'
 import { LARGE_ENTRY_SIZE } from '../../scripts/lib/fixture-names.mjs'
 import { FIXTURES, clearPackageCaches, frameFetch, play, virtualUrl, waitFor } from './utils'
 
@@ -131,6 +131,41 @@ describe('a large deflated entry', () => {
     const served = Number(response.headers.get('content-length'))
     expect(served).toBeGreaterThan(0)
     expect(served).toBeLessThanOrEqual(MEDIA_SIZE)
+  })
+
+  it('asks for the job at once when an extraction was left unfinished, not after a stall', { timeout: 90_000 }, async () => {
+    await clearPackageCaches()
+    // The worker remembers a request for two seconds, and the test before made one for this entry.
+    const forgotten = () => new Promise((resolve) => setTimeout(resolve, JOB_REQUEST_DEDUPE_MS + 500))
+    await forgotten()
+    // The fixture's <video> asks for the entry as it boots, so an extraction is under way.
+    const first = await play(FIXTURES.largeDeflated)
+    const store = new ChunkStore(first.pkgId!)
+    await waitFor(async () => ((await store.getMeta(MEDIA))?.available ?? 0) > 0)
+
+    // The learner leaves: the job goes with the element's Jobs worker, part-way.
+    document.body.innerHTML = ''
+    // And comes back later, not inside those two seconds: a write under way has landed by then.
+    await forgotten()
+    const left = await store.getMeta(MEDIA)
+    expect(left?.complete, 'the extraction finished before it could be abandoned').toBe(false)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect((await store.getMeta(MEDIA))?.available, 'something is still writing').toBe(left?.available)
+
+    // The worker asks the frame, and the frame hands the request up to the element.
+    const asked = new Promise<void>((resolve) => {
+      const onMessage = (event: MessageEvent<{ type?: string; payload?: { type?: string; entry?: string } }>) => {
+        if (event.data?.type !== 'relay' || event.data.payload?.type !== 'need-job' || event.data.payload.entry !== MEDIA) return
+        window.removeEventListener('message', onMessage)
+        resolve()
+      }
+      window.addEventListener('message', onMessage)
+    })
+    await play(FIXTURES.largeDeflated)
+
+    // Well inside the 15 s a stalled body waits before it asks.
+    await expect(Promise.race([asked, new Promise((_, reject) => setTimeout(() => reject(new Error('nobody asked for the job')), 5_000))])).resolves.toBeUndefined()
+    await waitFor(async () => (await store.getMeta(MEDIA))?.complete === true, 60_000)
   })
 
   // Inflating 20 MB and writing it as chunks runs past the default per-test budget.

@@ -14,6 +14,13 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   the tab that owned it; a long window would leave the entry unserved until it expired. The real
   deduplication is the Jobs worker's in-flight map plus a Web Lock. `waitForWatermark` re-asks
   when the watermark has not moved for `COLD_ENTRY_WAIT_MS`.
+- **An extraction left part-way is asked for again at once.** A job that went with its tab leaves a
+  watermark part-way and nobody writing; a request that found bytes there asked nobody, and its
+  body waited out the stall at the watermark before `waitForWatermark` did. So `serveChunked` asks
+  when the entry is unfinished and no lock of its name is held or waited for (`lockWanted`): the
+  job's key is its lock's name, so a job that lives, in this tab or another, is left alone, and
+  this tab's queue is not held behind another tab's extraction. `large-media.test.ts` removes a
+  player mid-extraction and plays the package again.
 
 - **The chunk writer's `abort` publishes nothing.** Everything that reached the store is already
   recorded by the `publish` that followed its write; bytes still in the partial buffer were never

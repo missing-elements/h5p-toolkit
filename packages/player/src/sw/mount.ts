@@ -23,6 +23,7 @@ import {
   type EntryFailure
 } from '../shared/chunk-store.js'
 import { installEvictionPolicy } from '../shared/eviction.js'
+import { lockWanted, packageLockName } from '../shared/locks.js'
 import { normalizeRequestPath } from '../shared/entry-names.js'
 import { contentTypeOf } from '../shared/mime.js'
 import {
@@ -661,6 +662,10 @@ class VirtualServer {
       meta = await waitForWatermark(store, entry.name, 1, { onStall: askAgain, queuedIsEnough: true })
       if (!meta) return retryLater('Extraction has not produced any bytes yet')
       if (meta.error && meta.available === 0) return failedEntry(meta.error)
+    } else if (!meta.complete && !(await lockWanted(packageLockName(pkgId, entry.name)))) {
+      // Part-way with no job on its lock: the job went with its tab. Asked now, not once a body
+      // has stalled for `COLD_ENTRY_WAIT_MS`; a job that lives, in any tab, is left to it.
+      await askAgain()
     }
 
     const range = parseRange(rangeHeader, entry.size)
