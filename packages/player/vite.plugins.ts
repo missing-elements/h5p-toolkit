@@ -439,6 +439,41 @@ function stallingHostHandler(dirs: readonly string[]): Connect.NextHandleFunctio
   }
 }
 
+/**
+ * A host that redeploys: `/redeployed/__deploy?n=<n>` sets the deploy its validators are made from,
+ * the way GitHub Pages makes them (`"<time>-<size>"`); `&as=<fixture>` also swaps the bytes served.
+ */
+function redeployingHostHandler(dirs: readonly string[]): Connect.NextHandleFunction {
+  const prefix = '/redeployed/'
+  let deploy = 1
+  let swapped: string | null = null
+
+  return (req, res, next) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    if (url.pathname === `${prefix}__deploy`) {
+      deploy = Number(url.searchParams.get('n')) || 1
+      swapped = fixtureName(`${prefix}${url.searchParams.get('as') ?? '/'}`, prefix)
+      res.setHeader('cache-control', 'no-store')
+      return void res.end(String(deploy))
+    }
+    const name = fixtureName(url.pathname, prefix)
+    if (!name) return next()
+
+    archivePath(dirs, swapped ?? name).then((path) => readFile(path)).then(
+      (body) => {
+        const deployedAt = 1_700_000_000 + deploy * 86_400
+        res.setHeader('content-type', 'application/octet-stream')
+        res.setHeader('cache-control', 'no-store')
+        res.setHeader('accept-ranges', 'bytes')
+        res.setHeader('last-modified', new Date(deployedAt * 1000).toUTCString())
+        res.setHeader('etag', `"${deployedAt.toString(16)}-${body.length.toString(16)}"`)
+        answerRange(req.headers.range, res, body)
+      },
+      () => noSuchFixture(res)
+    )
+  }
+}
+
 /** `dirs` defaults to the player's generated fixtures, which is all the browser tests need. */
 export function noRangeFixturesPlugin(dirs: readonly string[] = [PLAYER_FIXTURES]): Plugin {
   return {
@@ -455,6 +490,7 @@ export function noRangeFixturesPlugin(dirs: readonly string[] = [PLAYER_FIXTURES
     server.middlewares.use(stallingHostHandler(dirs))
     server.middlewares.use(countingHostHandler(dirs))
     server.middlewares.use(redirectingHostHandler(dirs))
+    server.middlewares.use(redeployingHostHandler(dirs))
   }
 }
 

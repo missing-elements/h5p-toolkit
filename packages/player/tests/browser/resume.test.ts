@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { H5PPlayerElement, UserDataDetail } from '../../src/h5p-offline-player'
 import { USER_DATA_DB_NAME } from '../../src/shared/constants'
+import { stateIdOf } from '../../src/shared/pkg-id'
 import { readUserData, writeUserData } from '../../src/user-data-store'
 import { FIXTURES, clearPackageCaches, createPlayer, frameDocument, frameWindow, play, waitFor, waitForEvent, waitForSettled } from './utils'
 
@@ -25,6 +26,13 @@ async function completeAndSave(player: H5PPlayerElement): Promise<UserDataDetail
   complete(player)
   return (await saved).detail
 }
+
+/** The rows kept for the package at `src`: under its address, which a redeploy leaves alone. */
+const keptFor = async (src: string) => readUserData(await stateIdOf(new URL(src, location.href).href))
+const kept = (player: H5PPlayerElement) => keptFor(player.getAttribute('src')!)
+
+/** A deploy of the test host: every file gets new validators, and with `as` other bytes at its address. */
+const redeploy = (deploy: number, as?: string) => fetch(`/redeployed/__deploy?n=${deploy}${as ? `&as=${as}` : ''}`)
 
 function forgetEverything(): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -68,7 +76,9 @@ describe('resume', () => {
     }
     const player = await play(FIXTURES.basic)
     const first = contentId(player)
-    expect(first.instance).toBe(parseInt((player.pkgId as string).slice(0, 12), 16))
+    // From the address, not the package id: that changes with the validators a host sends.
+    const stateId = await stateIdOf(new URL(FIXTURES.basic, location.href).href)
+    expect(first.instance).toBe(parseInt(stateId.slice(0, 12), 16))
     expect(first.key).toBe(`cid-${first.instance}`)
     expect(contentId(await play(FIXTURES.basic))).toEqual(first)
     expect(contentId(await play(FIXTURES.english)).instance).not.toBe(first.instance)
@@ -98,7 +108,7 @@ describe('resume', () => {
     complete(player)
     // Nothing announces a save that does not happen: the core's delay, and a margin.
     await new Promise((resolve) => setTimeout(resolve, CORE_SAVE_DELAY_MS + 500))
-    expect(await readUserData(player.pkgId!)).toEqual([])
+    expect(await kept(player)).toEqual([])
   })
 
   it('offers a state saved against another build as a fresh start, the way H5P does', async () => {
@@ -127,6 +137,43 @@ describe('resume', () => {
     expect(await readUserData(pkgId)).toEqual([])
   })
 
+  it('hands the state back when a redeploy changed only the validators the host sends', async () => {
+    await redeploy(1)
+    const player = await play(FIXTURES.redeployed, { resume: '' })
+    expect((await completeAndSave(player)).data).toBe('{"clicks":1}')
+
+    // The same bytes at the same address, with the ETag and Last-Modified of a new deploy.
+    await redeploy(2)
+    const again = await play(FIXTURES.redeployed, { resume: '' })
+    // Its bytes are kept apart, as another build's would be, and the index says it is the same one.
+    expect(again.pkgId).not.toBe(player.pkgId)
+    expect(again.revision).toBe(player.revision)
+    expect(count(again)).toBe('1')
+    expect((await completeAndSave(again)).data).toBe('{"clicks":2}')
+  })
+
+  it('gives the content the same id across such a redeploy, as its place is kept under it', async () => {
+    const contentId = (player: H5PPlayerElement) => (frameWindow(player) as unknown as { H5P: { instances: Array<{ contentId: unknown }> } }).H5P.instances[0].contentId
+    await redeploy(1)
+    const first = contentId(await play(FIXTURES.redeployed))
+
+    await redeploy(2)
+    expect(contentId(await play(FIXTURES.redeployed))).toBe(first)
+  })
+
+  it('offers a fresh start when a redeploy changed the package at its address', async () => {
+    await redeploy(1)
+    const player = await play(FIXTURES.redeployed, { resume: '' })
+    await completeAndSave(player)
+
+    // Another package's bytes where this one was: the state is of a build that is gone.
+    await redeploy(2, 'english.h5p')
+    const changed = await play(FIXTURES.redeployed, { resume: '' })
+    expect(changed.revision).not.toBe(player.revision)
+    expect(count(changed)).toBe('0')
+    expect(frameDocument(changed).querySelector('.h5p-content-user-data-reset-dialog')?.textContent).toContain('starting over')
+  })
+
   it('keeps the last save of a package as the frame moves on to the next one', async () => {
     const player = await play(FIXTURES.basic, { resume: '' })
     const pkgId = player.pkgId!
@@ -145,36 +192,37 @@ describe('resume', () => {
     expect(detail.data).toBe('{"clicks":1}')
     expect((await settled).ok).toBe(true)
 
-    const rows = await readUserData(pkgId)
-    expect(rows.map((row) => [row.revision, row.data])).toEqual([[revision, '{"clicks":1}']])
+    // Kept under the address it was played from, with the package id that saved it beside it.
+    const rows = await keptFor(FIXTURES.basic)
+    expect(rows.map((row) => [row.build, row.revision, row.data])).toEqual([[pkgId, revision, '{"clicks":1}']])
   })
 
   it('forgets the state on clearUserData(), and the running document cannot bring it back', async () => {
     const player = await play(FIXTURES.basic, { resume: '' })
     await completeAndSave(player)
-    expect(await readUserData(player.pkgId!)).toHaveLength(1)
+    expect(await kept(player)).toHaveLength(1)
 
     await player.clearUserData()
-    expect(await readUserData(player.pkgId!)).toEqual([])
+    expect(await kept(player)).toEqual([])
 
     // The document still running saves again — a second press, and its unload as the next load
     // replaces it — and none of it lands.
     complete(player)
     const again = await play(FIXTURES.basic, { resume: '' })
     expect(count(again)).toBe('0')
-    expect(await readUserData(again.pkgId!)).toEqual([])
+    expect(await kept(again)).toEqual([])
   })
 
   it('keeps the active resume mode until the next load', async () => {
     const player = await play(FIXTURES.basic, { resume: '' })
     await completeAndSave(player)
-    expect((await readUserData(player.pkgId!))[0]?.data).toBe('{"clicks":1}')
+    expect((await kept(player))[0]?.data).toBe('{"clicks":1}')
 
     // The property is documented as taking effect on the next load. The running frame is still
     // the device-resume frame, so its next save must not be dropped when the host changes mode.
     player.resume = 'off'
     await completeAndSave(player)
-    expect((await readUserData(player.pkgId!))[0]?.data).toBe('{"clicks":2}')
+    expect((await kept(player))[0]?.data).toBe('{"clicks":2}')
 
     const again = await play(FIXTURES.basic)
     expect(count(again)).toBe('0')
@@ -192,14 +240,14 @@ describe('resume', () => {
     expect(saved.data).toBe('{"clicks":6}')
     expect(saved.revision).toBe(player.revision)
     // The host's store, not this device's.
-    expect(await readUserData(player.pkgId!)).toEqual([])
+    expect(await kept(player)).toEqual([])
   })
 
   it('stamps a state saved before the index answered, on a host that ignores Range', async () => {
     const player = await play(FIXTURES.noRangeBasic, { resume: '' })
     const saved = await completeAndSave(player)
     expect(saved.revision).toBe(player.revision)
-    await waitFor(async () => (await readUserData(player.pkgId!))[0]?.revision === player.revision)
+    await waitFor(async () => (await kept(player))[0]?.revision === player.revision)
 
     const again = await play(FIXTURES.noRangeBasic, { resume: '' })
     expect(count(again)).toBe('1')
@@ -217,12 +265,12 @@ describe('resume', () => {
 
     const saved = await completeAndSave(player)
     expect(saved.revision).toBeNull()
-    expect((await readUserData(player.pkgId!))[0]?.revision).toBeNull()
+    expect((await kept(player))[0]?.revision).toBeNull()
 
     // `resume` takes effect on the next load. This load began with it on, so stamping the early
     // save with the build, once the index names it, is still this load's to do.
     player.resume = 'off'
     await waitFor(() => player.revision !== null, 60_000)
-    await waitFor(async () => (await readUserData(player.pkgId!))[0]?.revision === player.revision)
+    await waitFor(async () => (await kept(player))[0]?.revision === player.revision)
   })
 })

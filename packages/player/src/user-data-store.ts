@@ -1,4 +1,5 @@
 import { USER_DATA_DB_NAME, USER_DATA_STORE } from './shared/constants.js'
+import type { UserDataEntry } from './shared/protocol.js'
 
 /**
  * The learner's saved state on this device, a row per value, stamped with its `revision` (`null`
@@ -7,7 +8,10 @@ import { USER_DATA_DB_NAME, USER_DATA_STORE } from './shared/constants.js'
 export interface UserDataRow {
   /** `<pkgId>/<dataType>/<subContentId>`. */
   key: string
+  /** What the state is kept under: the package's address (`stateIdOf`), or its id on an older row. */
   pkgId: string
+  /** The package id that saved it, which the address alone does not say. Absent on an older row. */
+  build?: string
   dataType: string
   subContentId: string
   revision: string | null
@@ -89,12 +93,29 @@ export function clearUserData(pkgId: string): Promise<void> {
   })
 }
 
-/** Stamps the rows saved before the build was known with the revision the index then gave. */
-export function adoptRevision(pkgId: string, revision: string): Promise<void> {
+/** Stamps the rows this build saved before it was known with the revision the index then gave. */
+export function adoptRevision(stateId: string, build: string, revision: string): Promise<void> {
   return withStore('readwrite', async (store) => {
-    const rows = await promisify(store.index('pkgId').getAll(pkgId) as IDBRequest<UserDataRow[]>)
+    const rows = await promisify(store.index('pkgId').getAll(stateId) as IDBRequest<UserDataRow[]>)
     for (const row of rows) {
-      if (row.revision === null) await promisify(store.put({ ...row, revision }))
+      if (row.revision === null && buildOf(row) === build) await promisify(store.put({ ...row, revision }))
     }
   })
+}
+
+const buildOf = (row: UserDataRow) => row.build ?? row.pkgId
+
+/**
+ * What a load is handed of the saved rows. One of another revision goes as `null` (the runtime
+ * says the content changed, and deletes it); one whose build cannot be told is kept back.
+ */
+export function offered(rows: readonly UserDataRow[], build: string, revision: string | null): UserDataEntry[] {
+  const entries: UserDataEntry[] = []
+  for (const row of rows) {
+    const { dataType, subContentId } = row
+    if (revision && row.revision) entries.push({ dataType, subContentId, data: row.revision === revision ? row.data : null })
+    // No revision to compare: only the build's own id says it is the same, as it did for every row.
+    else if (buildOf(row) === build) entries.push({ dataType, subContentId, data: row.data })
+  }
+  return entries
 }
