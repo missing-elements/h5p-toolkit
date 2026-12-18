@@ -3,7 +3,7 @@ import '../../src/h5p-offline-player'
 import type { H5PPlayerElement, UserDataDetail } from '../../src/h5p-offline-player'
 import { USER_DATA_DB_NAME } from '../../src/shared/constants'
 import { stateIdOf } from '../../src/shared/pkg-id'
-import { readUserData, writeUserData } from '../../src/user-data-store'
+import { clearUserData, readUserData, writeUserData } from '../../src/user-data-store'
 import { FIXTURES, clearPackageCaches, createPlayer, frameDocument, frameWindow, play, waitFor, waitForEvent, waitForSettled } from './utils'
 
 /**
@@ -150,6 +150,46 @@ describe('resume', () => {
     expect(again.revision).toBe(player.revision)
     expect(count(again)).toBe('1')
     expect((await completeAndSave(again)).data).toBe('{"clicks":2}')
+  })
+
+  it('brings along every value an earlier release kept under the package id, not only the one saved again', async () => {
+    const first = await play(FIXTURES.basic, { resume: '' })
+    const pkgId = first.pkgId!
+    const older = { pkgId, subContentId: '0', revision: first.revision, updatedAt: Date.now() }
+    await writeUserData({ ...older, dataType: 'state', data: '{"clicks":4}' })
+    await writeUserData({ ...older, dataType: 'notes', data: '"kept"' })
+
+    const player = await play(FIXTURES.basic, { resume: '' })
+    expect(count(player)).toBe('4')
+    // One value saved again must not leave the other where the next load does not look.
+    expect((await completeAndSave(player)).data).toBe('{"clicks":5}')
+    const rows = (await kept(player)).map((row) => [row.dataType, row.build, row.data])
+    expect(rows.sort()).toEqual([
+      ['notes', pkgId, '"kept"'],
+      ['state', pkgId, '{"clicks":5}']
+    ])
+    expect(await readUserData(pkgId)).toEqual([])
+  })
+
+  it('finds the state an earlier release left under the id of a deploy before this one', async () => {
+    await redeploy(1)
+    const player = await play(FIXTURES.redeployed, { resume: '' })
+    const before = player.pkgId!
+    expect((await completeAndSave(player)).data).toBe('{"clicks":1}')
+    player.remove()
+
+    // As that release kept it: under the package id of its deploy, with nothing naming the address.
+    const [{ pkgId: address, dataType, subContentId, revision, data, updatedAt }] = await kept(player)
+    await clearUserData(address)
+    await writeUserData({ pkgId: before, dataType, subContentId, revision, data, updatedAt })
+
+    // The deploy that brings this release gives the file other validators, as every deploy does.
+    await redeploy(2)
+    const again = await play(FIXTURES.redeployed, { resume: '' })
+    expect(again.pkgId).not.toBe(before)
+    expect(count(again)).toBe('1')
+    expect((await kept(again)).map((row) => [row.build, row.data])).toEqual([[before, '{"clicks":1}']])
+    expect(await readUserData(before)).toEqual([])
   })
 
   it('gives the content the same id across such a redeploy, as its place is kept under it', async () => {

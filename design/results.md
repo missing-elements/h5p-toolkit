@@ -126,8 +126,11 @@ What reaches the host from the content: statements and the build they name, `fin
   beside it (`build`), and `offered` decides what a load is handed: a row of the same `revision`
   whichever id saved it, a row of another revision as `null` (H5P's own "content has changed"),
   and with no revision to compare, a row of the same package id only; the rest is kept back,
-  neither offered nor called stale. A row from before this sits under its package id and is read
-  when the address has none. One edge stays as it was: on a host without `Range` the frame can boot
+  neither offered nor called stale. Rows from before this sit under package ids, and a load moves
+  them to the address (`adoptOlder`), all at once, since one value saved again there would hide
+  the rest: from its own id, then from the ids the worker lists for the address (`earlier` on the
+  `register` answer), the last played first, as the deploy that brings this release changes the
+  validator too. One edge stays as it was: on a host without `Range` the frame can boot
   before the revision is known, and after a redeploy there the state is then kept back and the
   content starts over. A picked file has no address, and its state stays under its id. `resume.test.ts`
   plays from a host whose validators a test changes, with the same bytes and with others.
@@ -135,7 +138,8 @@ What reaches the host from the content: statements and the build they name, `fin
   number made from twelve hex digits (`contentIdOf` in the boot script) of what the saved state is
   kept under, which the element names in the frame's URL (`state=`) where it is not the package's
   own id; a boot script or an element older than the other makes it from the package id, as both
-  did before. Content types keep places by it:
+  did before. It stays when the package at the address changes, as a site's row number does when
+  its content is edited: what a content type keeps by it outside the saved state is found again. Content types keep places by it:
   Interactive Book stores its chapter under it, in its state and in the page's address
   (`urlFragments`, `h5pbookid`), and takes it back only when the id matches; Cornell Notes keeps a
   copy of its notes in `localStorage` under it, read only for a number (`typeof … === 'number'`,

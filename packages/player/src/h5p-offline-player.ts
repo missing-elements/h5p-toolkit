@@ -53,7 +53,7 @@ import { platformOf, withProvenance } from './shared/revision.js'
 import { probeSource } from './shared/source.js'
 import { themeColor } from './shared/theme.js'
 import { loadSegment, routesFor, type LoadRef, type Routes } from './sw/routes.js'
-import { adoptRevision, clearUserData, offered, readUserData, removeUserData, writeUserData } from './user-data-store.js'
+import { adoptOlder, adoptRevision, clearUserData, offered, readUserData, removeUserData, writeUserData } from './user-data-store.js'
 
 /**
  * `<h5p-player>` plays a package and nothing else: the URL field, picker and progress belong to the
@@ -307,6 +307,8 @@ export class H5PPlayerElement extends HTMLElement {
    * changes (`stateIdOf`). The package's own id for a picked file, which has no address.
    */
   private internalStateId: string | null = null
+  /** The other package ids the worker lists for this load's address, where an older release kept state. */
+  private earlierIds: string[] = []
   /** Large deflated entries, in archive order, waiting to be pulled before the content asks. */
   private prefetchQueue: PrefetchEntry[] = []
   /** What the host handed in for the next load under `resume="host"`. */
@@ -621,6 +623,7 @@ export class H5PPlayerElement extends HTMLElement {
     }
     this.internalPkgId = null
     this.internalStateId = null
+    this.earlierIds = []
     this.internalRevision = null
     this.internalMetadata = null
     this.internalLibraryBundle = null
@@ -657,8 +660,10 @@ export class H5PPlayerElement extends HTMLElement {
       // Under a key of this load's own: another player on the origin may show the same package with
       // other settings, and the row is shared. An older worker keeps the row's alone.
       const view = loadKey()
-      const registered = step(await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view }))
+      const earlier = this.loadResumeMode === 'device' && stateId !== pkgId
+      const registered = step(await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view, ...(earlier && { earlier }) }))
       const load: LoadRef = registered.ok && registered.type === 'ack' && registered.views ? { pkgId, view } : { pkgId }
+      this.earlierIds = (registered.ok && registered.type === 'ack' && registered.earlier) || []
 
       if (descriptor.type === 'file' && this.currentFile) {
         const handed = step(await this.send({ type: 'file', pkgId, file: this.currentFile }))
@@ -1628,9 +1633,9 @@ export class H5PPlayerElement extends HTMLElement {
       const stateId = this.internalStateId ?? pkgId
       let rows: Awaited<ReturnType<typeof readUserData>> = []
       try {
+        // Saved before the state was kept by address: under a package id, this build's or a deploy's before.
+        if (stateId !== pkgId) await adoptOlder(stateId, [pkgId, ...this.earlierIds])
         rows = await readUserData(stateId)
-        // Saved before the state was kept by address: under the package's own id, validators and all.
-        if (rows.length === 0 && stateId !== pkgId) rows = await readUserData(pkgId)
       } catch {
         // No store, no state: the content starts over, and the saves to come will fail the same way.
       }

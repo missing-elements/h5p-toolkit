@@ -459,9 +459,10 @@ function redeployingHostHandler(dirs: readonly string[]): Connect.NextHandleFunc
     const name = fixtureName(url.pathname, prefix)
     if (!name) return next()
 
+    // Read before the file is: a deploy made meanwhile must not put its validators on these bytes.
+    const deployedAt = 1_700_000_000 + deploy * 86_400
     archivePath(dirs, swapped ?? name).then((path) => readFile(path)).then(
       (body) => {
-        const deployedAt = 1_700_000_000 + deploy * 86_400
         res.setHeader('content-type', 'application/octet-stream')
         res.setHeader('cache-control', 'no-store')
         res.setHeader('accept-ranges', 'bytes')

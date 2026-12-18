@@ -106,6 +106,27 @@ export function adoptRevision(stateId: string, build: string, revision: string):
 const buildOf = (row: UserDataRow) => row.build ?? row.pkgId
 
 /**
+ * Moves to the address what older releases kept under package ids, the first id's value winning:
+ * all of it at once, as one value saved again under the address would hide the rest.
+ */
+export function adoptOlder(stateId: string, olderIds: readonly string[]): Promise<void> {
+  return withStore('readwrite', async (store) => {
+    const under = (id: string) => promisify(store.index('pkgId').getAll(id) as IDBRequest<UserDataRow[]>)
+    const valueOf = (row: UserDataRow) => userDataKey(stateId, row.dataType, row.subContentId)
+    const held = new Set((await under(stateId)).map(valueOf))
+    for (const older of olderIds) {
+      if (older === stateId) continue
+      for (const row of await under(older)) {
+        const key = valueOf(row)
+        if (!held.has(key)) await promisify(store.put({ ...row, key, pkgId: stateId, build: buildOf(row) }))
+        held.add(key)
+        await promisify(store.delete(row.key))
+      }
+    }
+  })
+}
+
+/**
  * What a load is handed of the saved rows. One of another revision goes as `null` (the runtime
  * says the content changed, and deletes it); one whose build cannot be told is kept back.
  */

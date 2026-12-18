@@ -241,9 +241,12 @@ class VirtualServer {
           reply({ ok: true, type: 'pong', version: VERSION })
           return
 
-        case 'register':
-          reply((await this.registerPackage(message.record, message.view)) ? { ok: true, type: 'ack', views: true } : { ok: true, type: 'ack' })
+        case 'register': {
+          const views = await this.registerPackage(message.record, message.view)
+          const earlier = message.earlier ? await earlierIds(message.record) : []
+          reply({ ok: true, type: 'ack', ...(views && { views }), ...(earlier.length > 0 && { earlier }) })
           return
+        }
 
         case 'index': {
           const load = { pkgId: message.pkgId, view: message.view }
@@ -1094,6 +1097,23 @@ function failedEntry(failure: EntryFailure): Response {
  * A write that only keeps the books (`lastPlayed`, `status`) and must not take a request down: an
  * origin filled to the last byte refuses these tiny writes along with the large ones.
  */
+/**
+ * The other ids the list has for a package's address, the last played first: each deploy of a
+ * host that makes its validator from the time left one, and older releases kept the state there.
+ */
+async function earlierIds({ pkgId, source }: PackageRecord): Promise<string[]> {
+  if (source.type === 'file') return []
+  try {
+    return (await db.allPackages())
+      .filter((row) => row.pkgId !== pkgId && row.source.type !== 'file' && row.source.url === source.url)
+      .sort((a, b) => b.lastPlayed - a.lastPlayed)
+      .map((row) => row.pkgId)
+  } catch {
+    // The list is bookkeeping: a load does not fail for it, and finds no older state.
+    return []
+  }
+}
+
 async function bookkeeping(write: Promise<unknown>): Promise<void> {
   try {
     await write

@@ -61,10 +61,10 @@ describe('lockWanted', () => {
   })
 
   it('says none does for another entry of the package, or for its playing lock alone', async () => {
-    vi.stubGlobal('navigator', {
-      locks: { query: async () => ({ held: [{ name: packageLockName('p1', 'playing') }, { name: packageLockName('p1', 'content/videos/b.mp4') }] }) }
-    })
-    expect(await lockWanted(entry)).toBe(false)
+    for (const other of ['playing', 'content/videos/b.mp4']) {
+      vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [{ name: packageLockName('p1', other) }] }) } })
+      expect(await lockWanted(entry), other).toBe(false)
+    }
   })
 
   it('says none does where Web Locks cannot answer, so the job is asked for', async () => {
