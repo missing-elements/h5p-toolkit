@@ -1515,9 +1515,10 @@ export class H5PPlayerElement extends HTMLElement {
 
   /* ---------------------------------------------------------------- messages in */
 
-  private onWindowMessage = (event: MessageEvent<FromFrameMessage | H5PResizerMessage>): void => {
-    const data = event.data
-    if (!data) return
+  private onWindowMessage = (event: MessageEvent<unknown>): void => {
+    // A page posts strings to itself too (a bundler's hot reload does), and `in` throws on one.
+    if (typeof event.data !== 'object' || event.data === null) return
+    const data = event.data as FromFrameMessage | H5PResizerMessage
     // The frame is same-origin by construction; anything else claiming to be it is not it.
     if (event.origin !== location.origin) return
 
