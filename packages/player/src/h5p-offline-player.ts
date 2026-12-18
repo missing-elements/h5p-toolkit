@@ -670,6 +670,8 @@ export class H5PPlayerElement extends HTMLElement {
       const registered = step(await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view, ...(earlier && { earlier }) }))
       const load: LoadRef = registered.ok && registered.type === 'ack' && registered.views ? { pkgId, view } : { pkgId }
       this.earlierIds = (registered.ok && registered.type === 'ack' && registered.earlier) || []
+      // A clear that came before the worker named them reaches them now, whatever `resume` is.
+      if (this.cleared?.stateId === stateId) adoptOlder(stateId, this.earlierIds, this.cleared.at).catch(() => {})
 
       if (descriptor.type === 'file' && this.currentFile) {
         const handed = step(await this.send({ type: 'file', pkgId, file: this.currentFile }))

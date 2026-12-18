@@ -226,6 +226,23 @@ describe('resume', () => {
     expect(await kept(player)).toEqual([])
   })
 
+  it('stays cleared for another element too, when the load that was asked kept no state', async () => {
+    const before = await savedUnderADeploysId()
+    await redeploy(2)
+
+    const player = createPlayer()
+    const settled = waitForSettled(player)
+    player.setAttribute('src', FIXTURES.redeployed)
+    while (!player.pkgId) await new Promise((resolve) => setTimeout(resolve))
+    await player.clearUserData()
+    await settled
+    await waitFor(async () => (await readUserData(before)).length === 0, 3_000)
+
+    // An element that never heard of the clear: it has nothing to bring back.
+    const again = await play(FIXTURES.redeployed, { resume: '' })
+    expect(count(again)).toBe('0')
+  })
+
   it('does not move to the address a state saved before the package was cleared', async () => {
     const row = { dataType: 'state', revision: 'sha256:one', data: '{"clicks":1}' }
     await writeUserData({ ...row, pkgId: 'a-deploy', subContentId: '0', updatedAt: 1000 })

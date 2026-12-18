@@ -5,6 +5,7 @@ import {
   QuotaError,
   cacheNameFor,
   onWatermark,
+  owedJob,
   setEvictionListener,
   setEvictionPolicy
 } from '../../src/shared/chunk-store'
@@ -268,5 +269,24 @@ describe('ChunkStore writes', () => {
     await expect(
       new ChunkStore('pkg').putWhole('a.js', () => new Blob(['x']).stream(), 'text/javascript')
     ).rejects.toBeInstanceOf(QuotaError)
+  })
+})
+
+describe('owedJob', () => {
+  const partWay = { size: 100, available: 40, complete: false }
+
+  it('says an entry with nothing stored, or left part-way, is owed one', () => {
+    expect(owedJob(undefined)).toBe(true)
+    expect(owedJob(partWay)).toBe(true)
+  })
+
+  it('says a whole entry is not', () => {
+    expect(owedJob({ size: 100, available: 100, complete: true })).toBe(false)
+  })
+
+  it('says a failed one is not: the server answers with the failure, and tries again by its own clock', () => {
+    // Asked again two seconds after a store that is full said so, it would copy the entry again.
+    expect(owedJob({ ...partWay, error: { code: 'quota', message: 'The store is full', at: Date.now() } })).toBe(false)
+    expect(owedJob({ ...partWay, available: 0, error: { code: 'network', message: 'Gone', at: 0 } })).toBe(false)
   })
 })

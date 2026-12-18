@@ -20,6 +20,7 @@ import {
   isQuotaError,
   onWatermark,
   type ChunkMeta,
+  owedJob,
   type EntryFailure
 } from '../shared/chunk-store.js'
 import { installEvictionPolicy } from '../shared/eviction.js'
@@ -763,13 +764,19 @@ class VirtualServer {
     this.requestedJobs.add(key)
     // Cleared on a timer, not on completion: this worker may be killed meanwhile, and the page that
     // owns the job may go with its tab, so an unanswered request must be askable again soon.
-    setTimeout(() => {
+    const forgotten = new Promise<void>((resolve) => setTimeout(resolve, JOB_REQUEST_DEDUPE_MS)).then(async () => {
       this.requestedJobs.delete(key)
       // And a request dropped meanwhile was the job's repeat only if the job lived: asked now if not.
       const dropped = this.droppedJobs.get(key)
       this.droppedJobs.delete(key)
-      if (dropped) void unfinishedWithNoJob(pkgId, entry.name).then((left) => left && dropped()).catch(() => {})
-    }, JOB_REQUEST_DEDUPE_MS)
+      if (dropped && (await unfinishedWithNoJob(pkgId, entry.name))) await dropped()
+    })
+    // Kept alive for those two seconds where the event still can: a stopped worker asks at the stall.
+    try {
+      event.waitUntil(forgotten.catch(() => {}))
+    } catch {
+      void forgotten.catch(() => {})
+    }
 
     // The entry's location rides along: the Jobs worker has no index of its own to look it up in.
     await this.postToClient(event.clientId, {
@@ -1108,7 +1115,7 @@ function failedEntry(failure: EntryFailure): Response {
 const jobLives = (pkgId: string, name: string) => lockWanted(packageLockName(pkgId, name))
 
 async function unfinishedWithNoJob(pkgId: string, name: string): Promise<boolean> {
-  return !(await new ChunkStore(pkgId).getMeta(name))?.complete && !(await jobLives(pkgId, name))
+  return owedJob(await new ChunkStore(pkgId).getMeta(name)) && !(await jobLives(pkgId, name))
 }
 
 /**

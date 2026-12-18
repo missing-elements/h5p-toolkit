@@ -36,6 +36,14 @@ export interface EntryFailure {
   at: number
 }
 
+/**
+ * Whether an entry is still owed a job, for a request the worker dropped as a repeat. A failed
+ * one is not: the server answers with the failure, and tries again by `FAILURE_BACKOFF_MS`.
+ */
+export function owedJob(meta: ChunkMeta | null | undefined): boolean {
+  return !meta?.complete && !meta?.error
+}
+
 const META_MARKER = '/__meta__'
 const FORWARD_INDEX_MARKER = '/__forward__'
 

@@ -20,10 +20,11 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   when the entry is unfinished and no lock of its name is held or waited for (`lockWanted`): the
   job's key is its lock's name, so a job that lives, in this tab or another, is left alone, and
   this tab's queue is not held behind another tab's extraction. The worker drops a request made
-  within `JOB_REQUEST_DEDUPE_MS` of the last for the same job, so that a media element's burst of
-  ranges is one message, and the request that started a job since dead dropped the next one the
-  same way: `requestJob` keeps the last it dropped and asks it when those two seconds are over,
-  if the entry is unfinished and no job lives. `large-media.test.ts` removes a player
+  within `JOB_REQUEST_DEDUPE_MS` of the one it last sent for the same job, so that a media
+  element's burst of ranges is one message, and the request that started a job since dead dropped
+  the next one the same way: `requestJob` keeps the last it dropped and asks it when those two
+  seconds are over, if no job lives and the entry is neither whole nor failed (`owedJob`: a
+  failure has its own back-off), holding the event open meanwhile. `large-media.test.ts` removes a player
   mid-extraction and plays the package again, later and at once.
 
 - **The chunk writer's `abort` publishes nothing.** Everything that reached the store is already
