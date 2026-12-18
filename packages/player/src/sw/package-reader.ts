@@ -207,6 +207,7 @@ export class PackageReader {
       // just that path, and nothing downstream sees an unnormalised name.
       zipEntries = await zip.getEntries({ filenameValidation: 'tolerant' })
     } catch (error) {
+      if (sourceFailed(error)) throw error
       throw new PlayerError('bad-archive', 'Could not read the archive index', { cause: error })
     }
 
@@ -979,9 +980,17 @@ async function readManifest(reader: PackageReader): Promise<PackageManifest> {
     return parsed
   } catch (error) {
     // One refused for its size says so itself.
-    if (error instanceof PlayerError && parsedSize(entry) > PARSED_MAX_SIZE) throw error
+    if (sourceFailed(error) || (error instanceof PlayerError && parsedSize(entry) > PARSED_MAX_SIZE)) throw error
     throw new PlayerError('bad-archive', 'h5p.json is not readable JSON', { cause: error })
   }
+}
+
+/**
+ * Whether reading failed at the source (a link that dropped, an address that expired) and not in
+ * the bytes: that is the source's own error, and calling it a bad archive sends a host to the file.
+ */
+function sourceFailed(error: unknown): error is PlayerError {
+  return error instanceof PlayerError && error.code !== 'bad-archive'
 }
 
 /**
