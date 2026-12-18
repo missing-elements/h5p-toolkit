@@ -133,11 +133,30 @@ describe('a large deflated entry', () => {
     expect(served).toBeLessThanOrEqual(MEDIA_SIZE)
   })
 
-  it('asks for the job at once when an extraction was left unfinished, not after a stall', { timeout: 90_000 }, async () => {
-    await clearPackageCaches()
-    // The worker remembers a request for two seconds, and the test before made one for this entry.
-    const forgotten = () => new Promise((resolve) => setTimeout(resolve, JOB_REQUEST_DEDUPE_MS + 500))
+  // The worker remembers a request for two seconds, and asks again after them for one it dropped.
+  const forgotten = () => new Promise((resolve) => setTimeout(resolve, JOB_REQUEST_DEDUPE_MS + 500))
+
+  /** Nothing stored and nothing under way: the test before left a player, and a job may live in it. */
+  const fromNothing = async () => {
+    document.body.innerHTML = ''
     await forgotten()
+    await clearPackageCaches()
+  }
+
+  /** The worker asking for the media's job: it asks the frame, and the frame hands the request up. */
+  const jobAskedFor = (withinMs: number) =>
+    new Promise<void>((resolve, reject) => {
+      const onMessage = (event: MessageEvent<{ type?: string; payload?: { type?: string; entry?: string } }>) => {
+        if (event.data?.type !== 'relay' || event.data.payload?.type !== 'need-job' || event.data.payload.entry !== MEDIA) return
+        window.removeEventListener('message', onMessage)
+        resolve()
+      }
+      window.addEventListener('message', onMessage)
+      setTimeout(() => reject(new Error('nobody asked for the job')), withinMs)
+    })
+
+  it('asks for the job at once when an extraction was left unfinished, not after a stall', { timeout: 90_000 }, async () => {
+    await fromNothing()
     // The fixture's <video> asks for the entry as it boots, so an extraction is under way.
     const first = await play(FIXTURES.largeDeflated)
     const store = new ChunkStore(first.pkgId!)
@@ -152,19 +171,24 @@ describe('a large deflated entry', () => {
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect((await store.getMeta(MEDIA))?.available, 'something is still writing').toBe(left?.available)
 
-    // The worker asks the frame, and the frame hands the request up to the element.
-    const asked = new Promise<void>((resolve) => {
-      const onMessage = (event: MessageEvent<{ type?: string; payload?: { type?: string; entry?: string } }>) => {
-        if (event.data?.type !== 'relay' || event.data.payload?.type !== 'need-job' || event.data.payload.entry !== MEDIA) return
-        window.removeEventListener('message', onMessage)
-        resolve()
-      }
-      window.addEventListener('message', onMessage)
-    })
-    await play(FIXTURES.largeDeflated)
-
     // Well inside the 15 s a stalled body waits before it asks.
-    await expect(Promise.race([asked, new Promise((_, reject) => setTimeout(() => reject(new Error('nobody asked for the job')), 5_000))])).resolves.toBeUndefined()
+    const asked = jobAskedFor(5_000)
+    await play(FIXTURES.largeDeflated)
+    await expect(asked).resolves.toBeUndefined()
+    await waitFor(async () => (await store.getMeta(MEDIA))?.complete === true, 60_000)
+  })
+
+  it('asks once the dead job\'s own request is forgotten, when the package is played again at once', { timeout: 90_000 }, async () => {
+    await fromNothing()
+    const first = await play(FIXTURES.largeDeflated)
+    const store = new ChunkStore(first.pkgId!)
+    await waitFor(async () => ((await store.getMeta(MEDIA))?.available ?? 0) > 0)
+
+    // Left and back at once: the request that started the dead job is not two seconds old, so the
+    // worker drops this one as its repeat. It asks when those two seconds are over, not at the stall.
+    const asked = jobAskedFor(JOB_REQUEST_DEDUPE_MS + 3_000)
+    await play(FIXTURES.largeDeflated)
+    await expect(asked).resolves.toBeUndefined()
     await waitFor(async () => (await store.getMeta(MEDIA))?.complete === true, 60_000)
   })
 

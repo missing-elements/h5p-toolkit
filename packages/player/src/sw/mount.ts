@@ -160,6 +160,8 @@ class VirtualServer {
   private pendingFiles = new Map<string, PendingFile>()
   /** In-flight job requests, so a burst of range requests does not start the same job repeatedly. */
   private requestedJobs = new Set<string>()
+  /** The last request dropped as a repeat, by job: asked when its repeat is forgotten, if no job lives. */
+  private droppedJobs = new Map<string, () => Promise<unknown>>()
   /** Inline entries being inflated into the cache right now, so a burst for one file inflates it once. */
   private inflating = new Map<string, Promise<void>>()
   /**
@@ -665,7 +667,7 @@ class VirtualServer {
       meta = await waitForWatermark(store, entry.name, 1, { onStall: askAgain, queuedIsEnough: true })
       if (!meta) return retryLater('Extraction has not produced any bytes yet')
       if (meta.error && meta.available === 0) return failedEntry(meta.error)
-    } else if (!meta.complete && !(await lockWanted(packageLockName(pkgId, entry.name)))) {
+    } else if (!meta.complete && !(await jobLives(pkgId, entry.name))) {
       // Part-way with no job on its lock: the job went with its tab. Asked now, not once a body
       // has stalled for `COLD_ENTRY_WAIT_MS`; a job that lives, in any tab, is left to it.
       await askAgain()
@@ -754,11 +756,20 @@ class VirtualServer {
    */
   private async requestJob(event: FetchEvent, pkgId: string, entry: IndexedEntry): Promise<void> {
     const key = `${pkgId}\u0000${entry.name}`
-    if (this.requestedJobs.has(key)) return
+    if (this.requestedJobs.has(key)) {
+      this.droppedJobs.set(key, () => this.requestJob(event, pkgId, entry))
+      return
+    }
     this.requestedJobs.add(key)
     // Cleared on a timer, not on completion: this worker may be killed meanwhile, and the page that
     // owns the job may go with its tab, so an unanswered request must be askable again soon.
-    setTimeout(() => this.requestedJobs.delete(key), JOB_REQUEST_DEDUPE_MS)
+    setTimeout(() => {
+      this.requestedJobs.delete(key)
+      // And a request dropped meanwhile was the job's repeat only if the job lived: asked now if not.
+      const dropped = this.droppedJobs.get(key)
+      this.droppedJobs.delete(key)
+      if (dropped) void unfinishedWithNoJob(pkgId, entry.name).then((left) => left && dropped()).catch(() => {})
+    }, JOB_REQUEST_DEDUPE_MS)
 
     // The entry's location rides along: the Jobs worker has no index of its own to look it up in.
     await this.postToClient(event.clientId, {
@@ -1091,6 +1102,13 @@ function entryResponse(entry: IndexedEntry, range: ByteRange | 'none', body: Bod
 /** What a request for an entry gets when the job that should have produced it failed. */
 function failedEntry(failure: EntryFailure): Response {
   return text(failure.message, failure.code === 'quota' ? 507 : 500)
+}
+
+/** A job's key is its lock's name: held or waited for, in any tab, the job lives. */
+const jobLives = (pkgId: string, name: string) => lockWanted(packageLockName(pkgId, name))
+
+async function unfinishedWithNoJob(pkgId: string, name: string): Promise<boolean> {
+  return !(await new ChunkStore(pkgId).getMeta(name))?.complete && !(await jobLives(pkgId, name))
 }
 
 /**
