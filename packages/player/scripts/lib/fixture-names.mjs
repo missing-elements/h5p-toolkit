@@ -15,6 +15,7 @@ export const GENERATED_FIXTURES = [
   'finished.h5p',
   'large-deflated.h5p',
   'large-stored.h5p',
+  'large-script.h5p',
   'segmented.h5p',
   'streamed.h5p',
   'traversal.h5p',

@@ -17,6 +17,8 @@ export const FIXTURES = {
   finished: '/fixtures/finished.h5p',
   largeDeflated: '/fixtures/large-deflated.h5p',
   largeStored: '/fixtures/large-stored.h5p',
+  /** `basic.h5p` whose library loads a second script of 20 MB, deflated: text over the inline bar. */
+  largeScript: '/fixtures/large-script.h5p',
   /** A large deflated entry that does not compress, so its span is fetched in segments over HTTP. */
   segmented: '/fixtures/segmented.h5p',
   traversal: '/fixtures/traversal.h5p',

@@ -922,14 +922,13 @@ export function locationOf(entry: IndexedEntry): EntryLocation {
 }
 
 /**
- * Serving strategy: text is always inline, then size, then method, as only a large deflated entry
- * is worth a background extraction. Media has a lower bar (`MEDIA_INLINE_MAX_SIZE`).
+ * Serving strategy: size, then method, as only a large deflated entry is worth a background
+ * extraction. Media has a lower bar (`MEDIA_INLINE_MAX_SIZE`); text has no bar of its own.
  */
 export function chooseStrategy(
   name: string,
   entry: { uncompressedSize: number; compressionMethod: number }
 ): Strategy {
-  if (isTextEntry(name)) return { kind: 'inline' }
   const limit = isMediaEntry(name) ? MEDIA_INLINE_MAX_SIZE : INLINE_MAX_SIZE
   if (entry.uncompressedSize <= limit) return { kind: 'inline' }
   if (entry.compressionMethod === STORED) return { kind: 'slice' }
