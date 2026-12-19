@@ -220,6 +220,21 @@ built.push([
   })
 ])
 
+// 3b2. A library script over the inline bar: 20 MB, a statement and a comment that deflates to
+//      a few kB. Text is held to the same bar as the rest, so it goes through an extraction.
+built.push([
+  'large-script.h5p',
+  await writeArchive('large-script.h5p', async (writer) => {
+    const library = JSON.parse(await readFile(resolve(sourceDir, 'H5P.OfflineTest-1.0', 'library.json'), 'utf8'))
+    await writer.add('H5P.OfflineTest-1.0/library.json', new TextReader(JSON.stringify({ ...library, preloadedJs: [...library.preloadedJs, { path: 'big.js' }] })))
+    await addBaseFiles(writer, { skip: ['H5P.OfflineTest-1.0/library.json'] })
+    const script = new Uint8Array(LARGE_ENTRY_SIZE).fill(0x20)
+    script.set(new TextEncoder().encode('window.h5pOfflineTestBigScript = true\n/*'))
+    script.set(new TextEncoder().encode('*/\n'), script.length - 3)
+    await writer.add('H5P.OfflineTest-1.0/big.js', new Uint8ArrayReader(script))
+  })
+])
+
 // 3c. Every entry with a data descriptor, as h5p.com's exporter writes it: sizes after the data.
 //     Libraries first and media last, so a host that ignores Range boots before the media lands.
 built.push([

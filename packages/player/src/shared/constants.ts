@@ -50,6 +50,12 @@ export const MEDIA_INLINE_MAX_SIZE = 1024 * 1024
 export const PARSED_MAX_SIZE = 16 * 1024 * 1024
 
 /**
+ * The longest read zip.js is given for an archive's index: it reads the central directory whole,
+ * at the length the end record declares. Fifty times the largest of 91 real packages (306 kB).
+ */
+export const DIRECTORY_MAX_SIZE = 16 * 1024 * 1024
+
+/**
  * A large span is pulled as ranged requests of this size, `SEGMENT_CONCURRENCY` at once, in order.
  * Up to 16 MB is held, a deliberate loosening of one chunk in memory, so 4 MB and not 8.
  */

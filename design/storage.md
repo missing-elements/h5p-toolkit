@@ -110,6 +110,17 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   `estimate().quota` keeps reporting the real one, so the message reads oddly there and a
   pre-flight check could not have helped. `tests/browser-emulated/` uses that same override through
   CDP, in a Vitest project of its own because the override is per browser profile.
+- **Nothing is evicted for what the origin could never hold.** A chunk, a whole file and the
+  record of an entry's progress are written with the size of the entry, where the writer knows it,
+  and on a quota error `write` reads `navigator.storage.estimate()` before it drops anything: an
+  entry larger than the origin's whole quota cannot fit even after every other package is evicted,
+  and dropping idle packages one by one until none was left cost a learner everything kept for
+  offline before the write failed all the same. Two writes are not held to it: an entry's failure,
+  which is the answer a request waits for, and the archive's index blocks, which name no size.
+  Only that much can be known. What fits the quota but not beside what cannot be dropped still evicts before it fails:
+  nothing records what an eviction would free, and a bound that guessed would refuse a write an
+  eviction could have saved. Asked at the refusal, not before the job, so a quota the estimate
+  does not report (the caveat above) changes nothing. `chunk-store-write.test.ts` holds both sides.
 - **Eviction never touches a package under a Web Lock, in any tab.** Every lock name starts with
   `h5p:<pkgId>:` (`locks.ts`): the Jobs worker holds one per download or extraction for as long
   as it writes — the job key *is* the lock name — and the element holds `playing`, shared, for as

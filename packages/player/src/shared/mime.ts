@@ -53,7 +53,7 @@ const TYPES: Record<string, string> = {
   pdf: 'application/pdf'
 }
 
-/** Extensions the runtime needs whole: these are always served inline, whatever their size. */
+/** Text the runtime reads whole. A run of small files is warmed only if it holds one of these. */
 const TEXT_EXTENSIONS = new Set(['js', 'mjs', 'json', 'css', 'html', 'htm', 'txt', 'xml', 'csv', 'vtt', 'srt', 'svg'])
 
 export function extensionOf(entryName: string): string {
