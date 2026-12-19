@@ -22,10 +22,10 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   in this tab or another, is left alone, and this tab's queue is not held behind another tab's
   extraction. The worker drops a request made
   within `JOB_REQUEST_DEDUPE_MS` of the one it last sent for the same job, so that a media
-  element's burst of ranges is one message, and the request that started a job since dead dropped
-  the next one the same way: `requestJob` keeps the last it dropped and asks it when those two
-  seconds are over, if no job lives and the entry is neither whole nor failed (`owedJob`: a
-  failure has its own back-off), holding the event open meanwhile. A range outside the entry is
+  element's burst of ranges is one message. That drops a request just as well when the job it
+  repeats has died since. So `requestJob` keeps the last request it dropped and makes it when the
+  two seconds are over, if no job lives then and the entry is neither whole nor failed (`owedJob`:
+  a failure has its own back-off), holding the event open meanwhile. A range outside the entry is
   refused before any of it, as that answer needs no job. `large-media.test.ts` writes the state by
   hand, a first chunk and no job, and plays the package: whether the job is asked for at once does
   not depend on a job's speed. Another tab's job is a lock the test holds.

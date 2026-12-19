@@ -118,8 +118,9 @@ What reaches the host from the content: statements and the build they name, `fin
   the same way; the CMS plugins default to thirty and make it a setting. `resume.test.ts` drives
   all of it through the fixture content type, which counts presses of Complete.
   **On the device, the state is kept under the package's address, not its id.** The package id folds in the
-  host's validator, so that a republished archive does not meet the old one's chunks, and a
-  redeploy changes the validator of a file it did not change: GitHub Pages makes its `ETag` from
+  host's validator where the host sends one, so that a republished archive does not meet the old
+  one's chunks (from a host that sends none, the id is the address alone, and a republished archive
+  can), and a redeploy changes the validator of a file it did not change: GitHub Pages makes its `ETag` from
   the deploy's time (`"<time>-<size>"`), so every deploy of a site gave every package a new id and
   dropped every learner's state with no word. The bytes must be fetched again, as nothing says
   they are the same before they are read; the state need not go. So a row is kept under

@@ -166,9 +166,9 @@ describe('the Jobs worker', () => {
     const name = packageLockName(pkgId, big)
     const queued = async () => ((await navigator.locks.query()).pending ?? []).some((lock) => lock.name === name)
     const jobs = spawn()
+    let open = () => {}
     try {
       // Held here first, so the job queues for the entry, and what takes it after the job is known.
-      let open = () => {}
       const held = navigator.locks.request(name, () => new Promise<void>((resolve) => (open = resolve)))
       jobs.post({ type: 'extract', pkgId, entry: big, location: { ...location, size: 1024 * 1024 }, source: packaged })
       await waitFor(queued)
@@ -179,6 +179,7 @@ describe('the Jobs worker', () => {
       // As another tab's job would: the failure is there the moment the lock is, not a moment later.
       expect(await next).toMatchObject({ error: { code: 'bad-archive' } })
     } finally {
+      open()
       jobs.dispose()
       await caches.delete(cacheNameFor(pkgId))
     }
