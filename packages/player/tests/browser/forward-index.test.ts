@@ -88,16 +88,17 @@ describe('a host that ignores Range', () => {
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(statements).toHaveLength(1)
 
-    // The frame booted before the failure, and says `ready` again: the load has still failed.
+    // The frame booted before the failure says `ready` late, from its own realm as its runtime would.
     let readies = 0
     player.addEventListener('ready', () => readies++)
-    const frame = player.shadowRoot!.querySelector('iframe')!
-    const reloaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }))
-    frameWindow(player).location.reload()
-    await reloaded
-    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    type Realm = Window & { Function: FunctionConstructor }
+    const say = new (frameWindow(player) as Realm).Function('message', 'parent.postMessage(message, location.origin)')
+    say({ channel: 'h5p-player', type: 'ready', pkgId: player.pkgId })
+    await new Promise((resolve) => setTimeout(resolve, 200))
     expect(readies).toBe(0)
     expect(player.state).toBe('error')
+    // Its frame would go on asking a host that drops the link for what never came.
+    player.remove()
   })
 
   it('boots from the forward index while the archive is still downloading', async () => {
