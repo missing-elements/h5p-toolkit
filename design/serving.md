@@ -231,8 +231,10 @@ How a package's bytes reach the H5P runtime: the Service Worker's virtual file s
   stylesheet whole; but a sliced or extracted entry reaches the runtime whole too, streamed rather
   than inflated whole by the Service Worker first, and a script or an SVG
   of a few kB can declare gigabytes, which an inline entry inflates inside one worker event and
-  writes to the store, evicting as it goes. So text over `INLINE_MAX_SIZE` is sliced or extracted
-  like anything else. No real file is near it: the largest text entry of 91 packages and the pack
+  writes to the store, evicting as it goes. So text over `INLINE_MAX_SIZE` is sliced when stored
+  and extracted when deflated, like anything else. An entry of another method still goes inline at
+  any size, as `chooseStrategy` leaves it to zip.js, which reads one only with a codec registered,
+  and the player registers none. No real file is near the bar: the largest text entry of 91 packages and the pack
   is 1.6 MB. `large-script.h5p` plays a library whose script is 20 MB (`virtual-server.test.ts`).
 - **An inline entry is inflated once per burst.** `cacheInline` keeps a per-instance map of
   writes in flight; concurrent requests for the same cold file join the first one instead of each

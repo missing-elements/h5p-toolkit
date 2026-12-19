@@ -107,10 +107,10 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   It was on for every value but `off`, so `resume="false"`, which is what a framework writes for
   `resume={saving}`, kept a learner's answers on a machine the host meant to keep clean. `true`
   stays on for the same frameworks, the setter takes a boolean, and a load warns on the console
-  for a value that is neither a mode nor `off` or `false`. Read without regard to case.
+  for a value that is none of these, `host`, `off` or `false`. Read without regard to case.
 - **A property set before the tag is defined reaches its accessor.** A page can render
-  `<h5p-player>` and set `file`, `user`, `userData`, `runtime` or `pack` on it while the module is
-  still loading: the value is then a plain property of the object, in front of the accessor, so
+  `<h5p-player>` and set any of its properties on it while the module is still loading, and
+  `file`, `user`, `userData`, `runtime` and `pack` have no attribute to fall back on: the value is then a plain property of the object, in front of the accessor, so
   the setter never ran and no later assignment reached it either, with no event. The constructor
   hands each such property to its accessor (`upgradeProperties`), in the order the page set them,
   and keeps `file`'s rule that a later `src` wins, which a detached `src` alone would not. No load
