@@ -137,7 +137,10 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   nothing. Packages a site did not make can therefore be installed as they are, and a site
   with signed-in users can install with `trusted` on no package, which is the plugins'
   arrangement: library code the host chose, content checked, same origin. Embed adds a separate
-  origin on top.
+  origin on top. What the same origin leaves open is a request: a file field or an embed's
+  `source` may name any address on the host's site, which the browser asks for with the site's
+  cookies, as H5P's core and the plugins allow too. Refusing `..` in paths would not close it, as
+  an absolute URL does the same; only another origin does, which `docs/untrusted.md` says.
 
   `tests/browser/untrusted.test.ts` plays `untrusted.h5p`, whose own copy of the fixture content
   type marks the frame, against the bundle and then trusted, checks each content type and the
