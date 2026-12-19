@@ -24,8 +24,9 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   element's burst of ranges is one message, and the request that started a job since dead dropped
   the next one the same way: `requestJob` keeps the last it dropped and asks it when those two
   seconds are over, if no job lives and the entry is neither whole nor failed (`owedJob`: a
-  failure has its own back-off), holding the event open meanwhile. `large-media.test.ts` removes a player
-  mid-extraction and plays the package again, later and at once.
+  failure has its own back-off), holding the event open meanwhile. A range outside the entry is
+  refused before any of it, as that answer needs no job. `large-media.test.ts` writes the state by
+  hand, a first chunk and no job, and plays the package, so no test there waits on a job's speed.
 
 - **The chunk writer's `abort` publishes nothing.** Everything that reached the store is already
   recorded by the `publish` that followed its write; bytes still in the partial buffer were never

@@ -651,6 +651,10 @@ class VirtualServer {
       return reached !== null && (reached.complete || reached.available >= bytes)
     }
 
+    // Read before a page is asked for anything: a range outside the entry needs no job to be refused.
+    const range = parseRange(rangeHeader, entry.size)
+    if (range === 'unsatisfiable') return unsatisfiable(entry.size)
+
     let meta: ChunkMeta | null | undefined = await store.getMeta(entry.name)
 
     // The last attempt failed. A fresh failure is the answer, as waiting out a stall to rediscover
@@ -673,9 +677,6 @@ class VirtualServer {
       // has stalled for `COLD_ENTRY_WAIT_MS`; a job that lives, in any tab, is left to it.
       await askAgain()
     }
-
-    const range = parseRange(rangeHeader, entry.size)
-    if (range === 'unsatisfiable') return unsatisfiable(entry.size)
 
     if (range === 'none') {
       // A media element's first request carries no `Range` (Chrome uses them once the resource is

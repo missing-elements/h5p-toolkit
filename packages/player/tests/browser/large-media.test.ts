@@ -143,11 +143,15 @@ describe('a large deflated entry', () => {
     await clearPackageCaches()
   }
 
+  type Relayed = MessageEvent<{ type?: string; payload?: { type?: string; entry?: string } }>
   /** The worker asking for the media's job: it asks the frame, and the frame hands the request up. */
+  const asksForJob = (event: Relayed) =>
+    event.data?.type === 'relay' && event.data.payload?.type === 'need-job' && event.data.payload.entry === MEDIA
+
   const jobAskedFor = (withinMs: number) =>
     new Promise<void>((resolve, reject) => {
-      const onMessage = (event: MessageEvent<{ type?: string; payload?: { type?: string; entry?: string } }>) => {
-        if (event.data?.type !== 'relay' || event.data.payload?.type !== 'need-job' || event.data.payload.entry !== MEDIA) return
+      const onMessage = (event: Relayed) => {
+        if (!asksForJob(event)) return
         window.removeEventListener('message', onMessage)
         resolve()
       }
@@ -155,21 +159,35 @@ describe('a large deflated entry', () => {
       setTimeout(() => reject(new Error('nobody asked for the job')), withinMs)
     })
 
-  it('asks for the job at once when an extraction was left unfinished, not after a stall', { timeout: 90_000 }, async () => {
-    await fromNothing()
-    // The fixture's <video> asks for the entry as it boots, so an extraction is under way.
-    const first = await play(FIXTURES.largeDeflated)
-    const store = new ChunkStore(first.pkgId!)
-    await waitFor(async () => ((await store.getMeta(MEDIA))?.available ?? 0) > 0)
+  /** Keeps those requests from the element, so no job starts, and notes when each came. */
+  const withoutJobs = () => {
+    const seen: number[] = []
+    const onMessage = (event: Relayed) => {
+      if (!asksForJob(event)) return
+      event.stopImmediatePropagation()
+      seen.push(performance.now())
+    }
+    window.addEventListener('message', onMessage, true)
+    return { seen, stop: () => window.removeEventListener('message', onMessage, true) }
+  }
 
-    // The learner leaves: the job goes with the element's Jobs worker, part-way.
+  /**
+   * An extraction left part-way, as a closed tab leaves one: a first chunk and no job. Written by
+   * hand once the real job has gone with its element, so no test here waits on how fast a job runs.
+   */
+  const abandoned = async () => {
+    await fromNothing()
+    const store = new ChunkStore((await play(FIXTURES.largeDeflated)).pkgId!)
     document.body.innerHTML = ''
-    // And comes back later, not inside those two seconds: a write under way has landed by then.
+    // A write the job had under way has landed by then, and the worker has forgotten its request.
     await forgotten()
-    const left = await store.getMeta(MEDIA)
-    expect(left?.complete, 'the extraction finished before it could be abandoned').toBe(false)
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect((await store.getMeta(MEDIA))?.available, 'something is still writing').toBe(left?.available)
+    await store.putChunk(MEDIA, 0, new Uint8Array(CHUNK_SIZE))
+    await store.setMeta(MEDIA, { size: MEDIA_SIZE, available: CHUNK_SIZE, complete: false })
+    return store
+  }
+
+  it('asks for the job at once when an extraction was left unfinished, not after a stall', { timeout: 90_000 }, async () => {
+    const store = await abandoned()
 
     // Well inside the 15 s a stalled body waits before it asks.
     const asked = jobAskedFor(5_000)
@@ -178,18 +196,41 @@ describe('a large deflated entry', () => {
     await waitFor(async () => (await store.getMeta(MEDIA))?.complete === true, 60_000)
   })
 
-  it('asks once the dead job\'s own request is forgotten, when the package is played again at once', { timeout: 90_000 }, async () => {
-    await fromNothing()
-    const first = await play(FIXTURES.largeDeflated)
-    const store = new ChunkStore(first.pkgId!)
-    await waitFor(async () => ((await store.getMeta(MEDIA))?.available ?? 0) > 0)
+  it('asks once a request that led to no job is forgotten, for one it dropped as its repeat', { timeout: 90_000 }, async () => {
+    const store = await abandoned()
+    // The frame's <video> asks as it boots and the request goes nowhere, as one made to a tab
+    // that then closed: the worker remembers it for two seconds, with no job living.
+    const lost = withoutJobs()
+    const player = await play(FIXTURES.largeDeflated)
+    await waitFor(() => lost.seen.length > 0)
+    lost.stop()
 
-    // Left and back at once: the request that started the dead job is not two seconds old, so the
-    // worker drops this one as its repeat. It asks when those two seconds are over, not at the stall.
+    // Dropped inside those two seconds, and made when they are over, not at the stall.
     const asked = jobAskedFor(JOB_REQUEST_DEDUPE_MS + 3_000)
-    await play(FIXTURES.largeDeflated)
+    await frameFetch(player, virtualUrl(player, MEDIA), { headers: { Range: 'bytes=0-0' } })
     await expect(asked).resolves.toBeUndefined()
+    expect(performance.now() - lost.seen[0]).toBeGreaterThan(JOB_REQUEST_DEDUPE_MS - 500)
     await waitFor(async () => (await store.getMeta(MEDIA))?.complete === true, 60_000)
+  })
+
+  it('refuses a range outside the entry without asking for its job', { timeout: 60_000 }, async () => {
+    await abandoned()
+    const lost = withoutJobs()
+    try {
+      const player = await play(FIXTURES.largeDeflated)
+      // The <video> asked as it booted, and a repeat dropped then is made two seconds on: both are over.
+      await forgotten()
+      await forgotten()
+      const before = lost.seen.length
+      expect(before).toBeGreaterThan(0)
+
+      const response = await frameFetch(player, virtualUrl(player, MEDIA), { headers: { Range: `bytes=${MEDIA_SIZE + 1}-` } })
+      expect(response.status).toBe(416)
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      expect(lost.seen.length, 'a job was asked for').toBe(before)
+    } finally {
+      lost.stop()
+    }
   })
 
   // Inflating 20 MB and writing it as chunks runs past the default per-test budget.
