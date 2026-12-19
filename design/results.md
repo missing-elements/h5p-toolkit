@@ -131,7 +131,13 @@ What reaches the host from the content: statements and the build they name, `fin
   the rest: from its own id, then from the ids the worker lists for the address (`earlier` on the
   `register` answer), the last played first, as the deploy that brings this release changes the
   validator too. `clearUserData()` clears under those ids as well, whatever `resume` is, and a row
-  a load finds under one after a clear (the worker had not named it yet) is dropped, not moved. One edge stays as it was: on a host without `Range` the frame can boot
+  a load finds under one after a clear (the worker had not named it yet) is dropped, not moved.
+  A load that is handed the state takes the address (`holdAddress`): a row there names its package
+  id and revision, and a save or a delete from a document of other content, a tab left open on what
+  a redeploy replaced, is dropped in the same transaction, since it would put a state the next load
+  calls changed over the one the build there now saved. The same content under another id saves as
+  before, the last save winning; with no revision to compare, only the holder's own id does; and the
+  host hears `userdata` either way. One edge stays as it was: on a host without `Range` the frame can boot
   before the revision is known, and after a redeploy there the state is then kept back and the
   content starts over. A picked file has no address, and its state stays under its id. `resume.test.ts`
   plays from a host whose validators a test changes, with the same bytes and with others.

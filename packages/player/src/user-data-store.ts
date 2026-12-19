@@ -73,14 +73,48 @@ export function readUserData(pkgId: string): Promise<UserDataRow[]> {
   )
 }
 
+/** Who saves, or holds an address: a package id, and the revision of its content once that is known. */
+export interface Saver {
+  build: string
+  revision: string | null
+}
+
+/** Where a row's package id would be, on the row that says which build holds an address. */
+const HOLDER = '\u0000holder'
+const holderKey = (stateId: string) => `${HOLDER}/${stateId}`
+
+/** By revision where both name one, as a redeploy gives a file it did not change another id. */
+const sameContent = (a: Saver, b: Saver) => (a.revision && b.revision ? a.revision === b.revision : a.build === b.build)
+
+/**
+ * Takes an address for the build a load plays. A document of other content still running, in a
+ * tab left open on what the address had before, then saves nothing here: see `superseded`.
+ */
+export function holdAddress(stateId: string, holder: Saver): Promise<void> {
+  return withStore('readwrite', async (store) => {
+    const row = { ...holder, key: holderKey(stateId), pkgId: HOLDER, dataType: '', subContentId: '', data: '', updatedAt: Date.now() }
+    await promisify(store.put(row satisfies UserDataRow))
+  })
+}
+
+/** Whether a load of other content has taken the address since this saver's document began. */
+async function superseded(store: IDBObjectStore, stateId: string, by: Saver): Promise<boolean> {
+  const holder = await promisify(store.get(holderKey(stateId)) as IDBRequest<UserDataRow | undefined>)
+  return holder !== undefined && !sameContent({ build: buildOf(holder), revision: holder.revision }, by)
+}
+
+/** Keeps a value, unless the address has gone to other content: that build's state is not replaced. */
 export function writeUserData(row: Omit<UserDataRow, 'key'>): Promise<void> {
   return withStore('readwrite', async (store) => {
+    if (await superseded(store, row.pkgId, { build: row.build ?? row.pkgId, revision: row.revision })) return
     await promisify(store.put({ ...row, key: userDataKey(row.pkgId, row.dataType, row.subContentId) }))
   })
 }
 
-export function removeUserData(pkgId: string, dataType: string, subContentId: string): Promise<void> {
+/** Deletes a value; for a saver (`by`), only while the address is still its content's. */
+export function removeUserData(pkgId: string, dataType: string, subContentId: string, by?: Saver): Promise<void> {
   return withStore('readwrite', async (store) => {
+    if (by && (await superseded(store, pkgId, by))) return
     await promisify(store.delete(userDataKey(pkgId, dataType, subContentId)))
   })
 }
@@ -100,6 +134,9 @@ export function adoptRevision(stateId: string, build: string, revision: string):
     for (const row of rows) {
       if (row.revision === null && buildOf(row) === build) await promisify(store.put({ ...row, revision }))
     }
+    // And the row that holds the address for it, so that the same content under another id can save.
+    const holder = await promisify(store.get(holderKey(stateId)) as IDBRequest<UserDataRow | undefined>)
+    if (holder && holder.revision === null && holder.build === build) await promisify(store.put({ ...holder, revision }))
   })
 }
 

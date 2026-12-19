@@ -48,6 +48,24 @@ async function savedUnderADeploysId(): Promise<string> {
   return before
 }
 
+/** A second player beside the one on the page, as another tab holds one: `play` leaves only its own. */
+async function playBeside(src: string, attributes: Record<string, string> = {}): Promise<H5PPlayerElement> {
+  const player = document.createElement('h5p-player') as H5PPlayerElement
+  player.style.height = '400px'
+  for (const [name, value] of Object.entries({ trusted: '', ...attributes })) player.setAttribute(name, value)
+  document.body.append(player)
+  const settled = waitForSettled(player)
+  player.setAttribute('src', src)
+  expect((await settled).ok).toBe(true)
+  return player
+}
+
+/** The package ids and values kept at a player's address, once a save just heard has had time to land. */
+async function keptBuilds(player: H5PPlayerElement): Promise<Array<[string | undefined, string]>> {
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  return (await kept(player)).map((row) => [row.build, row.data])
+}
+
 function forgetEverything(): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(USER_DATA_DB_NAME)
@@ -273,6 +291,32 @@ describe('resume', () => {
     expect(changed.revision).not.toBe(player.revision)
     expect(count(changed)).toBe('0')
     expect(frameDocument(changed).querySelector('.h5p-content-user-data-reset-dialog')?.textContent).toContain('starting over')
+  })
+
+  it('drops a save from a document still running what a redeploy replaced at the address', async () => {
+    await redeploy(1)
+    const old = await play(FIXTURES.redeployed, { resume: '' })
+    // Other bytes at the address, and the tab left open on the old ones is still there.
+    await redeploy(2, 'english.h5p')
+    const current = await playBeside(FIXTURES.redeployed, { resume: '' })
+    expect(current.revision).not.toBe(old.revision)
+    expect((await completeAndSave(current)).data).toBe('{"clicks":1}')
+
+    // The host of the old tab still hears its save; the device keeps what the build there now saved.
+    expect((await completeAndSave(old)).data).toBe('{"clicks":1}')
+    expect(await keptBuilds(current)).toEqual([[current.pkgId, '{"clicks":1}']])
+  })
+
+  it('keeps a save from a tab opened before a redeploy that changed only the validators', async () => {
+    await redeploy(1)
+    const old = await play(FIXTURES.redeployed, { resume: '' })
+    await redeploy(2)
+    const current = await playBeside(FIXTURES.redeployed, { resume: '' })
+    expect(current.pkgId).not.toBe(old.pkgId)
+
+    // The same content under another id: either tab's save is the address's.
+    expect((await completeAndSave(old)).data).toBe('{"clicks":1}')
+    expect(await keptBuilds(old)).toEqual([[old.pkgId, '{"clicks":1}']])
   })
 
   it('keeps the last save of a package as the frame moves on to the next one', async () => {

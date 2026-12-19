@@ -53,7 +53,7 @@ import { platformOf, withProvenance } from './shared/revision.js'
 import { probeSource } from './shared/source.js'
 import { themeColor } from './shared/theme.js'
 import { loadSegment, routesFor, type LoadRef, type Routes } from './sw/routes.js'
-import { adoptOlder, adoptRevision, clearUserData, offered, readUserData, removeUserData, writeUserData } from './user-data-store.js'
+import { adoptOlder, adoptRevision, clearUserData, holdAddress, offered, readUserData, removeUserData, writeUserData } from './user-data-store.js'
 
 /**
  * `<h5p-player>` plays a package and nothing else: the URL field, picker and progress belong to the
@@ -1644,6 +1644,8 @@ export class H5PPlayerElement extends HTMLElement {
         // Saved before the state was kept by address: under a package id, this build's or a deploy's before.
         const since = this.cleared?.stateId === stateId ? this.cleared.at : 0
         if (stateId !== pkgId) await adoptOlder(stateId, [pkgId, ...this.earlierIds], since)
+        // From here the address is this build's: a tab left on other content cannot save over it.
+        await holdAddress(stateId, { build: pkgId, revision: this.internalRevision })
         rows = await readUserData(stateId)
       } catch {
         // No store, no state: the content starts over, and the saves to come will fail the same way.
@@ -1687,7 +1689,7 @@ export class H5PPlayerElement extends HTMLElement {
       const write =
         data === null
           ? // Under the package's own id too, where a row from before the state was kept by address sits.
-            Promise.all([...new Set([kept, pkgId])].map((under) => removeUserData(under, dataType, subContentId)))
+            Promise.all([...new Set([kept, pkgId])].map((under) => removeUserData(under, dataType, subContentId, { build: pkgId, revision })))
           : writeUserData({ pkgId: kept, build: pkgId, dataType, subContentId, revision, data, updatedAt: Date.now() })
       write.catch(() => {
         // Storage refused or gone. The content keeps running; the host hears the save below and
