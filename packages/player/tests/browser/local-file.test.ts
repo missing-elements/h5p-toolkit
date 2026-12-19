@@ -120,7 +120,7 @@ describe('playing a picked file', () => {
 
   it('names one activity in its statements, however often the file is played', async () => {
     const ids: string[] = []
-    for (const _ of [1, 2]) {
+    for (let play = 0; play < 2; play += 1) {
       const player = createPlayer()
       const settled = waitForSettled(player)
       player.file = await pickFile(FIXTURES.basic)
