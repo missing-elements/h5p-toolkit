@@ -60,10 +60,23 @@ async function playBeside(src: string, attributes: Record<string, string> = {}):
   return player
 }
 
-/** The package ids and values kept at a player's address, once a save just heard has had time to land. */
+/**
+ * The package ids and values kept at a player's address. Read after a save is heard, no wait: the
+ * database opens connections in order, and a read waits for a write begun before it on the store.
+ */
 async function keptBuilds(player: H5PPlayerElement): Promise<Array<[string | undefined, string]>> {
-  await new Promise((resolve) => setTimeout(resolve, 200))
   return (await kept(player)).map((row) => [row.build, row.data])
+}
+
+/** Runs `then` when the frame asks for the state, after the element has begun to look it up. */
+function onStateAsked(then: () => void): void {
+  // Added after the element's own listener, so it runs after it, while its lookup awaits.
+  const listener = (event: MessageEvent<{ type?: string }>) => {
+    if (event.data?.type !== 'need-user-data') return
+    window.removeEventListener('message', listener)
+    then()
+  }
+  window.addEventListener('message', listener)
 }
 
 function forgetEverything(): Promise<void> {
@@ -317,6 +330,38 @@ describe('resume', () => {
     // The same content under another id: either tab's save is the address's.
     expect((await completeAndSave(old)).data).toBe('{"clicks":1}')
     expect(await keptBuilds(old)).toEqual([[old.pkgId, '{"clicks":1}']])
+  })
+
+  it('stays cleared when clearUserData() comes while the load looks the state up', async () => {
+    await completeAndSave(await play(FIXTURES.basic, { resume: '' }))
+
+    const player = createPlayer({ resume: '' })
+    onStateAsked(() => void player.clearUserData())
+    const settled = waitForSettled(player)
+    player.setAttribute('src', FIXTURES.basic)
+    expect((await settled).ok).toBe(true)
+    expect(count(player)).toBe('0')
+
+    // The document it answered saves nothing: the clear closed its session, and the answer keeps it closed.
+    complete(player)
+    await new Promise((resolve) => setTimeout(resolve, CORE_SAVE_DELAY_MS + 500))
+    expect(await kept(player)).toEqual([])
+  })
+
+  it('takes no address for a load the element has moved on from while it looked the state up', async () => {
+    await redeploy(1)
+    const player = createPlayer({ resume: '' })
+    // Asked by the redeployed package's frame, and answered after the element has gone to another.
+    onStateAsked(() => player.setAttribute('src', FIXTURES.basic))
+    const settled = waitForSettled(player)
+    player.setAttribute('src', FIXTURES.redeployed)
+    expect((await settled).ok).toBe(true)
+    expect(player.getAttribute('src')).toBe(FIXTURES.basic)
+
+    // The holder of each address is a row under a name no package id has; the one it left must not be there.
+    const address = await stateIdOf(new URL(FIXTURES.redeployed, location.href).href)
+    const holders = await readUserData('\u0000holder')
+    expect(holders.map((row) => row.key)).not.toContain(`\u0000holder/${address}`)
   })
 
   it('keeps the last save of a package as the frame moves on to the next one', async () => {

@@ -1630,6 +1630,7 @@ export class H5PPlayerElement extends HTMLElement {
    */
   private async answerUserData(pkgId: string): Promise<void> {
     const mode = this.loadResumeMode
+    const cleared = this.cleared
     let entries: UserDataEntry[] = []
     if (mode === 'host') {
       entries = (this.hostUserData ?? []).map(({ dataType, subContentId, data }) => ({
@@ -1644,6 +1645,7 @@ export class H5PPlayerElement extends HTMLElement {
         // Saved before the state was kept by address: under a package id, this build's or a deploy's before.
         const since = this.cleared?.stateId === stateId ? this.cleared.at : 0
         if (stateId !== pkgId) await adoptOlder(stateId, [pkgId, ...this.earlierIds], since)
+        if (pkgId !== this.internalPkgId) return
         // From here the address is this build's: a tab left on other content cannot save over it.
         await holdAddress(stateId, { build: pkgId, revision: this.internalRevision })
         rows = await readUserData(stateId)
@@ -1654,9 +1656,14 @@ export class H5PPlayerElement extends HTMLElement {
       entries = offered(rows, pkgId, this.internalRevision)
     }
 
+    // A clear while this looked: nothing is handed over, and the session it closed stays closed.
+    const withdrawn = this.cleared !== cleared
+    if (withdrawn) entries = []
     const session = createNonce()
-    this.userDataMode = mode
-    this.userDataSession = session
+    if (!withdrawn) {
+      this.userDataMode = mode
+      this.userDataSession = session
+    }
     const preload: UserDataPreload = {
       channel: 'h5p-player',
       type: 'user-data',

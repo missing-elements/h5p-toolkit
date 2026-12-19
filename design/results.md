@@ -105,7 +105,8 @@ What reaches the host from the content: statements and the build they name, `fin
   element handed that document, not by `event.source`: the last save is posted as the document
   unloads, and by the time the element handles it the sender is gone and `source` is null.
   `clearUserData()` withdraws the token, so the document still running, and that last save, sent
-  when the next load replaces it, cannot bring back what the host just cleared. Rows are stamped
+  when the next load replaces it, cannot bring back what the host just cleared; a clear that comes
+  while the element looks the state up leaves the answer empty and its token unheld. Rows are stamped
   with the build's `revision`; on a host without `Range` the frame boots before the index can say,
   so such a row is written with `null` and stamped once the index answers (`adoptRevision`), and
   while the build is unknown a saved state is handed over unchecked only when the same package id
@@ -132,8 +133,8 @@ What reaches the host from the content: statements and the build they name, `fin
   `register` answer), the last played first, as the deploy that brings this release changes the
   validator too. `clearUserData()` clears under those ids as well, whatever `resume` is, and a row
   a load finds under one after a clear (the worker had not named it yet) is dropped, not moved.
-  A load that is handed the state takes the address (`holdAddress`): a row there names its package
-  id and revision, and a save or a delete from a document of other content, a tab left open on what
+  A load that is handed the state takes the address (`holdAddress`), unless the element has moved
+  on from it meanwhile: a row there names its package id and revision, and a save or a delete from a document of other content, a tab left open on what
   a redeploy replaced, is dropped in the same transaction, since it would put a state the next load
   calls changed over the one the build there now saved. The same content under another id saves as
   before, the last save winning; with no revision to compare, only the holder's own id does; and the
