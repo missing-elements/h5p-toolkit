@@ -25,6 +25,8 @@ export type ForwardStop =
   | 'bad-signature'
   /** A descriptor entry ran to the end of the input without its descriptor being found. */
   | 'unresolved-descriptor'
+  /** A zip64 field was cut short or named a size beyond what a number holds exactly. */
+  | 'bad-header'
 
 export interface ForwardIndexSnapshot {
   /** Entries whose bytes have all arrived, in archive order. Nothing here is still in transit. */
@@ -179,6 +181,10 @@ export class LocalHeaderScanner {
     const name = decoder.decode(buffer.subarray(LOCAL_HEADER_FIXED_SIZE, LOCAL_HEADER_FIXED_SIZE + nameLength))
     const extra = buffer.subarray(LOCAL_HEADER_FIXED_SIZE + nameLength, headerLength)
     const zip64 = readZip64(extra, uncompressedSize === MAX_UINT32, compressedSize === MAX_UINT32)
+    if (zip64 === 'bad') {
+      this.stopped = 'bad-header'
+      return false
+    }
     if (zip64) {
       uncompressedSize = zip64.uncompressedSize ?? uncompressedSize
       compressedSize = zip64.compressedSize ?? compressedSize
@@ -228,9 +234,14 @@ export class LocalHeaderScanner {
         const compressedSize = entry.zip64 ? readUint64(view, at + 8) : view.getUint32(at + 8, true)
 
         if (compressedSize === consumed) {
+          const uncompressedSize = entry.zip64 ? readUint64(view, at + 16) : view.getUint32(at + 12, true)
+          if (uncompressedSize === null) {
+            this.stopped = 'bad-header'
+            return false
+          }
           entry.crc32 = view.getUint32(at + 4, true)
           entry.compressedSize = compressedSize
-          entry.uncompressedSize = entry.zip64 ? readUint64(view, at + 16) : view.getUint32(at + 12, true)
+          entry.uncompressedSize = uncompressedSize
           this.record(entry)
           this.consume(at + length)
           this.state = { kind: 'header' }
@@ -255,27 +266,29 @@ export class LocalHeaderScanner {
 
 /**
  * The zip64 extra field carries the real sizes when the header's are `0xFFFFFFFF` — only those, in
- * the fixed order uncompressed then compressed. Returns null when the header has no such field.
+ * the fixed order uncompressed then compressed. Null without such a field; `bad` for one unreadable.
  */
 function readZip64(
   extra: Uint8Array,
   uncompressedIsMax: boolean,
   compressedIsMax: boolean
-): { uncompressedSize?: number; compressedSize?: number } | null {
+): { uncompressedSize?: number; compressedSize?: number } | null | 'bad' {
   const view = new DataView(extra.buffer, extra.byteOffset, extra.byteLength)
   let at = 0
   while (at + 4 <= extra.length) {
     const id = view.getUint16(at, true)
     const size = view.getUint16(at + 2, true)
     if (id === ZIP64_EXTRA_ID) {
+      // Held to the bytes there are: the field's own length is the archive's word, and may lie.
+      const end = Math.min(at + 4 + size, extra.length)
       const sizes: { uncompressedSize?: number; compressedSize?: number } = {}
       let field = at + 4
-      if (uncompressedIsMax && field + 8 <= at + 4 + size) {
-        sizes.uncompressedSize = readUint64(view, field)
+      for (const [key, isMax] of [['uncompressedSize', uncompressedIsMax], ['compressedSize', compressedIsMax]] as const) {
+        if (!isMax) continue
+        const value = field + 8 <= end ? readUint64(view, field) : null
+        if (value === null) return 'bad'
+        sizes[key] = value
         field += 8
-      }
-      if (compressedIsMax && field + 8 <= at + 4 + size) {
-        sizes.compressedSize = readUint64(view, field)
       }
       return sizes
     }
@@ -284,10 +297,10 @@ function readZip64(
   return null
 }
 
-function readUint64(view: DataView, at: number): number {
+/** A zip64 size, or null for one beyond what a number holds exactly. */
+function readUint64(view: DataView, at: number): number | null {
   const value = view.getBigUint64(at, true)
-  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('zip64 size beyond a safe integer')
-  return Number(value)
+  return value > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(value)
 }
 
 function join(a: Uint8Array, b: Uint8Array): Uint8Array {
