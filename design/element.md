@@ -113,9 +113,13 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   `file`, `user`, `userData`, `runtime` and `pack` have no attribute to fall back on: the value is then a plain property of the object, in front of the accessor, so
   the setter never ran and no later assignment reached it either, with no event. The constructor
   hands each such property to its accessor (`upgradeProperties`), in the order the page set them,
-  and keeps `file`'s rule that a later `src` wins, which a detached `src` alone would not. No load
-  starts before connection, so no other order matters. `local-file.test.ts` defines a tag after
-  its `file` is set, and after a `file` and then a `src`.
+  and keeps `file`'s rule that a later `src` wins, since no callback runs for what a constructor
+  sets. No load starts before connection, so no other order matters. `local-file.test.ts` defines
+  a tag after its `file` is set, and after a `file` and then a `src`.
+- **A later `src` wins over a `file`, in the document or out of it.** The callback cleared the file
+  only while connected, so a page that set `file` and then `src` on an element not yet appended
+  played the file. Not the markup's own `src`, which an upgrade replays after the constructor, after
+  a `file` the page set before the tag was defined (`markupSrc`). `local-file.test.ts` has both.
 
 ## The element's own box
 

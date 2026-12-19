@@ -350,6 +350,11 @@ export class H5PPlayerElement extends HTMLElement {
    * `src`, which is set only for a frame out of the document: see `navigateFrame`.
    */
   private frameLocation: string | null = null
+  /**
+   * The `src` the markup had as the tag was defined, whose callback an upgrade replays after the
+   * constructor, and after any `file` the page set before then; `undefined` once replayed.
+   */
+  private markupSrc: string | null | undefined
 
   constructor() {
     super()
@@ -357,6 +362,7 @@ export class H5PPlayerElement extends HTMLElement {
     root.innerHTML = `<div class="viewport"><iframe part="frame" allow="fullscreen" title="${FRAME_TITLE}"></iframe></div>`
     adoptShadowStyles(root)
     this.iframe = root.querySelector('iframe')!
+    this.markupSrc = this.getAttribute('src')
     this.upgradeProperties()
   }
 
@@ -373,7 +379,7 @@ export class H5PPlayerElement extends HTMLElement {
       delete own[name]
       own[name] = value
     }
-    // A `src` set while detached leaves a file be, so the order is kept here: a new `src` wins.
+    // No callback runs for what the constructor sets, so the order is kept here: a new `src` wins.
     if (set.includes('file') && set.indexOf('src') > set.indexOf('file')) this.currentFile = null
   }
 
@@ -575,12 +581,16 @@ export class H5PPlayerElement extends HTMLElement {
 
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void {
     if (previous === next) return
+    if (name === 'src') {
+      // A new `src` wins over a file picked earlier, as on `<video>`, connected or not; the markup's
+      // own, replayed by an upgrade, does not beat a `file` the page set after it.
+      const replayed = previous === null && next === this.markupSrc
+      this.markupSrc = undefined
+      if (!replayed) this.currentFile = null
+    }
     if (!this.connected) return
 
     if (name === 'src') {
-      // A new `src` wins over a file picked earlier, the way a new `src` wins on `<video>`.
-      this.currentFile = null
-
       // Removing `src` clears the player rather than trying to load nothing. A host that wants
       // to reload the same URL removes and re-sets it, and that must not emit an error in between.
       if (next === null) {
