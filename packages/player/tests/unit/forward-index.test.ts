@@ -148,10 +148,13 @@ describe('LocalHeaderScanner', () => {
       sizes.forEach((size, i) => view.setBigUint64(4 + i * 8, size, true))
       return bytes
     }
-    // A field that says 16 bytes and carries 8; and one whose sizes are 2^60.
-    for (const extra of [field(16, 5n), field(16, 1n << 60n, 1n << 60n)]) {
+    // A field that says 16 bytes and carries 8, whether both sizes are its or only the inflated
+    // one, which those 8 hold; and one whose sizes are 2^60.
+    const inflatedOnly = zip64Header('a.bin', field(16, 5n))
+    new DataView(inflatedOnly.buffer).setUint32(18, 5, true)
+    for (const header of [zip64Header('a.bin', field(16, 5n)), inflatedOnly, zip64Header('a.bin', field(16, 1n << 60n, 1n << 60n))]) {
       const scanner = new LocalHeaderScanner()
-      expect(() => scanner.push(new Uint8Array([...zip64Header('a.bin', extra), ...new Uint8Array(64)]))).not.toThrow()
+      expect(() => scanner.push(new Uint8Array([...header, ...new Uint8Array(64)]))).not.toThrow()
       expect(scanner.stopped).toBe('bad-header')
       expect(scanner.entries).toEqual([])
     }

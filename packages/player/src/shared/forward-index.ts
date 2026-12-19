@@ -279,8 +279,9 @@ function readZip64(
     const id = view.getUint16(at, true)
     const size = view.getUint16(at + 2, true)
     if (id === ZIP64_EXTRA_ID) {
-      // Held to the bytes there are: the field's own length is the archive's word, and may lie.
-      const end = Math.min(at + 4 + size, extra.length)
+      // A field that claims more than the extra holds is a header not to be trusted for anything.
+      const end = at + 4 + size
+      if (end > extra.length) return 'bad'
       const sizes: { uncompressedSize?: number; compressedSize?: number } = {}
       let field = at + 4
       for (const [key, isMax] of [['uncompressedSize', uncompressedIsMax], ['compressedSize', compressedIsMax]] as const) {

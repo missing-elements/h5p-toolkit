@@ -779,7 +779,8 @@ export class PackageReader {
           booted(entry.name) &&
           entry.strategy.kind === 'inline' &&
           !entry.zip!.encrypted &&
-          (entry.method === STORED || entry.method === DEFLATE) &&
+          // A stored one of two lengths is refused when asked for; warmed, it would be served short.
+          (entry.method === DEFLATE || (entry.method === STORED && entry.compressedSize === entry.size)) &&
           entry.compressedSize <= WARM_ENTRY_MAX_SIZE &&
           !isMediaEntry(entry.name)
       )

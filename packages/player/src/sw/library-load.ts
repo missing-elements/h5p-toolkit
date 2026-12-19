@@ -134,8 +134,8 @@ function walkedLibrary(folder: string, library: unknown, asked: LibraryDependenc
     dependencies: dependenciesIn(json),
     scripts: filesIn(folder, json.preloadedJs),
     styles: filesIn(folder, json.preloadedCss),
-    // A number in every library.json seen; PHP's `== 1` takes the others too.
-    fullscreen: json.fullscreen === 1 || json.fullscreen === true || json.fullscreen === '1'
+    // A number in every library.json seen; `Number` takes what PHP's `== 1` does, `'1.0'` too.
+    fullscreen: Number(json.fullscreen) === 1
   }
 }
 

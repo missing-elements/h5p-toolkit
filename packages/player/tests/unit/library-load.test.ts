@@ -222,7 +222,7 @@ describe('what the frame is told to load', () => {
   })
 
   it("says whether the main library asks for the fullscreen button, in any of PHP's spellings", async () => {
-    for (const asks of [1, true, '1']) expect(libraryLoad(manifest, await walk('H5P.Main-1.2', 1, 2, { fullscreen: asks }))?.fullscreen).toBe(true)
+    for (const asks of [1, true, '1', '1.0', ' 1']) expect(libraryLoad(manifest, await walk('H5P.Main-1.2', 1, 2, { fullscreen: asks }))?.fullscreen).toBe(true)
     for (const not of [0, false, '0', 'yes', undefined]) expect(libraryLoad(manifest, await walk('H5P.Main-1.2', 1, 2, { fullscreen: not }))?.fullscreen).toBe(false)
   })
 

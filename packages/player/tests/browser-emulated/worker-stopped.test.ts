@@ -47,6 +47,7 @@ describe('a load after the browser stopped the worker', () => {
     await cdp().send('ServiceWorker.enable')
     await cdp().send('ServiceWorker.stopAllWorkers')
     const script = await frameFetch(untrusted, virtualUrl(untrusted, 'H5P.OfflineTest-1.0/offline-test.js'))
+    expect(script.status).toBe(200)
     expect(await script.text()).not.toContain('ownLibraryRan')
     expect((await frameFetch(untrusted, virtualUrl(untrusted, 'content/page.html'))).status).toBe(404)
   })
