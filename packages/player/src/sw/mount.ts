@@ -845,8 +845,10 @@ class VirtualServer {
     // A picked file the page stored whole is read from the store, with no File asked for (#309).
     const stored = record.source.type === 'file' && (await new ChunkStore(pkgId).getArchiveMeta())?.complete === true
     const file = record.source.type === 'file' && !stored ? await this.fileFor(pkgId) : undefined
-    // A bundle registered to supply libraries is the host's choice, never the package's.
-    const untrusted = settings.untrusted === true && record.role !== 'libraries'
+    // A bundle is the host's choice, registered with no key; a keyed load plays a package, whatever
+    // role another player's registration of the same archive wrote into the shared row.
+    const asLibraries = load.view === undefined && record.role === 'libraries'
+    const untrusted = settings.untrusted === true && !asLibraries
     const { libraryPkgId, parts = [], superseded = [] } = settings
     const downgrade = settings.downgrade === true
     // The pack's parts first, then a bundle: the parts are what was planned for this package.
@@ -880,7 +882,7 @@ class VirtualServer {
     const reader = await PackageReader.open(pkgId, handle, { requireLibraries: false, untrusted, superseded, downgrade })
     for (const id of attached) reader.use(await this.reader({ pkgId: id }))
     await reader.settleRevision()
-    if (record.role !== 'libraries') this.playable.add(reader)
+    if (!asLibraries) this.playable.add(reader)
 
     await this.rememberManifest(record, reader)
     return reader

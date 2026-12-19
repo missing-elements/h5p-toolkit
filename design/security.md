@@ -48,7 +48,10 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   Everything else it carries is withheld, its library folders above all, so the libraries come
   only from `libraries`, which defaults to `pack` in this mode, since nothing could play it
   otherwise. The bundle is the host's choice and is exempt (`role: 'libraries'` is never opened
-  untrusted). The withheld names are kept so a refusal can say whether the package's own copy
+  untrusted). The role is the shared row's, which the last registration of the archive wrote, so it
+  exempts only a reader opened with no load key, which is how a bundle is registered and attached:
+  a page that played an archive untrusted while another player named it as its bundle had the
+  first load's reader opened trusted once the worker restarted (`worker-stopped.test.ts`). The withheld names are kept so a refusal can say whether the package's own copy
   would have supplied what the sources lack: `MissingLibraries.carried`, which is how the demo
   pages know to ask before playing it trusted, and the one case in which they ask, beside an embed
   site with no pack to play it with.
