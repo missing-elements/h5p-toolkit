@@ -34,6 +34,8 @@ export function createChunkWriter(options: ChunkWriterOptions): WritableStream<U
   let filled = 0
   let written = startOffset
   let nextPartialFlush = FIRST_FLUSH_SIZE
+  /** What the chunks are part of, for the store: an entry the origin could never hold evicts nothing. */
+  const whole = totalSize ?? undefined
 
   const publish = async (complete: boolean) => {
     await store.setMeta(entry, {
@@ -57,7 +59,7 @@ export function createChunkWriter(options: ChunkWriterOptions): WritableStream<U
         written += take
 
         if (filled === CHUNK_SIZE) {
-          await store.putChunk(entry, chunkIndex, buffer)
+          await store.putChunk(entry, chunkIndex, buffer, whole)
           chunkIndex += 1
           buffer = new Uint8Array(CHUNK_SIZE)
           filled = 0
@@ -65,7 +67,7 @@ export function createChunkWriter(options: ChunkWriterOptions): WritableStream<U
           await publish(false)
         } else if (filled >= nextPartialFlush) {
           // Rewrite the partial chunk so the watermark can move before the chunk is full.
-          await store.putChunk(entry, chunkIndex, buffer.subarray(0, filled))
+          await store.putChunk(entry, chunkIndex, buffer.subarray(0, filled), whole)
           nextPartialFlush = filled * 2
           await publish(false)
         }
@@ -74,7 +76,7 @@ export function createChunkWriter(options: ChunkWriterOptions): WritableStream<U
 
     async close() {
       if (filled > 0) {
-        await store.putChunk(entry, chunkIndex, buffer.subarray(0, filled))
+        await store.putChunk(entry, chunkIndex, buffer.subarray(0, filled), whole)
       }
       await publish(true)
     },

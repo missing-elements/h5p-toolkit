@@ -463,4 +463,41 @@ describe('resume', () => {
     await waitFor(() => player.revision !== null, 60_000)
     await waitFor(async () => (await kept(player))[0]?.revision === player.revision)
   })
+
+  it('takes only its own values for on, so one meant as off keeps nothing', async () => {
+    const modeOf = (value: string) => createPlayer({ resume: value }).resume
+    // The bare attribute, `on` beside `off`, its own name as a boolean attribute may repeat it, and a framework's `true`.
+    for (const on of ['', 'device', 'DEVICE', 'on', 'resume', 'true']) expect(modeOf(on), `resume="${on}"`).toBe('device')
+    expect(modeOf('host')).toBe('host')
+    for (const off of ['off', 'false', '0', 'no', 'none', 'local']) expect(modeOf(off), `resume="${off}"`).toBe('off')
+
+    // As a property, which is how React 19 hands a custom element `resume={saving}`.
+    const player = createPlayer() as H5PPlayerElement & { resume: unknown }
+    player.resume = false
+    expect([player.resume, player.hasAttribute('resume')]).toEqual(['off', false])
+    player.resume = true
+    expect(player.resume).toBe('device')
+
+    // A value that is none of them is off, and a load says so; `false` is one a framework writes.
+    const warn = console.warn
+    const said: string[] = []
+    console.warn = (...words: unknown[]) => void said.push(words.join(' '))
+    try {
+      await play(FIXTURES.basic, { resume: 'false' })
+      expect(said.filter((line) => line.includes('resume takes'))).toEqual([])
+      await play(FIXTURES.basic, { resume: 'local' })
+      expect(said.filter((line) => line.includes('resume takes'))).toEqual(['[h5p-player] resume takes "device", "host" or "off", not "local": nothing is saved.'])
+    } finally {
+      console.warn = warn
+    }
+  })
+
+  it('saves nothing under resume="false"', async () => {
+    const player = await play(FIXTURES.basic, { resume: 'false' })
+    expect((frameWindow(player) as Window & { H5PIntegration?: { saveFreq?: unknown } }).H5PIntegration?.saveFreq).toBe(false)
+
+    complete(player)
+    await new Promise((resolve) => setTimeout(resolve, CORE_SAVE_DELAY_MS + 500))
+    expect(await readUserData(player.pkgId!)).toEqual([])
+  })
 })

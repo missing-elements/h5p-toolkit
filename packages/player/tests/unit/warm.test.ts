@@ -51,6 +51,28 @@ describe('warmSpans', () => {
     expect(spans[1].end).toBeLessThanOrEqual(handle.size)
   })
 
+  it('ends a run where the next record of the archive begins, though the reader withheld it', async () => {
+    // Played as data, the package's own library is withheld, and it lies between the manifest and
+    // the content: a megabyte nothing will ask for. It does not compress, so its size is its span.
+    const code = new Uint8Array(1024 * 1024)
+    for (let i = 0, seed = 1; i < code.length; i += 1) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      code[i] = seed >>> 24
+    }
+    const bytes = await zipOf({
+      'h5p.json': manifest('H5P.A', [['H5P.A', 1, 0]]),
+      'H5P.A-1.0/library.json': JSON.stringify({ machineName: 'H5P.A', majorVersion: 1, minorVersion: 0 }),
+      'H5P.A-1.0/a.js': code,
+      'content/content.json': '{"params":{}}'
+    })
+    const { handle } = memoryHandle(bytes)
+    const reader = await PackageReader.open('pkg', handle, { requireLibraries: false, untrusted: true })
+    const spans = reader.warmSpans()
+
+    expect(spans.flatMap((span) => span.entries.map((entry) => entry.name))).toEqual(['h5p.json', 'content/content.json'])
+    expect(spans.reduce((sum, span) => sum + span.end - span.start, 0)).toBeLessThan(8 * 1024)
+  })
+
   it('leaves out the library folders h5p.json does not declare, which nothing plays (#148)', async () => {
     // An editor library between two that play, large enough to split the run, and after the
     // content another, as h5p-author writes the ones an H5P site's upload check wants.

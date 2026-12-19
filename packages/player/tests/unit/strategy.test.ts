@@ -10,12 +10,13 @@ const STORED = 0
 const DEFLATE = 8
 
 describe('chooseStrategy', () => {
-  it('inlines text however large, because the runtime parses it whole', () => {
-    const strategy = chooseStrategy(
-      'H5P.Big-1.0/big.js',
-      entry({ uncompressedSize: INLINE_MAX_SIZE * 4, compressionMethod: DEFLATE })
-    )
-    expect(strategy).toEqual({ kind: 'inline' })
+  it('holds text to the bar everything else has: a script that declares gigabytes is not inflated by the worker', () => {
+    // A few kB can declare any size, and an inline entry is inflated whole inside one worker event.
+    expect(chooseStrategy('H5P.Big-1.0/big.js', entry({ uncompressedSize: INLINE_MAX_SIZE * 4, compressionMethod: DEFLATE }))).toEqual({ kind: 'chunked' })
+    expect(chooseStrategy('content/images/big.svg', entry({ uncompressedSize: 4 * 1024 ** 3, compressionMethod: DEFLATE }))).toEqual({ kind: 'chunked' })
+    expect(chooseStrategy('content/big.json', entry({ uncompressedSize: INLINE_MAX_SIZE + 1, compressionMethod: STORED }))).toEqual({ kind: 'slice' })
+    // No real script comes near it: the largest text file in 91 packages and the pack is 1.6 MB.
+    expect(chooseStrategy('H5P.Big-1.0/big.js', entry({ uncompressedSize: INLINE_MAX_SIZE, compressionMethod: DEFLATE }))).toEqual({ kind: 'inline' })
   })
 
   it('inlines small media, where a background job would cost more than it saves', () => {

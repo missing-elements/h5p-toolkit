@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import '../../src/h5p-offline-player'
-import { FIXTURES, clearPackageCaches, frameDocument, frameFetch, inject, play, requestedUrls, virtualUrl } from './utils'
+import { ChunkStore } from '../../src/shared/chunk-store'
+import { FIXTURES, clearPackageCaches, frameDocument, frameFetch, frameWindow, inject, play, requestedUrls, virtualUrl } from './utils'
 
 /**
  * The virtual file server, addressed directly. Everything here is what the H5P runtime sees when
@@ -77,6 +78,18 @@ describe('the virtual file server', () => {
     for (const [i, response] of responses.entries()) {
       expect(Number(response.headers.get('content-length'))).toBe(new TextEncoder().encode(bodies[i]).length)
     }
+  })
+
+  it('plays a library whose script is over the inline bar, extracted by the page and not inflated whole by the worker', { timeout: 90_000 }, async () => {
+    await clearPackageCaches()
+    const player = await play(FIXTURES.largeScript)
+    const script = 'H5P.OfflineTest-1.0/big.js'
+
+    expect((frameWindow(player) as Window & { h5pOfflineTestBigScript?: boolean }).h5pOfflineTestBigScript).toBe(true)
+    // In chunks, as a job writes them: a few kB can declare any size, and one worker event is not the place for it.
+    const store = new ChunkStore(player.pkgId!)
+    expect((await store.getMeta(script))?.complete).toBe(true)
+    expect(await store.getWhole(script)).toBeUndefined()
   })
 
   it('plays a library that loads an empty script, and serves every empty file as an empty 200', async () => {
