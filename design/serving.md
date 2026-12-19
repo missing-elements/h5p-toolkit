@@ -228,7 +228,8 @@ How a package's bytes reach the H5P runtime: the Service Worker's virtual file s
   served on demand and a deflated one takes its turn in the queue, instead of being inflated whole
   by the Service Worker on its probe for chapters nobody has opened.
 - **Text has no bar of its own.** It was inline at any size, as the runtime reads a script or a
-  stylesheet whole; but a sliced or extracted entry is served whole as well, and a script or an SVG
+  stylesheet whole; but a sliced or extracted entry reaches the runtime whole too, streamed rather
+  than inflated whole by the Service Worker first, and a script or an SVG
   of a few kB can declare gigabytes, which an inline entry inflates inside one worker event and
   writes to the store, evicting as it goes. So text over `INLINE_MAX_SIZE` is sliced or extracted
   like anything else. No real file is near it: the largest text entry of 91 packages and the pack
