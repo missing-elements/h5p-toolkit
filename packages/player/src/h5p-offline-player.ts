@@ -262,6 +262,11 @@ function adoptShadowStyles(root: ShadowRoot): void {
   root.prepend(style)
 }
 
+/** The values of `resume` that keep the state on the device. */
+const RESUME_ON = new Set(['', 'device', 'on', 'resume', 'true'])
+/** And those that say off in so many words; any other is off too, and said to be no value. */
+const RESUME_OFF = new Set(['off', 'false'])
+
 export class H5PPlayerElement extends HTMLElement {
   /**
    * The two attributes a change of which does something at once. Every other one is read when a
@@ -370,13 +375,26 @@ export class H5PPlayerElement extends HTMLElement {
    * state one student leaves would be picked up by the next. Next load; see `ResumeMode`.
    */
   get resume(): ResumeMode {
-    const value = this.getAttribute('resume')
-    if (value === null || value === 'off') return 'off'
-    return value === 'host' ? 'host' : 'device'
+    const value = this.getAttribute('resume')?.trim().toLowerCase()
+    if (value === 'host') return 'host'
+    // The bare attribute, `on`, its name, and `true` as a framework writes it. Anything else is
+    // off: `resume="false"` once kept a learner's answers on a machine the host meant to keep clean.
+    return value !== undefined && RESUME_ON.has(value) ? 'device' : 'off'
   }
 
-  set resume(value: ResumeMode) {
-    if (value === 'off') this.removeAttribute('resume')
+  /** `resume` as a load reads it, with a word on the console for a value that is none of its own. */
+  private resumeForLoad(): ResumeMode {
+    const value = this.getAttribute('resume')
+    if (this.resume === 'off' && value !== null && !RESUME_OFF.has(value.trim().toLowerCase())) {
+      console.warn(`[h5p-player] resume takes "device", "host" or "off", not ${JSON.stringify(value)}: nothing is saved.`)
+    }
+    return this.resume
+  }
+
+  /** A boolean too, as a framework hands a custom element `resume={saving}`. */
+  set resume(value: ResumeMode | boolean | null | undefined) {
+    if (value === true) this.setAttribute('resume', '')
+    else if (!value || value === 'off') this.removeAttribute('resume')
     else this.setAttribute('resume', value)
   }
 
@@ -629,7 +647,7 @@ export class H5PPlayerElement extends HTMLElement {
     this.iframe.title = FRAME_TITLE
     this.forgetPackage()
     this.revisionSettled = false
-    this.loadResumeMode = this.resume
+    this.loadResumeMode = this.resumeForLoad()
     this.loadSaveInterval = this.saveInterval
 
     try {

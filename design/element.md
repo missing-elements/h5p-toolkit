@@ -103,6 +103,13 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   must not hide working content. The demo pages follow: the player page shows it as a note, the
   embed page only logs it.
 
+- **`resume` is on only for its own values.** `device`, the bare attribute, `on`, its own name and
+  `true` keep the state on the device, and `host` hands it to the page; any other value is off.
+  It was on for every value but `off`, so `resume="false"`, which is what a framework writes for
+  `resume={saving}`, kept a learner's answers on a machine the host meant to keep clean. `true`
+  stays on for the same frameworks, the setter takes a boolean, and a load warns on the console
+  for a value that is neither a mode nor `off` or `false`. Read without regard to case.
+
 ## The element's own box
 
 The shadow CSS is `src/shadow.css`, imported `?inline`: Vite hands it to the element as a string,
