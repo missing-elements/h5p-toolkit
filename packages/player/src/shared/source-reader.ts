@@ -1,4 +1,6 @@
 import { Reader, type CreateReadableOptions } from '@zip.js/zip.js'
+import { DIRECTORY_MAX_SIZE } from './constants.js'
+import { PlayerError } from './protocol.js'
 import type { SourceHandle } from './source.js'
 import { streamSpan } from './span-stream.js'
 
@@ -10,8 +12,8 @@ import { streamSpan } from './span-stream.js'
 /* ------------------------------------------------------------------ zip.js bridge */
 
 /**
- * Presents a `SourceHandle` as a zip.js reader. zip.js only ever asks for the central directory
- * and local headers through this, so reads stay small even for a multi-gigabyte archive.
+ * Presents a `SourceHandle` as a zip.js reader. zip.js asks only for the central directory and
+ * local headers through this, and a read is refused over `DIRECTORY_MAX_SIZE`, so reads stay small.
  */
 export class SourceReader extends Reader<SourceHandle> {
   size: number
@@ -25,6 +27,12 @@ export class SourceReader extends Reader<SourceHandle> {
     if (length === 0) return new Uint8Array(0)
     const end = Math.min(index + length, this.size) - 1
     if (end < index) return new Uint8Array(0)
+    // zip.js reads the directory in one call, at the length the end record declares: for a hostile
+    // archive that is the whole file, held in memory by the Service Worker.
+    const bytes = end - index + 1
+    if (bytes > DIRECTORY_MAX_SIZE) {
+      throw new PlayerError('bad-archive', `The archive's index is ${bytes} bytes, and the player reads one of at most ${DIRECTORY_MAX_SIZE}`)
+    }
     return this.handle.read({ start: index, end })
   }
 

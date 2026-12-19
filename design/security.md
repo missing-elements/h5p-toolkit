@@ -27,9 +27,14 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   or `content.json` over the same number, unread, and h5p-embed's `readPackage` refuses each JSON
   file it parses, but drops an own `library.json` as the player does; `./plan` exports the number (#382);
   h5p-mcp-app's play and build pages hold a link's `#source=` to it in UTF-8 bytes, as it inflates.
-  Not bounded: the archive's index, which
-  zip.js reads whole whatever its entry count, and an entry of an honest, enormous size, which is
-  a large package like any other and evicts idle ones to fit. `tests/unit/declared-size.test.ts`
+  The archive's index is read at `DIRECTORY_MAX_SIZE` (16 MB) at most: zip.js reads the central
+  directory in one call, at the length the end record declares, and an end record that calls the
+  whole file its directory had the Service Worker hold the file. `SourceReader` refuses a longer
+  read as `bad-archive`; the largest index of 91 real packages is 306 kB, of 3,625 entries
+  (`source-reader.test.ts`). Not bounded: an entry of an honest, enormous size, which is
+  a large package like any other and evicts idle ones to fit, unless it is more than the origin
+  may hold at all (*Nothing is evicted for what the origin could never hold* in storage.md).
+  `tests/unit/declared-size.test.ts`
   holds each path, and `jobs-worker.test.ts` the extraction through the real worker.
 - **An untrusted package plays as data, and every package is untrusted unless the page sets
   `trusted`.** This matches what lets the CMS plugins accept packages

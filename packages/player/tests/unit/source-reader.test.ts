@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { SourceHandle } from '../../src/shared/source'
 import { SourceReader } from '../../src/shared/source-reader'
 import {
+  DIRECTORY_MAX_SIZE,
   SEGMENT_CONCURRENCY,
   SEGMENT_MIN_SPAN,
   SEGMENT_SIZE
 } from '../../src/shared/constants'
+import { PackageReader } from '../../src/sw/package-reader'
+import { manifest, zipOf } from './helpers/archives'
 import { sliceStream } from '../../src/shared/stream-utils'
 import type { ByteRange } from '../../src/shared/range'
 
@@ -335,5 +338,55 @@ describe('fetching a large span over several connections', () => {
     await drain(new SourceReader(handle).createReadable())
 
     expect(opened).toHaveLength(1)
+  })
+})
+
+describe('SourceReader.readUint8Array', () => {
+  const lengths = (reads: ByteRange[]) => reads.map((range) => range.end - range.start + 1)
+
+  it('refuses a read longer than a central directory can be, before the source is asked for it', async () => {
+    const { handle, reads } = fakeHandle(1024)
+    Object.assign(handle, { size: DIRECTORY_MAX_SIZE * 4 })
+
+    await expect(new SourceReader(handle).readUint8Array(0, DIRECTORY_MAX_SIZE + 1)).rejects.toMatchObject({ code: 'bad-archive' })
+    expect(reads).toEqual([])
+  })
+
+  it('reads no archive whole into memory because its end record calls the file its directory', async () => {
+    // A real archive behind twice the bound of filler, as a host can serve one, with the end record
+    // changed to say the directory starts at byte 0 and runs to the record: zip.js reads it in one call.
+    const zip = await zipOf({ 'h5p.json': manifest('H5P.A', [['H5P.A', 1, 0]]), 'H5P.A-1.0/library.json': '{}', 'content/content.json': '{}' })
+    const filler = DIRECTORY_MAX_SIZE * 2
+    const end = new DataView(zip.buffer, zip.length - 22)
+    expect(end.getUint32(0, true)).toBe(0x06054b50)
+    end.setUint32(12, filler + zip.length - 22, true)
+    end.setUint32(16, 0, true)
+
+    const reads: ByteRange[] = []
+    const size = filler + zip.length
+    const handle: SourceHandle = {
+      descriptor: { type: 'range-http', url: 'https://host.example/hostile.h5p', size },
+      size,
+      async read(range) {
+        reads.push(range)
+        const length = range.end - range.start + 1
+        if (length > DIRECTORY_MAX_SIZE) throw new Error(`asked for ${length} bytes in one read`)
+        const out = new Uint8Array(length)
+        const from = Math.max(range.start, filler)
+        if (from <= range.end) out.set(zip.subarray(from - filler, range.end + 1 - filler), from - range.start)
+        return out
+      },
+      stream: async () => new Blob([]).stream()
+    }
+
+    await expect(PackageReader.open('pkg', handle)).rejects.toMatchObject({ code: 'bad-archive' })
+    expect(Math.max(...lengths(reads))).toBeLessThanOrEqual(DIRECTORY_MAX_SIZE)
+  })
+
+  it('still reads a directory of a real size in one call', async () => {
+    const { handle, reads } = fakeHandle(4096)
+    const bytes = await new SourceReader(handle).readUint8Array(96, 4000)
+    expect(bytes.length).toBe(4000)
+    expect(reads).toEqual([{ start: 96, end: 4095 }])
   })
 })
