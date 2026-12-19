@@ -140,7 +140,12 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   written by `frame-document.ts` into the boot config after `sanitizeFrameOptions` has checked
   every type and URL: a record is read back from IndexedDB, so it is held to a shape like the
   fonts are. `frame-boot.ts` lays them over its defaults and keeps a button off when its target is
-  missing: export without a `downloadUrl`, embed without an `embedCode`. Two of them are more than
+  missing: export without a `downloadUrl`, embed without an `embedCode`, and fullscreen where the
+  main library's `library.json` asks for none, as every platform sets `fullScreen` from its
+  `fullscreen` flag: 46 of the pack's 55 content types ask for none, so a Column or a Multiple
+  Choice showed a button no site shows (`LibraryLoad.fullscreen`; an older worker sends none, and
+  the button stays). `fullscreen="off"` sets `fullscreenDisabled` as well, which the types with
+  buttons of their own read (Course Presentation); the flag does not. Two of them are more than
   passthroughs. `activity-id` defaults to the package URL, because what the runtime would use
   without it is the frame's own URL, which carries the package hash and so changes with every
   re-upload; a picked file keeps the frame URL, having no other. And `user` is a property, not an

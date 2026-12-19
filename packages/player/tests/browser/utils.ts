@@ -13,6 +13,8 @@ export const FIXTURES = {
   english: '/fixtures/english.h5p',
   /** `basic.h5p` with empty files: a script its library loads, and two under `content/`, deflated and stored. */
   emptyFiles: '/fixtures/empty-files.h5p',
+  /** `basic.h5p` whose content type's `library.json` asks for the fullscreen button, as few do. */
+  fullscreen: '/fixtures/fullscreen.h5p',
   /** The content type with an Answer button, reporting `answered`, and a child of itself as a part. */
   finished: '/fixtures/finished.h5p',
   largeDeflated: '/fixtures/large-deflated.h5p',

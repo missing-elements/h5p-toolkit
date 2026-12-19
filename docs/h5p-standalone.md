@@ -7,7 +7,7 @@ The element takes h5p-standalone's options by the same names where they still ap
 | `h5pJsonPath` | `src` or `file` | The package, not a folder |
 | `frameJs`, `frameCss` | `runtime` or `assets-base` | |
 | `frame`, `copyright`, `export`, `icon`, `embed` | the same, as bare attributes | `frame` shows the action bar the buttons live in |
-| `fullScreen` | `fullscreen="off"` to turn off | On by default here |
+| `fullScreen` | `fullscreen="off"` to turn off | On by default here for the content types that ask for it, as on an H5P site |
 | `downloadUrl` | `download-url` | With `export`, defaults to the package URL (none for a picked file) |
 | `embedCode`, `resizeCode` | `embed-code`, `resize-code` | Same `:w` and `:h` placeholders |
 | `customCss`, `customJs` | `custom-css`, `custom-js` | Space separated; their origins are allowed by the frame's CSP |

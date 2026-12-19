@@ -15,6 +15,8 @@ export interface WalkedLibrary {
   /** Its `preloadedJs` and `preloadedCss`, as entry names under the package's root. */
   scripts: string[]
   styles: string[]
+  /** Its `fullscreen` flag: a platform shows the fullscreen button for a main library that sets it. */
+  fullscreen: boolean
 }
 
 /** How the walk finds a library: the folder that answers for it and its parsed `library.json`, or null. */
@@ -111,7 +113,12 @@ export function libraryLoad(
     const named = `${library.machineName}-${library.major}.${library.minor}`
     if (library.folder !== named) directories[named] = library.folder
   }
-  return { library: `${served.machineName} ${served.major}.${served.minor}`, ...loadOrder(walk.libraries, walk.folderOf), directories }
+  return {
+    library: `${served.machineName} ${served.major}.${served.minor}`,
+    ...loadOrder(walk.libraries, walk.folderOf),
+    directories,
+    fullscreen: served.fullscreen
+  }
 }
 
 /** A `library.json` as the walk needs it; untrusted, so every field is held to its shape. */
@@ -126,7 +133,9 @@ function walkedLibrary(folder: string, library: unknown, asked: LibraryDependenc
     minor: version(json.minorVersion, Number(asked.minorVersion)),
     dependencies: dependenciesIn(json),
     scripts: filesIn(folder, json.preloadedJs),
-    styles: filesIn(folder, json.preloadedCss)
+    styles: filesIn(folder, json.preloadedCss),
+    // A number in every library.json seen; PHP's `== 1` takes the others too.
+    fullscreen: json.fullscreen === 1 || json.fullscreen === true || json.fullscreen === '1'
   }
 }
 

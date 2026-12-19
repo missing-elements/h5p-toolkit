@@ -11,6 +11,7 @@ import { FIXTURES, createPlayer, frameDocument, frameWindow, play, waitForEvent 
 
 interface Integration {
   reportingIsEnabled?: boolean
+  fullscreenDisabled?: boolean
   user?: { name: string; mail: string }
   contents: Record<
     string,
@@ -90,11 +91,21 @@ describe('the display and loading options', () => {
     expect(statement.object?.definition?.name).toEqual({ 'en-US': 'Offline player test' })
   })
 
-  it('keeps fullscreen on by default and turns it off with fullscreen="off"', async () => {
-    const on = await play(FIXTURES.basic)
-    expect(content(frameWindow(on)).fullScreen).toBeTruthy()
-    const off = await play(FIXTURES.basic, { fullscreen: 'off' })
+  it('shows the fullscreen button where the content type asks for one, as H5P does, and none with fullscreen="off"', async () => {
+    const asks = await play(FIXTURES.fullscreen)
+    expect(content(frameWindow(asks)).fullScreen).toBeTruthy()
+    expect(frameDocument(asks).querySelector('.h5p-enable-fullscreen')).not.toBeNull()
+
+    // A type that asks for none gets none, and can still go fullscreen by a button of its own.
+    const plain = await play(FIXTURES.basic)
+    expect(content(frameWindow(plain)).fullScreen).toBeFalsy()
+    expect(frameDocument(plain).querySelector('.h5p-enable-fullscreen')).toBeNull()
+    expect(integration(frameWindow(plain)).fullscreenDisabled).toBeUndefined()
+
+    const off = await play(FIXTURES.fullscreen, { fullscreen: 'off' })
     expect(content(frameWindow(off)).fullScreen).toBeFalsy()
+    expect(frameDocument(off).querySelector('.h5p-enable-fullscreen')).toBeNull()
+    expect(integration(frameWindow(off)).fullscreenDisabled).toBe(true)
   })
 
   it('loads a custom stylesheet and a custom script into the frame', async () => {

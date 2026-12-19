@@ -170,6 +170,17 @@ built.push([
   })
 ])
 
+// 1f. A content type whose `library.json` asks for the fullscreen button, as Course Presentation's
+//     does: H5P shows it for such a type only, and the fixture's own type asks for none.
+built.push([
+  'fullscreen.h5p',
+  await writeArchive('fullscreen.h5p', async (writer) => {
+    const library = JSON.parse(await readFile(resolve(sourceDir, 'H5P.OfflineTest-1.0', 'library.json'), 'utf8'))
+    await writer.add('H5P.OfflineTest-1.0/library.json', new TextReader(JSON.stringify({ ...library, fullscreen: 1 })))
+    await addBaseFiles(writer, { skip: ['H5P.OfflineTest-1.0/library.json'] })
+  })
+])
+
 // 2. A large deflated entry: the Jobs worker inflates it into chunks and the virtual server
 //    serves the prefix that exists as a shorter 206.
 built.push([
