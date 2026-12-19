@@ -85,6 +85,12 @@ describe('supplying missing libraries', () => {
     expect((frameWindow(player) as unknown as { h5pOfflineExtraLoaded?: boolean }).h5pOfflineExtraLoaded).toBe(true)
   })
 
+  it('loads a sub-content type a whole package carries and only its content names, as a platform does', async () => {
+    // Trusted with no source: its own folders alone, and `h5p.json` lists the main library only.
+    const player = await play(FIXTURES.unlistedChild)
+    expect(frameWindow(player).document.querySelector('.h5p-offline-child-text')?.textContent).toBe('Named only in the content')
+  })
+
   // Paced, a host without `Range` is still sending media when its libraries arrive, and the frame
   // boots early if it may. It once did, before the bundle was attached: a 404 read as JSON.
   const pacedNoRange = (tag: string) => `${FIXTURES.needsDependencyNoRange}?throttle=131072&case=${tag}`

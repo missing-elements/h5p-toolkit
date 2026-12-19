@@ -37,6 +37,7 @@ export const GENERATED_FIXTURES = [
   'upgrade-fails.h5p',
   'upgrade-1.3.h5p',
   'newer-child.h5p',
+  'unlisted-child.h5p',
   'unversioned.h5p',
   'unversioned-pack.h5p',
   'corrupt.h5p',

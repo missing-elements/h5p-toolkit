@@ -568,6 +568,36 @@ for (const [name, minor, content] of [
   ])
 }
 
+// 6c. A whole package whose `h5p.json` names the main library alone, while its content names a
+//     sub-content type it carries: a platform lists that on save, and boots it.
+built.push([
+  'unlisted-child.h5p',
+  await writeArchive('unlisted-child.h5p', async (writer) => {
+    for (const { entryName, path } of baseFiles) {
+      if (!entryName.startsWith('H5P.OfflineTest-1.0/') || entryName.endsWith('/library.json')) continue
+      await writer.add(entryName.replace('H5P.OfflineTest-1.0/', 'H5P.OfflineTest-1.2/'), new Uint8ArrayReader(new Uint8Array(await readFile(path))))
+    }
+    await writer.add('H5P.OfflineTest-1.2/library.json', new TextReader(JSON.stringify({ ...offlineTestLibrary, minorVersion: 2 })))
+    for (const { entryName, path } of upgradeLibFiles) {
+      await writer.add(entryName, new Uint8ArrayReader(new Uint8Array(await readFile(path))))
+    }
+    await writer.add(
+      'h5p.json',
+      new TextReader(
+        JSON.stringify({
+          title: 'A sub-content type named only in the content',
+          language: 'en',
+          mainLibrary: 'H5P.OfflineTest',
+          embedTypes: ['div'],
+          license: 'U',
+          preloadedDependencies: [{ machineName: 'H5P.OfflineTest', majorVersion: 1, minorVersion: 2 }]
+        })
+      )
+    )
+    await writer.add('content/content.json', new TextReader(JSON.stringify({ message: 'Written for 1.2', child: offlineChild('1.1', 'Named only in the content') })))
+  })
+])
+
 // 7. Library folders with no version suffix, the way older packages are built. Each library is
 //    looked for under the versioned name first and under the bare one after the 404.
 built.push([

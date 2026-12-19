@@ -77,6 +77,8 @@ export const FIXTURES = {
   writtenFor13: '/fixtures/upgrade-1.3.h5p',
   /** Written for 1.2, the version served, with sub-content at 1.2, a minor ahead of every source here. */
   newerChild: '/fixtures/newer-child.h5p',
+  /** A whole package whose `h5p.json` lists the main library alone; its content names a child type it carries. */
+  unlistedChild: '/fixtures/unlisted-child.h5p',
   /** Library folders with no version suffix, the shape older packages use. */
   unversioned: '/fixtures/unversioned.h5p',
   unversionedPack: '/fixtures/unversioned-pack.h5p'

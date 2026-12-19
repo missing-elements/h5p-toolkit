@@ -455,7 +455,7 @@ class VirtualServer {
     // once the archive is whole, as in `serveEntry`.
     let reader = await this.refresh(load, await this.reader(load))
     this.booted.add(reader)
-    const manifest = reader.hasFallbacks ? await reader.mergedManifest() : reader.manifest
+    const manifest = await reader.bootManifest()
     // A download that stops moving is a stall, answered with a retry as an entry's is, and not a
     // library the package lacks: a lookup that found one ends the walk's waiting.
     let stalled: string | undefined

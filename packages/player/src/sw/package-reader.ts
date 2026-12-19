@@ -675,6 +675,25 @@ export class PackageReader {
     return { ...this.manifest, preloadedDependencies: [...kept.values()] }
   }
 
+  /**
+   * The manifest the frame boots from: merged with what is attached, or the package's own with the
+   * sub-content libraries its content names and it carries, as a platform lists them on save.
+   */
+  async bootManifest(): Promise<PackageManifest> {
+    if (this.hasFallbacks) return this.mergedManifest()
+    const own = this.manifest.preloadedDependencies ?? []
+    const names = this.entryNames()
+    const available = this.availableLibraries()
+    const listed = new Set(own.map(({ machineName }) => machineName))
+    const added: LibraryDependency[] = []
+    for (const dependency of await this.contentLibraries()) {
+      if (listed.has(dependency.machineName) || reachableFolder(dependency, names, available, this.downgrades) === undefined) continue
+      listed.add(dependency.machineName)
+      added.push(dependency)
+    }
+    return added.length > 0 ? { ...this.manifest, preloadedDependencies: [...own, ...added] } : this.manifest
+  }
+
   private contentJson: Promise<unknown> | null = null
 
   /**
