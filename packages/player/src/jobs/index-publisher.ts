@@ -10,7 +10,7 @@ export class IndexPublisher {
   private refused = false
 
   constructor(
-    private readonly scanner: { snapshot(): ForwardIndexSnapshot; finish(): void },
+    private readonly scanner: { snapshot(storedTo?: number): ForwardIndexSnapshot; finish(): void },
     private readonly write: (snapshot: ForwardIndexSnapshot) => Promise<void>
   ) {}
 
@@ -18,9 +18,11 @@ export class IndexPublisher {
    * Stores what the scanner has found, when it is more than was stored; `final` stores it anyway.
    * Serialised so an older snapshot cannot land last; a refused write costs an early boot only.
    */
-  publish(final: boolean): Promise<void> {
+  publish(final: boolean, storedTo?: number): Promise<void> {
     if (final) this.scanner.finish()
-    const snapshot = this.scanner.snapshot()
+    // Up to what the store holds: the scan has seen the whole chunk in hand, the store part of it,
+    // and the worker serves a named entry without asking the watermark.
+    const snapshot = this.scanner.snapshot(final ? undefined : storedTo)
     if (!final && snapshot.entries.length === this.published) return this.chain
     this.published = snapshot.entries.length
     // Caught on each link: a rejected one would skip the rest and fail the download at the end.
@@ -35,10 +37,10 @@ export class IndexPublisher {
   }
 
   /**
-   * Sends a progress report once the snapshot of what has arrived is stored, or refused. With
-   * nothing new to store it waits for the writes under way, so reports keep their order.
+   * Sends a progress report once the snapshot of what is stored, `storedTo` bytes, is written or
+   * refused. With nothing new to write it waits for the writes under way, so reports keep their order.
    */
-  report(send: () => void): void {
-    void this.publish(false).then(send)
+  report(storedTo: number, send: () => void): void {
+    void this.publish(false, storedTo).then(send)
   }
 }

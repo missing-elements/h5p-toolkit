@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filePkgId, remotePkgId } from '../../src/shared/pkg-id'
+import { filePkgId, remotePkgId, stateIdOf } from '../../src/shared/pkg-id'
 
 describe('remotePkgId', () => {
   it('is stable for the same URL, so a cached package is found again', async () => {
@@ -41,5 +41,19 @@ describe('filePkgId', () => {
 
   it('does not collide with a URL that hashes the same strings', async () => {
     expect(await filePkgId(file)).not.toBe(await remotePkgId('course.h5p'))
+  })
+})
+
+describe('stateIdOf', () => {
+  it('is the same whatever validator the host sends, so a redeploy keeps the saved state', async () => {
+    const url = 'https://host.example/course.h5p'
+    const state = await stateIdOf(url)
+
+    expect(state).toMatch(/^[0-9a-f]{32}$/)
+    expect(await remotePkgId(url, '"6b1a7f33-38d0"')).not.toBe(state)
+    expect(await remotePkgId(url, '"6b2c0e11-38d0"')).not.toBe(state)
+    // A host with no validator: the package id is the address already.
+    expect(await remotePkgId(url)).toBe(state)
+    expect(await stateIdOf('https://host.example/other.h5p')).not.toBe(state)
   })
 })

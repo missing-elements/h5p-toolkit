@@ -14,6 +14,21 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   the tab that owned it; a long window would leave the entry unserved until it expired. The real
   deduplication is the Jobs worker's in-flight map plus a Web Lock. `waitForWatermark` re-asks
   when the watermark has not moved for `COLD_ENTRY_WAIT_MS`.
+- **An extraction left part-way is asked for again at once.** A job that went with its tab leaves a
+  watermark part-way and nobody writing; a request that found bytes there asked nobody, and its
+  body waited out the stall at the watermark before `waitForWatermark` did. So `serveChunked` asks
+  when the entry is unfinished and no lock of its name is held or waited for (`lockWanted`),
+  whether or not anything of it is stored: the job's key is its lock's name, so a job that lives,
+  in this tab or another, is left alone, and this tab's queue is not held behind another tab's
+  extraction. The worker drops a request made
+  within `JOB_REQUEST_DEDUPE_MS` of the one it last sent for the same job, so that a media
+  element's burst of ranges is one message. That drops a request just as well when the job it
+  repeats has died since. So `requestJob` keeps the last request it dropped and makes it when the
+  two seconds are over, if no job lives then and the entry is neither whole nor failed (`owedJob`:
+  a failure has its own back-off), holding the event open meanwhile. A range outside the entry is
+  refused before any of it, as that answer needs no job. `large-media.test.ts` writes the state by
+  hand, a first chunk and no job, and plays the package: whether the job is asked for at once does
+  not depend on a job's speed. Another tab's job is a lock the test holds.
 
 - **The chunk writer's `abort` publishes nothing.** Everything that reached the store is already
   recorded by the `publish` that followed its write; bytes still in the partial buffer were never
@@ -69,6 +84,14 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   an extraction, because an entry the forward index named lies whole below the watermark of an
   archive still downloading. `tests/browser/jobs-worker.test.ts` builds the locations the way
   the server does, through `locationOf`.
+- **The forward index names only what the store holds.** The scan sees each network chunk whole
+  before the writer stores it, and a chunk that crosses a chunk boundary is stored in two parts,
+  with a progress report between them: a snapshot taken there named entries whose last bytes were
+  still in the writer's buffer, and the server, which reads a named entry without asking the
+  watermark, read them short. So a report carries the stored offset, and `snapshot(storedTo)`
+  cuts to the entries whole below it, neither done nor stopped while it holds any back.
+  `index-publisher.test.ts` runs the real scanner and writer over an archive with small entries
+  across the boundary.
 - **Bulk fetches are `cache: 'no-store'`.** The chunk store is the cache; a second copy in the
   browser's HTTP cache doubled the storage for nothing.
 - **Eviction empties a cache before it deletes it.** In Chromium `caches.delete()` frees nothing
@@ -96,7 +119,11 @@ Where extracted bytes are kept and how they are written: the chunk store and its
   until the next attempt the partial chunks only hold space the rest of the package may need.
   `waitForWatermark` returns on a recorded failure, so a request gets its 507 (quota) or 500 at
   once instead of after the 15 s stall; after `FAILURE_BACKOFF_MS` the record is cleared and the
-  entry tried again, because the space may have come back.
+  entry tried again, because the space may have come back. The record is written before the job
+  lets go of the entry's lock: written after, it could land on another tab's new attempt, and a
+  request that read the entry before it asked for a job that cleared it. And `extractEntry` lets a
+  failure younger than `FAILURE_BACKOFF_MS` stand, as the server clears an aged one before it asks
+  (`jobs-worker.test.ts`).
 - **Bookkeeping never takes a request down.** An origin filled to the last byte refuses a
   hundred-byte write as readily as a chunk: `setMeta` therefore goes through the same eviction
   as the chunks (tiny is not exempt), `touchPackage` and the `status` update are

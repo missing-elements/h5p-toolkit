@@ -105,20 +105,50 @@ What reaches the host from the content: statements and the build they name, `fin
   element handed that document, not by `event.source`: the last save is posted as the document
   unloads, and by the time the element handles it the sender is gone and `source` is null.
   `clearUserData()` withdraws the token, so the document still running, and that last save, sent
-  when the next load replaces it, cannot bring back what the host just cleared. Rows are stamped
+  when the next load replaces it, cannot bring back what the host just cleared; a clear that comes
+  while the element looks the state up leaves the answer empty and its token unheld. Rows are stamped
   with the build's `revision`; on a host without `Range` the frame boots before the index can say,
   so such a row is written with `null` and stamped once the index answers (`adoptRevision`), and
-  while the build is unknown a saved state is handed over unchecked, since the package id already
-  separates builds on any host that sends a validator. The mode is read once per load
+  while the build is unknown a saved state is handed over unchecked only when the same package id
+  saved it, which separates builds on any host that sends a validator. The mode is read once per load
   (`loadResumeMode`) and again latched with the frame's save session (`userDataMode`): `resume`
   takes effect on the next load, since reading it live let a host that switched it mid-lesson drop
   the running frame's next save, or leave an early save on a host without `Range` unstamped.
   `save-interval` is the `saveFreq` the frame is handed, ten seconds by default, read once per load
   the same way; the CMS plugins default to thirty and make it a setting. `resume.test.ts` drives
   all of it through the fixture content type, which counts presses of Complete.
+  **On the device, the state is kept under the package's address, not its id.** The package id folds in the
+  host's validator where the host sends one, so that a republished archive does not meet the old
+  one's chunks (from a host that sends none, the id is the address alone, and a republished archive
+  can), and a redeploy changes the validator of a file it did not change: GitHub Pages makes its `ETag` from
+  the deploy's time (`"<time>-<size>"`), so every deploy of a site gave every package a new id and
+  dropped every learner's state with no word. The bytes must be fetched again, as nothing says
+  they are the same before they are read; the state need not go. So a row is kept under
+  `stateIdOf(url)`, the id the address has with no validator, with the package id that saved it
+  beside it (`build`), and `offered` decides what a load is handed: a row of the same `revision`
+  whichever id saved it, a row of another revision as `null` (H5P's own "content has changed"),
+  and with no revision to compare, a row of the same package id only; the rest is kept back,
+  neither offered nor called stale. Rows from before this sit under package ids, and a load moves
+  them to the address (`adoptOlder`), all at once, since one value saved again there would hide
+  the rest: from its own id, then from the ids the worker lists for the address (`earlier` on the
+  `register` answer), the last played first, as the deploy that brings this release changes the
+  validator too. `clearUserData()` clears under those ids as well, whatever `resume` is, and a row
+  a load finds under one after a clear (the worker had not named it yet) is dropped, not moved.
+  A load that is handed the state takes the address (`holdAddress`), unless the element has moved
+  on from it meanwhile: a row there names its package id and revision, and a save or a delete from a document of other content, a tab left open on what
+  a redeploy replaced, is dropped in the same transaction, since it would put a state the next load
+  calls changed over the one the build there now saved. The same content under another id saves as
+  before, the last save winning; with no revision to compare, only the holder's own id does; and the
+  host hears `userdata` either way. One edge stays as it was: on a host without `Range` the frame can boot
+  before the revision is known, and after a redeploy there the state is then kept back and the
+  content starts over. A picked file has no address, and its state stays under its id. `resume.test.ts`
+  plays from a host whose validators a test changes, with the same bytes and with others.
   **The content's id is the same on every load of a package** (#127), as a site's row number is: a
-  number made from the package's id, twelve of its hex digits (`contentIdOf` in the boot script),
-  so that it names what the saved state is kept under. Content types keep places by it:
+  number made from twelve hex digits (`contentIdOf` in the boot script) of what the saved state is
+  kept under, which the element names in the frame's URL (`state=`) where it is not the package's
+  own id; a boot script or an element older than the other makes it from the package id, as both
+  did before. It stays when the package at the address changes, as a site's row number does when
+  its content is edited: what a content type keeps by it outside the saved state is found again. Content types keep places by it:
   Interactive Book stores its chapter under it, in its state and in the page's address
   (`urlFragments`, `h5pbookid`), and takes it back only when the id matches; Cornell Notes keeps a
   copy of its notes in `localStorage` under it, read only for a number (`typeof … === 'number'`,

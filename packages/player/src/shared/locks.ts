@@ -30,3 +30,19 @@ export async function busyPackages(): Promise<Set<string>> {
   }
   return busy
 }
+
+/**
+ * Whether a lock of this name is held or waited for, in any tab. A job's key is its lock's name,
+ * so for an entry this is whether a job for it lives; a platform that cannot say has none.
+ */
+export async function lockWanted(name: string): Promise<boolean> {
+  const locks = typeof navigator === 'undefined' ? undefined : (navigator as { locks?: LockManager }).locks
+  if (!locks?.query) return false
+
+  try {
+    const { held = [], pending = [] } = await locks.query()
+    return [...held, ...pending].some((lock) => lock.name === name)
+  } catch {
+    return false
+  }
+}

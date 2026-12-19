@@ -35,6 +35,8 @@ export const FIXTURES = {
    * and paces the body, so a transfer is still under way when it begins.
    */
   stalling: '/stalling/segmented.h5p?rate=2097152',
+  /** `basic.h5p` from a host whose validators change with `/redeployed/__deploy?n=`, as a redeploy's do. */
+  redeployed: '/redeployed/basic.h5p',
   /** A genuine 404. The dev server answers a missing `/fixtures/…` with its HTML fallback. */
   missing: '/no-range/missing.h5p',
   /** A URL that answers 200 with a page instead of an archive — a login wall, in the wild. */

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { ARCHIVE_ENTRY, CHUNK_SIZE, INPUT_LIVENESS_MS, WARM_ENTRY } from '../shared/constants.js'
+import { ARCHIVE_ENTRY, CHUNK_SIZE, FAILURE_BACKOFF_MS, INPUT_LIVENESS_MS, WARM_ENTRY } from '../shared/constants.js'
 import { ChunkStore, QuotaError, announceQueued, announceRunning, isQuotaError, type ChunkMeta } from '../shared/chunk-store.js'
 import { installEvictionPolicy } from '../shared/eviction.js'
 import { LocalHeaderScanner } from '../shared/forward-index.js'
@@ -155,20 +155,27 @@ async function run(message: Exclude<ToJobsMessage, { type: 'abort' }>): Promise<
     // Shared across tabs: whoever gets the lock does the work, the others wait and then find the
     // watermark already where they need it.
     await navigator.locks.request(key, { signal: controller.signal }, async () => {
-      if (message.type === 'download') {
-        await downloadArchive(message.pkgId, message.source, controller.signal, false, message.sha256)
-      } else if (message.type === 'warm') {
-        await warmJob(message.pkgId, message.source, message.spans, controller.signal)
-      } else {
-        await extractEntry(message.pkgId, message.entry, message.location, message.source, controller.signal)
+      try {
+        if (message.type === 'download') {
+          await downloadArchive(message.pkgId, message.source, controller.signal, false, message.sha256)
+        } else if (message.type === 'warm') {
+          await warmJob(message.pkgId, message.source, message.spans, controller.signal)
+        } else {
+          await extractEntry(message.pkgId, message.entry, message.location, message.source, controller.signal)
+        }
+      } catch (error) {
+        // Recorded under the lock: a job that takes it next, in any tab, finds the failure and not
+        // a bare entry. A warm that could not even start is not a failed entry.
+        if (entry && entry !== WARM_ENTRY && !controller.signal.aborted && !(error instanceof StandingFailure)) {
+          await recordFailure(message.pkgId, entry, codeFor(error), error instanceof Error ? error.message : String(error))
+        }
+        throw error
       }
     })
   } catch (error) {
     if (controller.signal.aborted) return
     const code = codeFor(error)
     const text = error instanceof Error ? error.message : String(error)
-    // A warm that could not even start is not a failed entry; nothing waits on its record.
-    if (entry && entry !== WARM_ENTRY) await recordFailure(message.pkgId, entry, code, text)
     send({ type: 'failed', pkgId: message.pkgId, entry, code, message: text })
   } finally {
     // Only its own entry: an abort may already have handed the key to a successor.
@@ -282,7 +289,7 @@ async function downloadArchive(
         entry: ARCHIVE_ENTRY,
         totalSize,
         startOffset,
-        onProgress: (loaded) => index.report(() => send({ type: 'progress', pkgId, loaded, total: totalSize }))
+        onProgress: (loaded) => index.report(loaded, () => send({ type: 'progress', pkgId, loaded, total: totalSize }))
       }),
       { signal }
     )
@@ -381,6 +388,9 @@ async function extractEntry(
     send({ type: 'done', pkgId, entry: entryName })
     return
   }
+  // A failure the server has not cleared is young: asked by a request that read the entry before
+  // the failure was written. It stands until it has aged, as the server would have answered.
+  if (existing?.error && Date.now() - existing.error.at < FAILURE_BACKOFF_MS) throw new StandingFailure(existing.error.code, existing.error.message)
 
   if (location.method !== STORED && location.method !== DEFLATE) {
     throw new PlayerError('bad-archive', `${entryName} is compressed with a method this player cannot extract`)
@@ -459,6 +469,9 @@ async function recordFailure(pkgId: string, entry: string, code: ErrorCode, mess
     // A store that cannot even take the note leaves the request to the stall path.
   }
 }
+
+/** An extraction refused for a failure already recorded: told again, not recorded again. */
+class StandingFailure extends PlayerError {}
 
 function codeFor(error: unknown): ErrorCode {
   if (error instanceof PlayerError) return error.code

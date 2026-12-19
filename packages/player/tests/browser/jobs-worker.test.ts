@@ -1,7 +1,8 @@
-import { FIXTURES } from './utils'
+import { FIXTURES, waitFor } from './utils'
 import { afterAll, describe, expect, it } from 'vitest'
 import jobsWorkerSource from 'virtual:h5p-jobs-worker'
 import { ChunkStore, cacheNameFor } from '../../src/shared/chunk-store'
+import { packageLockName } from '../../src/shared/locks'
 import type { EntryLocation, FromJobsMessage, SourceDescriptor, ToJobsMessage } from '../../src/shared/protocol'
 import { openSource } from '../../src/shared/source'
 import { PackageReader, locationOf } from '../../src/sw/package-reader'
@@ -150,6 +151,57 @@ describe('the Jobs worker', () => {
       const store = new ChunkStore(pkgId)
       expect(await store.getMeta(big)).toMatchObject({ available: 0, complete: false, error: { code: 'bad-archive' } })
       expect(await store.getChunk(big, 0)).toBeUndefined()
+    } finally {
+      jobs.dispose()
+      await caches.delete(cacheNameFor(pkgId))
+    }
+  })
+
+  it('records a failed extraction before it lets go of the entry, so the job that takes it next finds the failure', { timeout: 30_000 }, async () => {
+    const pkgId = 'jobs-worker-failure-under-lock-test'
+    await caches.delete(cacheNameFor(pkgId))
+    const packaged = await rangeSource(FIXTURES.largeDeflated)
+    const big = 'content/media/big.bin'
+    const { [big]: location } = await locate(pkgId, packaged, [big])
+    const name = packageLockName(pkgId, big)
+    const queued = async () => ((await navigator.locks.query()).pending ?? []).some((lock) => lock.name === name)
+    const jobs = spawn()
+    let open = () => {}
+    try {
+      // Held here first, so the job queues for the entry, and what takes it after the job is known.
+      const held = navigator.locks.request(name, () => new Promise<void>((resolve) => (open = resolve)))
+      jobs.post({ type: 'extract', pkgId, entry: big, location: { ...location, size: 1024 * 1024 }, source: packaged })
+      await waitFor(queued)
+      const next = navigator.locks.request(name, () => new ChunkStore(pkgId).getMeta(big))
+      open()
+      await held
+
+      // As another tab's job would: the failure is there the moment the lock is, not a moment later.
+      expect(await next).toMatchObject({ error: { code: 'bad-archive' } })
+    } finally {
+      open()
+      jobs.dispose()
+      await caches.delete(cacheNameFor(pkgId))
+    }
+  })
+
+  it('leaves a fresh failure to its back-off, though its extraction is asked for again at once', { timeout: 30_000 }, async () => {
+    const pkgId = 'jobs-worker-fresh-failure-test'
+    await caches.delete(cacheNameFor(pkgId))
+    const packaged = await rangeSource(FIXTURES.largeDeflated)
+    const big = 'content/media/big.bin'
+    const { [big]: location } = await locate(pkgId, packaged, [big])
+    const store = new ChunkStore(pkgId)
+    const failure = { code: 'quota', message: 'Not enough storage for this file.', at: Date.now() } as const
+    await store.setMeta(big, { size: location.size, available: 0, complete: false, error: failure })
+    const jobs = spawn()
+    try {
+      // A request that read the entry before the failure was written, and found no job on it.
+      const ended = jobs.next((message) => message.pkgId === pkgId && message.type !== 'progress')
+      jobs.post({ type: 'extract', pkgId, entry: big, location, source: packaged })
+
+      expect(await ended).toMatchObject({ type: 'failed', entry: big, code: 'quota', message: failure.message })
+      expect(await store.getMeta(big)).toMatchObject({ available: 0, complete: false, error: failure })
     } finally {
       jobs.dispose()
       await caches.delete(cacheNameFor(pkgId))

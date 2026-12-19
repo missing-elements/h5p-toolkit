@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PackageReader } from '../../src/sw/package-reader'
+import { PlayerError } from '../../src/shared/protocol'
+import type { SourceHandle } from '../../src/shared/source'
 import { manifest, memoryHandle, zipOf } from './helpers/archives'
 
 describe('PackageReader.dataRange', () => {
@@ -161,5 +163,53 @@ describe('PackageReader.title', () => {
     expect((await open('{"mainLibrary":"H5P.A"}')).title).toBeUndefined()
     expect((await open('{"title":42,"mainLibrary":"H5P.A"}')).title).toBeUndefined()
     expect((await open('{"title":{"en":"x"},"mainLibrary":"H5P.A"}')).title).toBeUndefined()
+  })
+})
+
+describe('PackageReader.open, on a source that cannot be read', () => {
+  const archive = () =>
+    zipOf({
+      'h5p.json': manifest('H5P.A', [['H5P.A', 1, 0]]),
+      'H5P.A-1.0/library.json': '{}',
+      'content/content.json': '{}'
+    })
+  const refused = () => new PlayerError('network', 'Range request failed with 403')
+
+  it('says the network failed when the index could not be fetched, not that the archive is bad', async () => {
+    const { handle } = memoryHandle(await archive())
+    const failing: SourceHandle = { ...handle, read: () => Promise.reject(refused()) }
+
+    await expect(PackageReader.open('pkg', failing)).rejects.toMatchObject({
+      code: 'network',
+      message: 'Range request failed with 403'
+    })
+  })
+
+  it('says the network failed when h5p.json could not be fetched', async () => {
+    const { handle } = memoryHandle(await archive())
+    // The index is read; an entry's data is streamed, and h5p.json is the first one wanted.
+    const failing: SourceHandle = { ...handle, stream: () => Promise.reject(refused()) }
+
+    await expect(PackageReader.open('pkg', failing)).rejects.toMatchObject({
+      code: 'network',
+      message: 'Range request failed with 403'
+    })
+  })
+
+  it('keeps the message of a refusal made under it, as one of an index too large to read', async () => {
+    const { handle } = memoryHandle(await archive())
+    const said = "The archive's index is 33554432 bytes, and the player reads one of at most 16777216"
+    const refusing: SourceHandle = { ...handle, read: () => Promise.reject(new PlayerError('bad-archive', said)) }
+
+    await expect(PackageReader.open('pkg', refusing)).rejects.toMatchObject({ code: 'bad-archive', message: said })
+  })
+
+  it('still calls bytes that are not a zip a bad archive', async () => {
+    const { handle } = memoryHandle(new Uint8Array(4096))
+
+    await expect(PackageReader.open('pkg', handle)).rejects.toMatchObject({
+      code: 'bad-archive',
+      message: 'Could not read the archive index'
+    })
   })
 })

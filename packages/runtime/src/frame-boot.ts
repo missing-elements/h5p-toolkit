@@ -211,11 +211,17 @@ var contentIdOf = function (pkgId: string): number {
 };
 
 /**
+ * What the element keeps the saved state under, where that is not the package's id: its address,
+ * which a redeploy leaves alone. In the URL, as `resume` is, so an older element boots as before.
+ */
+var stateId = /[?&]state=([0-9a-f]{32})(?:&|$)/.exec(location.search);
+
+/**
  * The core's settings for this content, as a site's plugin writes them. `url` is the package's
  * root: the core adds `/content/<id>` only without a `contentUrl`, which `getContentPath` uses.
  */
 var integrationFor = function (load: LibraryLoad, jsonContent: string, preload: UserDataPreload | null): Integration {
-  var contentId = contentIdOf(config.pkgId);
+  var contentId = contentIdOf(stateId ? stateId[1] : config.pkgId);
   var base = config.h5pJsonPath;
   var file = function (path: string) { return base + '/' + path; };
   var content: IntegrationContent & Record<string, unknown> = {

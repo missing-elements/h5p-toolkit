@@ -356,10 +356,10 @@ export class PlayerError extends Error {
 export type ToWorkerMessage =
   | { type: 'ping' }
   /**
-   * `view`: the load's key, under which the worker keeps the record's settings for this load
-   * alone. A worker that knows it answers `ack` with `views`; one that does not ignores it.
+   * `view`: the load's key, for settings of this load alone; a worker that knows it answers `views`.
+   * `earlier`: asks for the other ids the list has for the address, as redeploys leave them.
    */
-  | { type: 'register'; record: PackageRecord; view?: string }
+  | { type: 'register'; record: PackageRecord; view?: string; earlier?: true }
   /**
    * `deep`: also follow each library's dependencies, as the runtime will, and refuse what none
    * provides. `pack`: the library pack is a source; the reply carries a `plan` if it has parts.
@@ -458,10 +458,10 @@ export type WorkerReply =
       downgraded?: DowngradedLibrary[]
     }
   /**
-   * `views`: the register named a load key and the worker kept the settings under it.
-   * `unreadable`: the worker cannot read the `File` it was handed, so the page stores it (#309).
+   * `views`: the settings were kept under the load's key. `earlier`: the address's other ids, last
+   * played first. `unreadable`: the worker cannot read the `File`, so the page stores it (#309).
    */
-  | { ok: true; type: 'ack'; views?: true; unreadable?: true }
+  | { ok: true; type: 'ack'; views?: true; unreadable?: true; earlier?: string[] }
   | { ok: true; type: 'downloaded-libraries'; pkgId: string | null }
   | { ok: false; code: ErrorCode; message: string; missingLibraries?: MissingLibraries }
 

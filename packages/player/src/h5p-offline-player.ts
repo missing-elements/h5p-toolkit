@@ -48,12 +48,12 @@ import {
   type WorkerReply
 } from './shared/protocol.js'
 import { packageLockName } from './shared/locks.js'
-import { filePkgId, loadKey, partPkgId, randomHex, remotePkgId } from './shared/pkg-id.js'
+import { filePkgId, loadKey, partPkgId, randomHex, remotePkgId, stateIdOf } from './shared/pkg-id.js'
 import { platformOf, withProvenance } from './shared/revision.js'
 import { probeSource } from './shared/source.js'
 import { themeColor } from './shared/theme.js'
 import { loadSegment, routesFor, type LoadRef, type Routes } from './sw/routes.js'
-import { adoptRevision, clearUserData, readUserData, removeUserData, writeUserData } from './user-data-store.js'
+import { adoptOlder, adoptRevision, clearUserData, holdAddress, offered, readUserData, removeUserData, writeUserData } from './user-data-store.js'
 
 /**
  * `<h5p-player>` plays a package and nothing else: the URL field, picker and progress belong to the
@@ -301,7 +301,16 @@ export class H5PPlayerElement extends HTMLElement {
    * The package played before this load, and its revision: a statement the old document sent as it
    * left arrives while `internalPkgId` is null, and is stamped with its own build.
    */
-  private previousStamp: { pkgId: string; revision: string | null } | null = null
+  private previousStamp: { pkgId: string; stateId: string; revision: string | null; earlier: string[] } | null = null
+  /**
+   * What the saved state is kept under: the package's address, without the validators a redeploy
+   * changes (`stateIdOf`). The package's own id for a picked file, which has no address.
+   */
+  private internalStateId: string | null = null
+  /** The other package ids the worker lists for this load's address, where an older release kept state. */
+  private earlierIds: string[] = []
+  /** The last `clearUserData()`: an older row found for that address later was saved before it. */
+  private cleared: { stateId: string; at: number } | null = null
   /** Large deflated entries, in archive order, waiting to be pulled before the content asks. */
   private prefetchQueue: PrefetchEntry[] = []
   /** What the host handed in for the next load under `resume="host"`. */
@@ -423,9 +432,15 @@ export class H5PPlayerElement extends HTMLElement {
    */
   async clearUserData(): Promise<void> {
     const pkgId = this.internalPkgId ?? this.previousStamp?.pkgId
+    const stateId = this.internalStateId ?? this.previousStamp?.stateId
+    const earlier = this.internalPkgId ? this.earlierIds : (this.previousStamp?.earlier ?? [])
     this.userDataSession = null
     this.userDataMode = 'off'
-    if (pkgId) await clearUserData(pkgId)
+    if (!pkgId || !stateId) return
+    // The load may not know yet which ids the address had: what it then finds under them stays behind.
+    this.cleared = { stateId, at: Date.now() }
+    // Rows from before the state was kept by address sit under package ids, this one's and earlier deploys'.
+    for (const under of new Set([stateId, pkgId, ...earlier])) await clearUserData(under)
   }
 
   /** A `File` from a picker. Setting it loads, and takes precedence over `src`. */
@@ -608,8 +623,12 @@ export class H5PPlayerElement extends HTMLElement {
 
   /** No package loaded here any more; what it was is kept only to stamp its stragglers. */
   private forgetPackage(): void {
-    if (this.internalPkgId) this.previousStamp = { pkgId: this.internalPkgId, revision: this.internalRevision }
+    if (this.internalPkgId) {
+      this.previousStamp = { pkgId: this.internalPkgId, stateId: this.internalStateId ?? this.internalPkgId, revision: this.internalRevision, earlier: this.earlierIds }
+    }
     this.internalPkgId = null
+    this.internalStateId = null
+    this.earlierIds = []
     this.internalRevision = null
     this.internalMetadata = null
     this.internalLibraryBundle = null
@@ -636,17 +655,23 @@ export class H5PPlayerElement extends HTMLElement {
       this.setState('probing')
 
       const routes = step(await this.ensureWorker())
-      const { descriptor, pkgId } = step(await this.resolveSource(signal))
+      const { descriptor, pkgId, stateId } = step(await this.resolveSource(signal))
 
       this.currentSource = descriptor
       this.internalPkgId = pkgId
+      this.internalStateId = stateId
       this.holdPackage(pkgId, signal)
 
       // Under a key of this load's own: another player on the origin may show the same package with
       // other settings, and the row is shared. An older worker keeps the row's alone.
       const view = loadKey()
-      const registered = step(await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view }))
+      // Asked whatever `resume` is: `clearUserData()` forgets what sits under those ids too.
+      const earlier = stateId !== pkgId
+      const registered = step(await this.send({ type: 'register', record: this.recordFor(pkgId, descriptor), view, ...(earlier && { earlier }) }))
       const load: LoadRef = registered.ok && registered.type === 'ack' && registered.views ? { pkgId, view } : { pkgId }
+      this.earlierIds = (registered.ok && registered.type === 'ack' && registered.earlier) || []
+      // A clear that came before the worker named them reaches them now, whatever `resume` is.
+      if (this.cleared?.stateId === stateId) adoptOlder(stateId, this.earlierIds, this.cleared.at).catch(() => {})
 
       if (descriptor.type === 'file' && this.currentFile) {
         const handed = step(await this.send({ type: 'file', pkgId, file: this.currentFile }))
@@ -658,9 +683,9 @@ export class H5PPlayerElement extends HTMLElement {
         }
       }
 
-      // `?resume=1` and `?user=1` make the frame's boot script ask for the saved state and the
-      // learner before the runtime starts. In the URL, not the document, so mixed versions cope.
-      const flags = [this.loadResumeMode === 'off' ? '' : 'resume=1', this.userValue ? 'user=1' : ''].filter(Boolean)
+      // `?resume=1` and `?user=1` make the boot script ask for the state and the learner first, and
+      // `state=` names what the content's id is made from. In the URL, so mixed versions cope.
+      const flags = [this.loadResumeMode === 'off' ? '' : 'resume=1', this.userValue ? 'user=1' : '', stateId === pkgId ? '' : `state=${stateId}`].filter(Boolean)
       const frameUrl = `${routes.frame}${loadSegment(load)}${flags.length ? `?${flags.join('&')}` : ''}`
       let indexed: IndexResult
 
@@ -693,7 +718,7 @@ export class H5PPlayerElement extends HTMLElement {
       // A state saved before this answer (frame booted early without `Range`) is stamped with the
       // build now, so the next load can check it. If the stamp fails, the load stays up.
       if (this.loadResumeMode === 'device' && this.internalRevision) {
-        adoptRevision(pkgId, this.internalRevision).catch(() => {})
+        adoptRevision(stateId, pkgId, this.internalRevision).catch(() => {})
       }
 
       this.prefetchQueue = [...indexed.prefetch]
@@ -1066,7 +1091,7 @@ export class H5PPlayerElement extends HTMLElement {
 
   private async resolveSource(
     signal: AbortSignal
-  ): Promise<{ descriptor: SourceDescriptor; pkgId: string }> {
+  ): Promise<{ descriptor: SourceDescriptor; pkgId: string; stateId: string }> {
     if (this.currentFile) {
       const file = this.currentFile
       const descriptor: SourceDescriptor = {
@@ -1075,7 +1100,8 @@ export class H5PPlayerElement extends HTMLElement {
         size: file.size,
         lastModified: file.lastModified
       }
-      return { descriptor, pkgId: await filePkgId(file) }
+      const pkgId = await filePkgId(file)
+      return { descriptor, pkgId, stateId: pkgId }
     }
 
     const src = this.src
@@ -1083,7 +1109,7 @@ export class H5PPlayerElement extends HTMLElement {
 
     const url = new URL(src, location.href).href
     const descriptor = await probeSource(url, signal, { code: this.trusted })
-    return { descriptor, pkgId: await remotePkgId(url, descriptor.validator) }
+    return { descriptor, pkgId: await remotePkgId(url, descriptor.validator), stateId: await stateIdOf(url) }
   }
 
   private recordFor(pkgId: string, source: SourceDescriptor): PackageRecord {
@@ -1515,9 +1541,10 @@ export class H5PPlayerElement extends HTMLElement {
 
   /* ---------------------------------------------------------------- messages in */
 
-  private onWindowMessage = (event: MessageEvent<FromFrameMessage | H5PResizerMessage>): void => {
-    const data = event.data
-    if (!data) return
+  private onWindowMessage = (event: MessageEvent<unknown>): void => {
+    // A page posts strings to itself too (a bundler's hot reload does), and `in` throws on one.
+    if (typeof event.data !== 'object' || event.data === null) return
+    const data = event.data as FromFrameMessage | H5PResizerMessage
     // The frame is same-origin by construction; anything else claiming to be it is not it.
     if (event.origin !== location.origin) return
 
@@ -1603,6 +1630,7 @@ export class H5PPlayerElement extends HTMLElement {
    */
   private async answerUserData(pkgId: string): Promise<void> {
     const mode = this.loadResumeMode
+    const cleared = this.cleared
     let entries: UserDataEntry[] = []
     if (mode === 'host') {
       entries = (this.hostUserData ?? []).map(({ dataType, subContentId, data }) => ({
@@ -1611,24 +1639,31 @@ export class H5PPlayerElement extends HTMLElement {
         data: data === null ? null : String(data)
       }))
     } else if (mode === 'device') {
+      const stateId = this.internalStateId ?? pkgId
       let rows: Awaited<ReturnType<typeof readUserData>> = []
       try {
-        rows = await readUserData(pkgId)
+        // Saved before the state was kept by address: under a package id, this build's or a deploy's before.
+        const since = this.cleared?.stateId === stateId ? this.cleared.at : 0
+        if (stateId !== pkgId) await adoptOlder(stateId, [pkgId, ...this.earlierIds], since)
+        if (pkgId !== this.internalPkgId) return
+        // From here the address is this build's: a tab left on other content cannot save over it.
+        await holdAddress(stateId, { build: pkgId, revision: this.internalRevision })
+        rows = await readUserData(stateId)
       } catch {
         // No store, no state: the content starts over, and the saves to come will fail the same way.
       }
       if (pkgId !== this.internalPkgId) return
-      const revision = this.internalRevision
-      entries = rows.map((row) => ({
-        dataType: row.dataType,
-        subContentId: row.subContentId,
-        data: revision && row.revision && row.revision !== revision ? null : row.data
-      }))
+      entries = offered(rows, pkgId, this.internalRevision)
     }
 
+    // A clear while this looked: nothing is handed over, and the session it closed stays closed.
+    const withdrawn = this.cleared !== cleared
+    if (withdrawn) entries = []
     const session = createNonce()
-    this.userDataMode = mode
-    this.userDataSession = session
+    if (!withdrawn) {
+      this.userDataMode = mode
+      this.userDataSession = session
+    }
     const preload: UserDataPreload = {
       channel: 'h5p-player',
       type: 'user-data',
@@ -1656,10 +1691,13 @@ export class H5PPlayerElement extends HTMLElement {
           : null
 
     if (this.userDataMode === 'device') {
+      const stateId = pkgId === this.internalPkgId ? this.internalStateId : previous?.pkgId === pkgId ? previous.stateId : null
+      const kept = stateId ?? pkgId
       const write =
         data === null
-          ? removeUserData(pkgId, dataType, subContentId)
-          : writeUserData({ pkgId, dataType, subContentId, revision, data, updatedAt: Date.now() })
+          ? // Under the package's own id too, where a row from before the state was kept by address sits.
+            Promise.all([...new Set([kept, pkgId])].map((under) => removeUserData(under, dataType, subContentId, { build: pkgId, revision })))
+          : writeUserData({ pkgId: kept, build: pkgId, dataType, subContentId, revision, data, updatedAt: Date.now() })
       write.catch(() => {
         // Storage refused or gone. The content keeps running; the host hears the save below and
         // can keep it itself.
