@@ -112,8 +112,10 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   `<h5p-player>` and set `file`, `user`, `userData`, `runtime` or `pack` on it while the module is
   still loading: the value is then a plain property of the object, in front of the accessor, so
   the setter never ran and no later assignment reached it either, with no event. The constructor
-  hands each such property to its accessor (`upgradeProperties`), the ones a load reads before
-  `src` and `file`, which start one. `local-file.test.ts` defines a tag after its `file` is set.
+  hands each such property to its accessor (`upgradeProperties`), in the order the page set them,
+  and keeps `file`'s rule that a later `src` wins, which a detached `src` alone would not. No load
+  starts before connection, so no other order matters. `local-file.test.ts` defines a tag after
+  its `file` is set, and after a `file` and then a `src`.
 
 ## The element's own box
 

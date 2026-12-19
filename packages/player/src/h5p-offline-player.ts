@@ -267,8 +267,8 @@ const RESUME_ON = new Set(['', 'device', 'on', 'resume', 'true'])
 /** And those that say off in so many words; any other is off too, and said to be no value. */
 const RESUME_OFF = new Set(['off', 'false'])
 
-/** The properties with a setter, state for a load before what starts one: see `upgradeProperties`. */
-const UPGRADED_PROPERTIES = ['preload', 'resume', 'saveInterval', 'trusted', 'userData', 'user', 'runtime', 'pack', 'src', 'file'] as const
+/** The setters a page may call before the tag is defined: see `upgradeProperties`. */
+const UPGRADED_PROPERTIES = new Set(['preload', 'resume', 'saveInterval', 'trusted', 'userData', 'user', 'runtime', 'pack', 'src', 'file'])
 
 export class H5PPlayerElement extends HTMLElement {
   /**
@@ -357,12 +357,15 @@ export class H5PPlayerElement extends HTMLElement {
    */
   private upgradeProperties(): void {
     const own = this as unknown as Record<string, unknown>
-    for (const name of UPGRADED_PROPERTIES) {
-      if (!Object.prototype.hasOwnProperty.call(this, name)) continue
+    // In the order the page set them; nothing loads before the element is connected.
+    const set = Object.keys(this).filter((name) => UPGRADED_PROPERTIES.has(name))
+    for (const name of set) {
       const value = own[name]
       delete own[name]
       own[name] = value
     }
+    // A `src` set while detached leaves a file be, so the order is kept here: a new `src` wins.
+    if (set.includes('file') && set.indexOf('src') > set.indexOf('file')) this.currentFile = null
   }
 
   /* ---------------------------------------------------------------- public surface */

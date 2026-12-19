@@ -45,9 +45,29 @@ describe('playing a picked file', () => {
     expect((await settled).ok).toBe(true)
     expect(frameDocument(player).querySelector('.h5p-offline-test')).toBeTruthy()
     expect([player.user, player.resume, player.userData]).toEqual([user, 'host', []])
-    // Handed to the accessors: a value set from now on reaches them too.
-    expect(Object.keys(player)).not.toEqual(expect.arrayContaining(['file', 'user', 'resume', 'userData']))
+    // Handed to the accessors, each of them: a value set from now on reaches them too.
+    for (const key of ['file', 'user', 'resume', 'userData']) expect(Object.keys(player)).not.toContain(key)
     expect(player.getAttribute('resume')).toBe('host')
+    player.resume = 'off'
+    expect(player.hasAttribute('resume')).toBe(false)
+  })
+
+  it('plays the src a page set after a File before the element was defined, as a new src wins', async () => {
+    const tag = `h5p-player-late-${Date.now()}`
+    document.body.innerHTML = ''
+    const player = document.createElement(tag) as H5PPlayerElement
+    player.setAttribute('trusted', '')
+    player.style.height = '400px'
+    Object.assign(player, { file: await pickFile(FIXTURES.basic) })
+    Object.assign(player, { src: FIXTURES.english })
+    document.body.append(player)
+
+    const settled = waitForSettled(player)
+    customElements.define(tag, class extends H5PPlayerElement {})
+
+    expect((await settled).ok).toBe(true)
+    expect(player.file).toBeNull()
+    expect(player.source?.type).not.toBe('file')
   })
 
   it('gives the same file the same id, so its cached entries are found again', async () => {
