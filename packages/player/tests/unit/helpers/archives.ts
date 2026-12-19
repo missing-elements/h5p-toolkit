@@ -78,3 +78,20 @@ export function declaring(bytes: Uint8Array<ArrayBuffer>, name: string, size: nu
   }
   throw new Error(`No ${name} in the archive`)
 }
+
+/** The archive with `flag` set in `name`'s general-purpose flags, in its local header and the central directory. */
+export function withFlag(bytes: Uint8Array<ArrayBuffer>, name: string, flag: number): Uint8Array<ArrayBuffer> {
+  const out = bytes.slice()
+  const view = new DataView(out.buffer)
+  const wanted = new TextEncoder().encode(name)
+  for (let at = 0; at + 46 <= out.length; at += 1) {
+    if (view.getUint32(at, true) !== 0x02014b50) continue
+    const stored = out.subarray(at + 46, at + 46 + view.getUint16(at + 28, true))
+    if (stored.length !== wanted.length || !stored.every((byte, i) => byte === wanted[i])) continue
+    view.setUint16(at + 8, view.getUint16(at + 8, true) | flag, true)
+    const local = view.getUint32(at + 42, true)
+    view.setUint16(local + 6, view.getUint16(local + 6, true) | flag, true)
+    return out
+  }
+  throw new Error(`No ${name} in the archive`)
+}

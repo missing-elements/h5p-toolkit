@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PackageReader } from '../../src/sw/package-reader'
 import { PlayerError } from '../../src/shared/protocol'
 import type { SourceHandle } from '../../src/shared/source'
-import { manifest, memoryHandle, zipOf } from './helpers/archives'
+import { declaring, manifest, memoryHandle, withFlag, zipOf } from './helpers/archives'
 
 describe('PackageReader.dataRange', () => {
   it('reads a stored entry’s local header once, however many ranges are sliced from it', async () => {
@@ -39,6 +39,30 @@ describe('PackageReader.dataRange', () => {
 
     const tail = new Uint8Array(await new Response(bodies[2]).arrayBuffer())
     expect(tail).toEqual(media.subarray(4000, 4096))
+  })
+})
+
+describe('a stored entry whose bytes are not the file', () => {
+  const media = new Uint8Array(4096).map((_, i) => i % 251)
+  const archive = () =>
+    zipOf(
+      { 'h5p.json': manifest('H5P.A', [['H5P.A', 1, 0]]), 'content/media/a.bin': media, 'content/after.txt': 'the next entry' },
+      { stored: ['content/media/a.bin'] }
+    )
+  const refused = async (bytes: Uint8Array<ArrayBuffer>, message: RegExp) => {
+    const reader = await PackageReader.open('pkg', memoryHandle(bytes).handle, { requireLibraries: false })
+    const { entry } = reader.get('content/media/a.bin')!
+    // Sliced, as a large one or an uncached one is served, and read whole, as a small one is.
+    await expect(reader.sliceStream(entry, { start: 0, end: entry.size - 1 })).rejects.toThrow(message)
+    expect(() => reader.inflate(entry)).toThrow(PlayerError)
+  }
+
+  it('is refused when it is encrypted, rather than served as the ciphertext', async () => {
+    await refused(withFlag(await archive(), 'content/media/a.bin', 0x0001), /is encrypted/)
+  })
+
+  it('is refused when it declares another length than it is stored at, rather than served past its end', async () => {
+    await refused(declaring(await archive(), 'content/media/a.bin', media.length + 200), /stored as 4096 bytes/)
   })
 })
 

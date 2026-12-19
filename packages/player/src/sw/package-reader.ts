@@ -819,6 +819,7 @@ export class PackageReader {
    * memory. A forward entry has no zip.js object behind it, so `DecompressionStream` inflates it.
    */
   inflate(entry: IndexedEntry): ReadableStream<Uint8Array> {
+    if (entry.method === STORED) storedAsDeclared(entry)
     const zip = entry.zip
     if (!zip) return this.inflateDirect(entry)
 
@@ -905,11 +906,23 @@ export class PackageReader {
 
   /** Streams a range of an entry's compressed bytes straight out of the source. No storage. */
   async sliceStream(entry: IndexedEntry, range: ByteRange): Promise<ReadableStream<Uint8Array>> {
+    if (entry.method === STORED) storedAsDeclared(entry)
     const data = await this.dataRange(entry)
     return this.handle.stream({
       start: data.start + range.start,
       end: data.start + range.end
     })
+  }
+}
+
+/**
+ * A stored entry's bytes go out as they lie, so they must be the file: neither ciphertext nor of
+ * another length than declared, which a slice would read past into the entries after it.
+ */
+function storedAsDeclared(entry: IndexedEntry): void {
+  if (entry.encrypted || entry.zip?.encrypted) throw new PlayerError('bad-archive', `${entry.name} is encrypted`)
+  if (entry.compressedSize !== entry.size) {
+    throw new PlayerError('bad-archive', `${entry.name} is stored as ${entry.compressedSize} bytes and declares ${entry.size}`)
   }
 }
 

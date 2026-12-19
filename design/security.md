@@ -36,7 +36,11 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   a large package like any other and evicts idle ones to fit, unless it is more than the origin
   may hold at all (*Nothing is evicted for what the origin could never hold* in storage.md).
   `tests/unit/declared-size.test.ts`
-  holds each path, and `jobs-worker.test.ts` the extraction through the real worker.
+  holds each path, and `jobs-worker.test.ts` the extraction through the real worker. A stored
+  entry goes out as it lies, sliced from the source, so it is refused unread when its two sizes
+  differ or it is encrypted (`storedAsDeclared`): a longer declared size was sliced on into the
+  entries after it, and an encrypted one was served as its ciphertext. None of the 343 stored
+  entries in the 91 test packages and the pack is either (`package-reader.test.ts`).
 - **An untrusted package plays as data, and every package is untrusted unless the page sets
   `trusted`.** This matches what lets the CMS plugins accept packages
   from authors: they install library code from an upload only for a user who may update
