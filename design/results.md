@@ -26,8 +26,11 @@ What reaches the host from the content: statements and the build they name, `fin
   central directory, so `emitStatement` holds statements until the index answers and releases them
   in order, and on any end of the load (`abortLoad`), or when the page is hidden (`pagehide`, or
   `visibilitychange` to hidden, the one mobile browsers fire reliably), with no revision if none
-  came, rather than lose a learner's record with the tab. `@missing-elements/h5p-cmi5` relays such
-  a statement too, requiring `context.platform` only.
+  came, rather than lose a learner's record with the tab. A load that fails after such an early boot
+  will never have a revision, so from its failure on the content's statements go out as they come,
+  and a `ready` its frame still sends leaves the state at `error`: the load has failed, whatever
+  the frame shows (`forward-index.test.ts` drops the link halfway). `@missing-elements/h5p-cmi5`
+  relays such a statement too, requiring `context.platform` only.
 
   The old content can still send a statement as the next load starts, when `internalPkgId` is null
   and the message filter lets it through: `previousStamp` stamps such a straggler with its own

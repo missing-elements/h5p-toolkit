@@ -1624,6 +1624,8 @@ export class H5PPlayerElement extends HTMLElement {
         return
 
       case 'ready':
+        // A frame booted early still says it after its load failed (which ends the load): failed stands.
+        if (this.internalState === 'error' && this.load === null) return
         this.setState('ready')
         // Only now: until the content is up, the archive reads that boot it are competing for
         // the same connection, and a 200 MB video would make the player itself slower to appear.
@@ -1888,6 +1890,8 @@ export class H5PPlayerElement extends HTMLElement {
     // A package that failed to load is not loaded: its `playing` lock goes, so another load, here
     // or in another tab, may evict what it left, and any job still running for it stops.
     this.abortLoad()
+    // No revision will come now: what a frame booted early still sends goes out as it comes.
+    this.revisionSettled = true
     this.setState('error')
     this.dispatchEvent(
       new CustomEvent<PlayerErrorDetail>('error', { detail: { code, message, missingLibraries } })

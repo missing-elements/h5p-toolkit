@@ -2,7 +2,7 @@ import { LARGE_ENTRY_SIZE } from '../../scripts/lib/fixture-names.mjs'
 import { describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { H5PPlayerElement, PlayerProgressDetail } from '../../src/h5p-offline-player'
-import { FIXTURES, clearPackageCaches, createPlayer, frameFetch, play, pressComplete, virtualUrl, waitForEvent, waitForSettled } from './utils'
+import { FIXTURES, clearPackageCaches, createPlayer, frameFetch, frameWindow, play, pressComplete, virtualUrl, waitForEvent, waitForSettled } from './utils'
 
 /**
  * Without `Range` the whole archive comes down before its central directory is read; the forward
@@ -69,6 +69,35 @@ describe('a host that ignores Range', () => {
     expect(statements[0].downloaded).toBe(1)
     expect(statements[0].revision).toMatch(/^sha256:[0-9a-f]{64}$/)
     expect(statements[0].revision).toBe(player.revision)
+  })
+
+  it('lets statements go at once once the download has failed, and stays failed on a late ready', async () => {
+    await clearPackageCaches()
+    const player = createPlayer()
+    const settled = waitForSettled(player, 60_000)
+    // Booted from the forward index, then the link drops halfway through the media.
+    player.setAttribute('src', `${THROTTLED}&case=cut&cut=${LARGE_ENTRY_SIZE / 2}`)
+    expect(await settled).toEqual({ ok: true })
+    await waitForEvent(player, 'error', 60_000)
+    expect(player.state).toBe('error')
+
+    const statements: unknown[] = []
+    player.addEventListener('xapi', (event) => statements.push(event))
+    pressComplete(player)
+    // No revision will come now, so nothing waits for one.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(statements).toHaveLength(1)
+
+    // The frame booted before the failure, and says `ready` again: the load has still failed.
+    let readies = 0
+    player.addEventListener('ready', () => readies++)
+    const frame = player.shadowRoot!.querySelector('iframe')!
+    const reloaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }))
+    frameWindow(player).location.reload()
+    await reloaded
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    expect(readies).toBe(0)
+    expect(player.state).toBe('error')
   })
 
   it('boots from the forward index while the archive is still downloading', async () => {
