@@ -27,7 +27,7 @@ meaning, and a new error `code` or `progress` phase can only be added.
 | `custom-css`, `custom-js` | attribute | Stylesheet and script URLs, space separated, loaded in the frame after the libraries' own |
 | `theme-color` | attribute | One hex colour, such as `#b00020` (the `#` optional), for the content's buttons, links and focus: H5P's theme's main colour and its steps, each at 4.5:1 under its text and on white. A colour too pale for that is darkened until it is, so orange `#ff6600` comes out `#ad4500`. Content types not on H5P's theme keep their own colours, among them Branching Scenario, Dictation, Timeline and Image Pair. `custom-css` wins over it. A value that is not hex is ignored, with a warning in the console. Default: H5P's blue |
 | `reporting` | attribute | Enables the submit button in content types that have one |
-| `activity-id` | attribute | The statements' object id. Default: the package URL |
+| `activity-id` | attribute | The statements' object id. Default: the package URL; for a picked file, one URL on your origin that stays the same each time that file is played |
 | `lang` | attribute | The language of H5P's own buttons and dialogs ("Fullscreen", "Rights of use") for a package that names none. A package that names its language in `h5p.json` (`defaultLanguage`), as H5P's exports do, gets them in that language whatever the page's. More than fifty languages. Inherited from the page like any element's language, read at each load. Default: English |
 | `user` | property | `{ name, mail }`, the actor of every statement. Set before `src` |
 | `auto-resize` | attribute | `off` to size the element yourself. Default: follows the content's height |

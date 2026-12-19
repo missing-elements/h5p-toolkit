@@ -230,8 +230,8 @@ var integrationFor = function (load: LibraryLoad, jsonContent: string, preload: 
   var content: IntegrationContent & Record<string, unknown> = {
     library: load.library,
     title: config.title || '',
-    // The statements' object id. The element sets the package URL unless the host named another;
-    // a picked file has none, and keeps the package's root on the virtual server.
+    // The statements' object id. The element sets the package URL unless the host named another,
+    // and the worker a picked file's route; an older worker sets none, and the root stands.
     url: custom.activityId || base,
     contentUrl: base + '/content',
     jsonContent: jsonContent,

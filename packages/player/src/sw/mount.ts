@@ -417,6 +417,8 @@ class VirtualServer {
         )
       : undefined
 
+    // A picked file has no URL to name: its package's route, without the key each load has its own of.
+    const activityId = settings.frameOptions?.activityId ?? `${this.routes.virtual}${load.pkgId}`
     const nonce = createNonce()
     const body = buildFrameDocument({
       pkgId: load.pkgId,
@@ -427,7 +429,7 @@ class VirtualServer {
       title: record.title,
       metadata: record.metadata,
       allowOrigins: settings.allowOrigins,
-      frameOptions: settings.frameOptions,
+      frameOptions: { ...settings.frameOptions, activityId },
       upgrades,
       language: settings.language,
       untrusted: settings.untrusted === true,

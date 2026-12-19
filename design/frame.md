@@ -148,7 +148,9 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   buttons of their own read (Course Presentation); the flag does not. Two of them are more than
   passthroughs. `activity-id` defaults to the package URL, because what the runtime would use
   without it is the frame's own URL, which carries the package hash and so changes with every
-  re-upload; a picked file keeps the frame URL, having no other. And `user` is a property, not an
+  re-upload. A picked file has no URL, and the worker names its package's route,
+  `<virtual>/<pkgId>`, without the load's key: the virtual root it fell back on carries one, so
+  each play of one file was another activity (`local-file.test.ts`). And `user` is a property, not an
   attribute, and travels in the `need-user-data` reply (the frame asks with `?user=1` as it does
   with `?resume=1`) rather than in the record: a learner's name and address are not for the
   worker's database. A user set makes H5P core take itself to be on a site: every user-data call
