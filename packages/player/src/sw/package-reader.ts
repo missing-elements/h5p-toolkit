@@ -126,6 +126,8 @@ export class PackageReader {
    * has no central directory and so no fingerprint.
    */
   fingerprint: string | undefined
+  /** Where every record of the archive begins, withheld and dropped ones too: see `warmSpans`. */
+  private recordOffsets: number[] = []
 
   /**
    * Played as data: what the archive carries beyond `h5p.json` and its content files is withheld
@@ -247,6 +249,7 @@ export class PackageReader {
         method: entry.compressionMethod
       }))
     )
+    reader.recordOffsets = zipEntries.map((entry) => entry.offset)
     // A package that will have a library bundle attached is validated after the attach, not here.
     if (options.requireLibraries !== false) reader.assertLibrariesPresent()
 
@@ -737,7 +740,9 @@ export class PackageReader {
   warmSpans(): WarmSpan[] {
     // A forward entry has no offset to walk from, and the archive it came from is local anyway.
     const located = [...this.entries.values()].filter((entry) => entry.zip !== undefined)
-    const offsets = located.map((entry) => entry.zip!.offset).sort((a, b) => a - b)
+    // Every record's offset, not only the entries served: a run that ended at the next one served
+    // took in what lies between, and for a package played as data that is its withheld libraries.
+    const offsets = [...new Set([...this.recordOffsets, ...located.map((entry) => entry.zip!.offset)])].sort((a, b) => a - b)
     const nextOffset = new Map<number, number>()
     for (let i = 0; i + 1 < offsets.length; i += 1) nextOffset.set(offsets[i], offsets[i + 1])
 

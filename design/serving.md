@@ -195,6 +195,9 @@ How a package's bytes reach the H5P runtime: the Service Worker's virtual file s
   media, coalesced across gaps of at most `WARM_GAP`, a span kept only if it holds something the
   boot reads, the total capped at `WARM_MAX_BYTES`. They ride back on the `indexed` reply; the
   element hands them to the Jobs worker as a `warm` job and boots the frame when it is done.
+  A run ends where the archive's next record begins, by every record's offset and not only those
+  of the entries served: a reader that withholds a package's libraries (one played as data) ran a
+  span from `h5p.json` across them to the content, bytes nothing asks for.
   `warm.ts` walks each span by the offsets the central directory gave, inflates each entry and
   `putWhole`s it, then writes a marker under `WARM_ENTRY` so the next load skips it. The spans
   travel in the reply rather than being recomputed in the Jobs worker because that worker has no
