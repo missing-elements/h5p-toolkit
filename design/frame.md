@@ -177,6 +177,8 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   reads its licence table by the manifest's string with no check, so a licence it has no name for
   (`MIT`, which h5p-cli writes) dies on `.hasOwnProperty`: `KNOWN_LICENSES` in `metadata.ts` is the
   core's table, and any other licence is left out of the metadata, which reads as "none given".
+  `metadata.test.ts` reads the table off the vendored core, as it missed `ODC PDDL`, whose
+  entry is a string the dialog shows as it is.
   **`reporting` set a flag nothing read**: `H5PIntegration.reportingIsEnabled` is h5p.com's, whose
   core passes it to the content as `extras.isReportingEnabled`; this core (and upstream
   h5p-php-library) calls `newRunnable` with `{ standalone: true }` alone. Content types in the pack
