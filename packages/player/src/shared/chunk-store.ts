@@ -212,7 +212,9 @@ export class ChunkStore {
     // partial forever. Tiny is not exempt (a full origin refuses 100 bytes): it evicts like chunks.
     await this.write(
       metaKey(this.pkgId, entry),
-      () => new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json' } })
+      () => new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json' } }),
+      // Held to the entry's size, as its chunks are; a failure is the answer a request waits for.
+      meta.error ? undefined : (meta.size ?? undefined)
     )
     announceWatermark({ pkgId: this.pkgId, entry, meta })
   }
