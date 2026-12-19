@@ -15,8 +15,12 @@ A content type without `getCurrentState()` always starts over.
 
 **Where it is stored.** In IndexedDB, in the browser's storage for the site the player runs on,
 on that device. Nothing is sent anywhere, and xAPI statements are not stored either way. The
-state is kept per package and stamped with its [`revision`](revision.md); a state saved against
-another build is dropped, and H5P tells the learner the content has changed.
+state is kept per package address (for a picked file: per file, by its name, size and date) and
+stamped with its [`revision`](revision.md); a state saved against another build is dropped, and
+H5P tells the learner the content has changed. Once the changed package has been opened, a tab
+left open on the old one saves nothing more on the device. Deploying the site again without changing the
+package keeps the state, even where the host then sends the file with another `ETag` or
+`Last-Modified`; only on a host without `Range` support can the content start over after it.
 
 **Privacy.** It is off by default: on a shared machine, one person's state is what the next
 finds. With it on, the content's state, answers included, sits in that origin's browser storage,

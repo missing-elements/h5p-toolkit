@@ -97,8 +97,17 @@ export class LocalHeaderScanner {
     }
   }
 
-  snapshot(): ForwardIndexSnapshot {
-    return { entries: [...this.entries], parsedTo: this.parsedTo, done: this.done, stopped: this.stopped }
+  /**
+   * What the scan has found, cut to the entries whole below `storedTo` where the store runs behind
+   * it. A cut snapshot is neither done nor stopped: what it holds back is still to come.
+   */
+  snapshot(storedTo = Infinity): ForwardIndexSnapshot {
+    const held = this.entries.findIndex((entry) => entry.dataStart + entry.compressedSize > storedTo)
+    if (held < 0) return { entries: [...this.entries], parsedTo: this.parsedTo, done: this.done, stopped: this.stopped }
+
+    const entries = this.entries.slice(0, held)
+    const last = entries.at(-1)
+    return { entries, parsedTo: last ? last.dataStart + last.compressedSize : 0, done: false, stopped: null }
   }
 
   private consume(count: number): void {

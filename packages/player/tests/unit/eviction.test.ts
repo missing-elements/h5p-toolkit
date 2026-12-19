@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { coldestIdlePackage } from '../../src/shared/eviction'
-import { busyPackages, packageLockName } from '../../src/shared/locks'
+import { busyPackages, lockWanted, packageLockName } from '../../src/shared/locks'
 
 describe('coldestIdlePackage', () => {
   // Coldest first, as `packagesByAge` returns them.
@@ -44,5 +44,34 @@ describe('busyPackages', () => {
   it('treats a platform without Web Locks as having nothing in flight', async () => {
     vi.stubGlobal('navigator', {})
     expect(await busyPackages()).toEqual(new Set())
+  })
+})
+
+describe('lockWanted', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const entry = packageLockName('p1', 'content/videos/a.mp4')
+
+  it('says a job lives while its lock is held, or waited for behind another tab', async () => {
+    vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [{ name: entry }], pending: [] }) } })
+    expect(await lockWanted(entry)).toBe(true)
+
+    vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [], pending: [{ name: entry }] }) } })
+    expect(await lockWanted(entry)).toBe(true)
+  })
+
+  it('says none does for another entry of the package, or for its playing lock alone', async () => {
+    for (const other of ['playing', 'content/videos/b.mp4']) {
+      vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [{ name: packageLockName('p1', other) }] }) } })
+      expect(await lockWanted(entry), other).toBe(false)
+    }
+  })
+
+  it('says none does where Web Locks cannot answer, so the job is asked for', async () => {
+    vi.stubGlobal('navigator', {})
+    expect(await lockWanted(entry)).toBe(false)
+
+    vi.stubGlobal('navigator', { locks: { query: () => Promise.reject(new Error('refused')) } })
+    expect(await lockWanted(entry)).toBe(false)
   })
 })

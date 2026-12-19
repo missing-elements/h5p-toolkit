@@ -421,4 +421,32 @@ describe('playing a package', () => {
     expect(second.pkgId).toBe(pkgId)
     expect(frameDocument(second).querySelector('.h5p-offline-test')).toBeTruthy()
   })
+
+  it('passes over a message that is not an object, which a host page may post to itself', async () => {
+    createPlayer()
+    const thrown: string[] = []
+    const onError = (event: ErrorEvent) => {
+      thrown.push(event.message)
+      event.preventDefault()
+    }
+    window.addEventListener('error', onError)
+
+    try {
+      // A bundler's hot-reload client and older schedulers post strings; the last one is ours.
+      const delivered = new Promise<void>((resolve) => {
+        const onMessage = (event: MessageEvent) => {
+          if (event.data !== 'the last one') return
+          window.removeEventListener('message', onMessage)
+          resolve()
+        }
+        window.addEventListener('message', onMessage)
+      })
+      for (const data of ['webpackHotUpdate0123abcd', 42, true, 'the last one']) window.postMessage(data, location.origin)
+      await delivered
+    } finally {
+      window.removeEventListener('error', onError)
+    }
+
+    expect(thrown).toEqual([])
+  })
 })

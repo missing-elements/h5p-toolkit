@@ -37,6 +37,14 @@ export function remotePkgId(url: string, validator?: string | null): Promise<str
 }
 
 /**
+ * What a remote package's saved state and content id are kept under: its address alone. A redeploy
+ * gives the same bytes new validators, and the state would go with an id that folds them in.
+ */
+export function stateIdOf(url: string): Promise<string> {
+  return remotePkgId(url)
+}
+
+/**
  * Id for a picked file: name, size and mtime are all a browser exposes. The descriptor row dies
  * with the session (a `File` cannot be persisted), but the chunks survive and are found again.
  */

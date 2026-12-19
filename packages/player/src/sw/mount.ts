@@ -20,9 +20,11 @@ import {
   isQuotaError,
   onWatermark,
   type ChunkMeta,
+  owedJob,
   type EntryFailure
 } from '../shared/chunk-store.js'
 import { installEvictionPolicy } from '../shared/eviction.js'
+import { lockWanted, packageLockName } from '../shared/locks.js'
 import { normalizeRequestPath } from '../shared/entry-names.js'
 import { contentTypeOf } from '../shared/mime.js'
 import {
@@ -159,6 +161,8 @@ class VirtualServer {
   private pendingFiles = new Map<string, PendingFile>()
   /** In-flight job requests, so a burst of range requests does not start the same job repeatedly. */
   private requestedJobs = new Set<string>()
+  /** The last request dropped as a repeat, by job: asked when its repeat is forgotten, if no job lives. */
+  private droppedJobs = new Map<string, () => Promise<unknown>>()
   /** Inline entries being inflated into the cache right now, so a burst for one file inflates it once. */
   private inflating = new Map<string, Promise<void>>()
   /**
@@ -240,9 +244,12 @@ class VirtualServer {
           reply({ ok: true, type: 'pong', version: VERSION })
           return
 
-        case 'register':
-          reply((await this.registerPackage(message.record, message.view)) ? { ok: true, type: 'ack', views: true } : { ok: true, type: 'ack' })
+        case 'register': {
+          const views = await this.registerPackage(message.record, message.view)
+          const earlier = message.earlier ? await earlierIds(message.record) : []
+          reply({ ok: true, type: 'ack', ...(views && { views }), ...(earlier.length > 0 && { earlier }) })
           return
+        }
 
         case 'index': {
           const load = { pkgId: message.pkgId, view: message.view }
@@ -644,6 +651,10 @@ class VirtualServer {
       return reached !== null && (reached.complete || reached.available >= bytes)
     }
 
+    // Read before a page is asked for anything: a range outside the entry needs no job to be refused.
+    const range = parseRange(rangeHeader, entry.size)
+    if (range === 'unsatisfiable') return unsatisfiable(entry.size)
+
     let meta: ChunkMeta | null | undefined = await store.getMeta(entry.name)
 
     // The last attempt failed. A fresh failure is the answer, as waiting out a stall to rediscover
@@ -655,16 +666,18 @@ class VirtualServer {
     }
 
     if (!meta || (!meta.complete && meta.available === 0)) {
-      await askAgain()
+      // Not while a job on its lock lives, in any tab: this tab's queue would wait behind it.
+      if (!(await jobLives(pkgId, entry.name))) await askAgain()
       // Its first flush, or word that it is queued behind another extraction: either way the
       // headers go out now and the body follows the watermark down. Only silence gives up.
       meta = await waitForWatermark(store, entry.name, 1, { onStall: askAgain, queuedIsEnough: true })
       if (!meta) return retryLater('Extraction has not produced any bytes yet')
       if (meta.error && meta.available === 0) return failedEntry(meta.error)
+    } else if (!meta.complete && !(await jobLives(pkgId, entry.name))) {
+      // Part-way with no job on its lock: the job went with its tab. Asked now, not once a body
+      // has stalled for `COLD_ENTRY_WAIT_MS`; a job that lives, in any tab, is left to it.
+      await askAgain()
     }
-
-    const range = parseRange(rangeHeader, entry.size)
-    if (range === 'unsatisfiable') return unsatisfiable(entry.size)
 
     if (range === 'none') {
       // A media element's first request carries no `Range` (Chrome uses them once the resource is
@@ -746,11 +759,26 @@ class VirtualServer {
    */
   private async requestJob(event: FetchEvent, pkgId: string, entry: IndexedEntry): Promise<void> {
     const key = `${pkgId}\u0000${entry.name}`
-    if (this.requestedJobs.has(key)) return
+    if (this.requestedJobs.has(key)) {
+      this.droppedJobs.set(key, () => this.requestJob(event, pkgId, entry))
+      return
+    }
     this.requestedJobs.add(key)
     // Cleared on a timer, not on completion: this worker may be killed meanwhile, and the page that
     // owns the job may go with its tab, so an unanswered request must be askable again soon.
-    setTimeout(() => this.requestedJobs.delete(key), JOB_REQUEST_DEDUPE_MS)
+    const forgotten = new Promise<void>((resolve) => setTimeout(resolve, JOB_REQUEST_DEDUPE_MS)).then(async () => {
+      this.requestedJobs.delete(key)
+      // And a request dropped meanwhile was the job's repeat only if the job lived: asked now if not.
+      const dropped = this.droppedJobs.get(key)
+      this.droppedJobs.delete(key)
+      if (dropped && (await unfinishedWithNoJob(pkgId, entry.name))) await dropped()
+    })
+    // Kept alive for those two seconds where the event still can: a stopped worker asks at the stall.
+    try {
+      event.waitUntil(forgotten.catch(() => {}))
+    } catch {
+      void forgotten.catch(() => {})
+    }
 
     // The entry's location rides along: the Jobs worker has no index of its own to look it up in.
     await this.postToClient(event.clientId, {
@@ -1083,6 +1111,30 @@ function entryResponse(entry: IndexedEntry, range: ByteRange | 'none', body: Bod
 /** What a request for an entry gets when the job that should have produced it failed. */
 function failedEntry(failure: EntryFailure): Response {
   return text(failure.message, failure.code === 'quota' ? 507 : 500)
+}
+
+/** A job's key is its lock's name: held or waited for, in any tab, the job lives. */
+const jobLives = (pkgId: string, name: string) => lockWanted(packageLockName(pkgId, name))
+
+async function unfinishedWithNoJob(pkgId: string, name: string): Promise<boolean> {
+  return owedJob(await new ChunkStore(pkgId).getMeta(name)) && !(await jobLives(pkgId, name))
+}
+
+/**
+ * The other ids the list has for a package's address, the last played first: each deploy of a
+ * host that makes its validator from the time left one, and older releases kept the state there.
+ */
+async function earlierIds({ pkgId, source }: PackageRecord): Promise<string[]> {
+  if (source.type === 'file') return []
+  try {
+    return (await db.allPackages())
+      .filter((row) => row.pkgId !== pkgId && row.source.type !== 'file' && row.source.url === source.url)
+      .sort((a, b) => b.lastPlayed - a.lastPlayed)
+      .map((row) => row.pkgId)
+  } catch {
+    // The list is bookkeeping: a load does not fail for it, and finds no older state.
+    return []
+  }
 }
 
 /**
