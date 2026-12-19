@@ -102,13 +102,18 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   so the element reports it and leaves `ready` alone. A host that hides the player on `error`
   must not hide working content. The demo pages follow: the player page shows it as a note, the
   embed page only logs it.
-
 - **`resume` is on only for its own values.** `device`, the bare attribute, `on`, its own name and
   `true` keep the state on the device, and `host` hands it to the page; any other value is off.
   It was on for every value but `off`, so `resume="false"`, which is what a framework writes for
   `resume={saving}`, kept a learner's answers on a machine the host meant to keep clean. `true`
   stays on for the same frameworks, the setter takes a boolean, and a load warns on the console
   for a value that is neither a mode nor `off` or `false`. Read without regard to case.
+- **A property set before the tag is defined reaches its accessor.** A page can render
+  `<h5p-player>` and set `file`, `user`, `userData`, `runtime` or `pack` on it while the module is
+  still loading: the value is then a plain property of the object, in front of the accessor, so
+  the setter never ran and no later assignment reached it either, with no event. The constructor
+  hands each such property to its accessor (`upgradeProperties`), the ones a load reads before
+  `src` and `file`, which start one. `local-file.test.ts` defines a tag after its `file` is set.
 
 ## The element's own box
 

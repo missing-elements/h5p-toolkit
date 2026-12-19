@@ -267,6 +267,9 @@ const RESUME_ON = new Set(['', 'device', 'on', 'resume', 'true'])
 /** And those that say off in so many words; any other is off too, and said to be no value. */
 const RESUME_OFF = new Set(['off', 'false'])
 
+/** The properties with a setter, state for a load before what starts one: see `upgradeProperties`. */
+const UPGRADED_PROPERTIES = ['preload', 'resume', 'saveInterval', 'trusted', 'userData', 'user', 'runtime', 'pack', 'src', 'file'] as const
+
 export class H5PPlayerElement extends HTMLElement {
   /**
    * The two attributes a change of which does something at once. Every other one is read when a
@@ -345,6 +348,21 @@ export class H5PPlayerElement extends HTMLElement {
     root.innerHTML = `<div class="viewport"><iframe part="frame" allow="fullscreen" title="${FRAME_TITLE}"></iframe></div>`
     adoptShadowStyles(root)
     this.iframe = root.querySelector('iframe')!
+    this.upgradeProperties()
+  }
+
+  /**
+   * Hands the accessors what a page set before the tag was defined: until then a value is a plain
+   * property of the object, in front of the accessor, which would never see it or a later one.
+   */
+  private upgradeProperties(): void {
+    const own = this as unknown as Record<string, unknown>
+    for (const name of UPGRADED_PROPERTIES) {
+      if (!Object.prototype.hasOwnProperty.call(this, name)) continue
+      const value = own[name]
+      delete own[name]
+      own[name] = value
+    }
   }
 
   /* ---------------------------------------------------------------- public surface */
