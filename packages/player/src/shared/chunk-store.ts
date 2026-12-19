@@ -4,6 +4,7 @@ import { sliceStream } from './stream-utils.js'
 import { busyPackages } from './locks.js'
 import type { ForwardIndexSnapshot } from './forward-index.js'
 import type { ErrorCode } from './protocol.js'
+import { storageEstimate } from './storage.js'
 
 /**
  * The chunk store: one Cache API cache per package. Small entries whole, archives and media in
@@ -188,7 +189,7 @@ export class ChunkStore {
   ): Promise<void> {
     const headers = new Headers({ 'content-type': contentType })
     if (size !== undefined) headers.set('content-length', String(size))
-    await this.write(wholeKey(this.pkgId, entry), () => new Response(body(), { headers }))
+    await this.write(wholeKey(this.pkgId, entry), () => new Response(body(), { headers }), size)
   }
 
   /* ---------------------------------------------------------------- chunked entries */
@@ -229,7 +230,8 @@ export class ChunkStore {
     await Promise.all(chunks.map((request) => cache.delete(request)))
   }
 
-  async putChunk(entry: string, index: number, bytes: Uint8Array): Promise<void> {
+  /** `whole` is the size of what the chunk is part of, where the writer knows it: see `write`. */
+  async putChunk(entry: string, index: number, bytes: Uint8Array, whole?: number): Promise<void> {
     // A fresh copy: `bytes` may be a view into a larger buffer the caller keeps writing into. One
     // copy serves every attempt, since a `Response` takes its own copy of a buffer body.
     const copy = bytes.slice()
@@ -238,7 +240,8 @@ export class ChunkStore {
       () =>
         new Response(copy.buffer as ArrayBuffer, {
           headers: { 'content-type': 'application/octet-stream' }
-        })
+        }),
+      whole
     )
   }
 
@@ -398,7 +401,7 @@ export class ChunkStore {
    * A cache write that survives a full disk: a quota error drops the coldest *other* package and
    * retries. A factory, not a `Response`: a `clone()` per attempt would buffer the whole stream.
    */
-  private async write(key: string, build: () => Response): Promise<void> {
+  private async write(key: string, build: () => Response, whole?: number): Promise<void> {
     const cache = await this.cache()
 
     for (let attempt = 0; ; attempt += 1) {
@@ -412,6 +415,8 @@ export class ChunkStore {
         void response.body?.cancel().catch(() => {})
         if (!isQuotaError(error)) throw error
         if (attempt >= MAX_EVICTIONS_PER_WRITE) throw new QuotaError()
+        // `whole` is the size of what this write is part of: no package is dropped for the impossible.
+        if (whole !== undefined && (await beyondQuota(whole))) throw new QuotaError()
         if (!(await evictColdestPackage(this.pkgId))) throw new QuotaError()
       }
     }
@@ -439,6 +444,15 @@ let onPackageEvicted: ((pkgId: string) => Promise<void> | void) | null = null
 
 export function setEvictionListener(listener: (pkgId: string) => Promise<void> | void): void {
   onPackageEvicted = listener
+}
+
+/**
+ * Whether the origin could not hold this much with nothing else on it. Then eviction cannot make
+ * the room, and would only cost the learner every package kept for offline before the write failed.
+ */
+async function beyondQuota(bytes: number): Promise<boolean> {
+  const estimate = await storageEstimate()
+  return estimate !== null && bytes > estimate.quota
 }
 
 async function evictColdestPackage(exceptPkgId: string): Promise<boolean> {

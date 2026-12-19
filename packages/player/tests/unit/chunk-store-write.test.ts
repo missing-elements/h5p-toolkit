@@ -133,6 +133,43 @@ describe('ChunkStore writes', () => {
     expect(text([...fake.stored.values()][0])).toBe('hello')
   })
 
+  it('evicts nothing for a write that is part of more than the site may ever hold', async () => {
+    // An entry of 5000 bytes on an origin allowed 1000, as a first chunk and as a whole file: no
+    // eviction makes room for it, so the packages a learner keeps for offline stay.
+    const writes: Array<(store: ChunkStore) => Promise<void>> = [
+      (store) => store.putChunk('big.bin', 0, new Uint8Array(8), 5000),
+      (store) => store.putWhole('big.js', () => new Blob(['x']).stream(), 'text/javascript', 5000)
+    ]
+    for (const write of writes) {
+      vi.stubGlobal('caches', fakeCaches(true).caches)
+      vi.stubGlobal('navigator', { storage: { estimate: async () => ({ usage: 900, quota: 1000 }) } })
+      const evicted: string[] = []
+      setEvictionPolicy(async () => 'colder')
+      setEvictionListener((pkgId) => {
+        evicted.push(pkgId)
+      })
+
+      await expect(write(new ChunkStore('pkg'))).rejects.toBeInstanceOf(QuotaError)
+      expect(evicted).toEqual([])
+    }
+  })
+
+  it('still evicts for a write that the site could hold, and for one whose whole is not known', async () => {
+    for (const whole of [800, undefined]) {
+      const fake = fakeCaches(true)
+      vi.stubGlobal('caches', fake.caches)
+      vi.stubGlobal('navigator', { storage: { estimate: async () => ({ usage: 900, quota: 1000 }) } })
+      const evicted: string[] = []
+      setEvictionPolicy(async () => 'colder')
+      setEvictionListener((pkgId) => {
+        evicted.push(pkgId)
+      })
+
+      await new ChunkStore('pkg').putChunk('big.bin', 0, new Uint8Array(8), whole)
+      expect(evicted).toEqual(['colder'])
+    }
+  })
+
   it('empties the victim before deleting it, so the space is back before the retry', async () => {
     const fake = fakeCaches(true)
     vi.stubGlobal('caches', fake.caches)
