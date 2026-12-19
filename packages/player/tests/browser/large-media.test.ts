@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import { CHUNK_SIZE, INLINE_MAX_SIZE, JOB_REQUEST_DEDUPE_MS } from '../../src/shared/constants'
 import { ChunkStore, cacheNameFor } from '../../src/shared/chunk-store'
+import { packageLockName } from '../../src/shared/locks'
 import { LARGE_ENTRY_SIZE } from '../../scripts/lib/fixture-names.mjs'
 import { FIXTURES, clearPackageCaches, frameFetch, play, virtualUrl, waitFor } from './utils'
 
@@ -211,6 +212,32 @@ describe('a large deflated entry', () => {
     await expect(asked).resolves.toBeUndefined()
     expect(performance.now() - lost.seen[0]).toBeGreaterThan(JOB_REQUEST_DEDUPE_MS - 500)
     await waitFor(async () => (await store.getMeta(MEDIA))?.complete === true, 60_000)
+  })
+
+  it('asks for no job while one lives in another tab, before it has stored anything, and asks once it has gone', { timeout: 90_000 }, async () => {
+    await fromNothing()
+    const lost = withoutJobs()
+    let release = () => {}
+    let pkgId = ''
+    try {
+      pkgId = (await play(FIXTURES.largeDeflated)).pkgId!
+      await fromNothing()
+      // Another tab's job on the entry: it holds the entry's lock, and nothing of it is stored yet.
+      const name = packageLockName(pkgId, MEDIA)
+      void navigator.locks.request(name, () => new Promise<void>((resolve) => (release = resolve)))
+      await waitFor(async () => ((await navigator.locks.query()).held ?? []).some((lock) => lock.name === name))
+      const before = lost.seen.length
+
+      // The frame's <video> asks for the entry as it boots.
+      await play(FIXTURES.largeDeflated)
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+      expect(lost.seen.length, 'a job was asked for').toBe(before)
+    } finally {
+      release()
+      lost.stop()
+    }
+    // That tab closes with nothing written: the request asks once the entry has been silent for the stall bound.
+    await waitFor(async () => (await new ChunkStore(pkgId).getMeta(MEDIA))?.complete === true, 60_000)
   })
 
   it('refuses a range outside the entry without asking for its job', { timeout: 60_000 }, async () => {

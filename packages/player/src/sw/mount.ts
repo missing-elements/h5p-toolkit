@@ -666,7 +666,8 @@ class VirtualServer {
     }
 
     if (!meta || (!meta.complete && meta.available === 0)) {
-      await askAgain()
+      // Not while a job on its lock lives, in any tab: this tab's queue would wait behind it.
+      if (!(await jobLives(pkgId, entry.name))) await askAgain()
       // Its first flush, or word that it is queued behind another extraction: either way the
       // headers go out now and the body follows the watermark down. Only silence gives up.
       meta = await waitForWatermark(store, entry.name, 1, { onStall: askAgain, queuedIsEnough: true })
