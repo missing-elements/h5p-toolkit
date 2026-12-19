@@ -118,8 +118,9 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   a tag after its `file` is set, and after a `file` and then a `src`.
 - **A later `src` wins over a `file`, in the document or out of it.** The callback cleared the file
   only while connected, so a page that set `file` and then `src` on an element not yet appended
-  played the file. Not the markup's own `src`, which an upgrade replays after the constructor, after
-  a `file` the page set before the tag was defined (`markupSrc`). `local-file.test.ts` has both.
+  played the file. The markup's own `src` is the exception: an upgrade replays it after the
+  constructor, and that replay leaves a `file` the page set before the tag was defined
+  (`markupSrc`). `local-file.test.ts` has both.
 
 ## The element's own box
 

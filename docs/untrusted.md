@@ -120,8 +120,9 @@ In either mode:
   there. A field that takes a file or a URL can name any address on your site, and the browser
   loads it as your own pages would, with your visitors' cookies: an image makes a `GET` request,
   and an embed field shows one of your pages inside the content. So no `GET` on your site should
-  change anything. For a site with signed-in users, [Embed](setup.md#embed) puts the player on a
-  separate domain, where content reaches none of this.
+  change anything, however you set up. For a site with signed-in users, [Embed](setup.md#embed)
+  puts the player on a separate site: content can still name your addresses, but it asks for them
+  cross-site, and the browser sends at most the cookies you set `SameSite=None`.
 - **Correctness.** The check is about safety. Whether a package works at all is what
   [`h5p-verify`](verify.md) answers; `h5p-verify` plays it untrusted, the way your site will, and
   lists what the check removes from it.

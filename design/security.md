@@ -140,7 +140,8 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   origin on top. What the same origin leaves open is a request: a file field or an embed's
   `source` may name any address on the host's site, which the browser asks for with the site's
   cookies, as H5P's core and the plugins allow too. Refusing `..` in paths would not close it, as
-  an absolute URL does the same; only another origin does, which `docs/untrusted.md` says.
+  an absolute URL does the same. Embed's separate site leaves the request but not the cookies:
+  asked cross-site, it carries at most those set `SameSite=None`, which `docs/untrusted.md` says.
 
   `tests/browser/untrusted.test.ts` plays `untrusted.h5p`, whose own copy of the fixture content
   type marks the frame, against the bundle and then trusted, checks each content type and the
