@@ -196,6 +196,14 @@ describe('PackageReader.open, on a source that cannot be read', () => {
     })
   })
 
+  it('keeps the message of a refusal made under it, as one of an index too large to read', async () => {
+    const { handle } = memoryHandle(await archive())
+    const said = "The archive's index is 33554432 bytes, and the player reads one of at most 16777216"
+    const refusing: SourceHandle = { ...handle, read: () => Promise.reject(new PlayerError('bad-archive', said)) }
+
+    await expect(PackageReader.open('pkg', refusing)).rejects.toMatchObject({ code: 'bad-archive', message: said })
+  })
+
   it('still calls bytes that are not a zip a bad archive', async () => {
     const { handle } = memoryHandle(new Uint8Array(4096))
 
