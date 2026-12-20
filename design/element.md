@@ -41,7 +41,8 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   `indexed` reply, read off the reader), and which bundle supplied missing libraries, with
   `fromCache` for the earlier-download fallback (the privacy line "nothing left this origin"). All
   three ride on `ready`'s detail with `pkgId` and `revision`, and are `null` again after
-  `forgetPackage`. Deliberately not exposed: the index summary (deflated media, whether a video
+  `forgetPackage`. A frame booted early on a host without `Range` says `ready` before the final
+  index: the metadata is set from the partial index that booted it, and `revision` is still `null`. Deliberately not exposed: the index summary (deflated media, whether a video
   can stream), which only the Service Worker has.
 - **Clearing site data demolishes three things at once, all held by handles that still look
   valid.** The IndexedDB connection is force-closed, so `idb.ts` listens for `versionchange` and

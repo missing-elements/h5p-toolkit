@@ -792,10 +792,7 @@ export class H5PPlayerElement extends HTMLElement {
       this.iframe.title = frameTitle(indexed.title)
       this.reportDowngrades(indexed.downgraded)
       this.internalRevision = indexed.revision ?? null
-      this.internalMetadata =
-        indexed.metadata || indexed.mainLibrary
-          ? { ...indexed.metadata, ...(indexed.mainLibrary ? { mainLibrary: indexed.mainLibrary } : {}) }
-          : null
+      this.internalMetadata = packageMetadata(indexed)
       this.revisionSettled = true
       this.releaseStatements()
       // A state saved before this answer (frame booted early without `Range`) is stamped with the
@@ -857,6 +854,8 @@ export class H5PPlayerElement extends HTMLElement {
         if (reply.ready === true) {
           booted = true
           this.iframe.title = frameTitle(reply.title)
+          // The frame says `ready` long before the final index: the manifest is read already.
+          this.internalMetadata = packageMetadata(reply)
           this.navigateFrame(frameUrl)
         }
       })()
@@ -2052,6 +2051,11 @@ async function readPackIndex(base: string): Promise<Array<PackLibrary & { url: s
   )
   if (libraries.length === 0) throw new PlayerError('bad-archive', `${url} is not the index of a library pack`)
   return libraries
+}
+
+/** The manifest's metadata with the content type, as `metadata` gives them; `null` with neither. */
+function packageMetadata({ metadata, mainLibrary }: { metadata?: ContentMetadata; mainLibrary?: string }): PackageMetadata | null {
+  return metadata || mainLibrary ? { ...metadata, ...(mainLibrary ? { mainLibrary } : {}) } : null
 }
 
 /** A statement from the frame in the shape `emitStatement` holds it. */
