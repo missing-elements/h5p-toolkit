@@ -59,8 +59,9 @@ breaches the GDPR (LG München I, 3 O 17493/20, 2022).
 
 The element emits each statement as an `xapi` event and keeps nothing.
 
-- Without the `user` property, the actor is H5P's anonymous one. With it, the statement carries
-  the name and email you set.
+- Without the `user` property, the actor is H5P's anonymous one: an xAPI account whose name is a
+  random id the player keeps in its origin's `localStorage`, and whose `homePage` is that origin.
+  With it, the statement carries the name and email you set.
 - `context.revision` identifies the package build, and `context.platform` the player version.
   Neither identifies the learner.
 - On the Embed setup, statements reach your page only when the address names your page's origin in

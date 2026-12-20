@@ -33,7 +33,7 @@ const extrasOf = (win: Window) =>
   (win as unknown as { H5P: { instances: Array<{ extras: Record<string, unknown> }> } }).H5P.instances[0].extras
 
 interface Statement {
-  actor?: { name?: string; mbox?: string }
+  actor?: { name?: string; mbox?: string; account?: { name?: string; homePage?: string } }
   object?: { id?: string; definition?: { name?: Record<string, string> } }
 }
 
@@ -183,5 +183,7 @@ describe('the display and loading options', () => {
     expect(integration(frameWindow(player)).user).toBeUndefined()
     const statement = await complete(player)
     expect(statement.actor?.mbox).toBeUndefined()
+    // xAPI's account needs both: an LRS refuses one without the system it is an account on.
+    expect(statement.actor?.account).toEqual({ name: expect.any(String), homePage: location.origin })
   })
 })
