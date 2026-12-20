@@ -1,3 +1,4 @@
+import { LARGE_ENTRY_SIZE } from '../../scripts/lib/fixture-names.mjs'
 import { afterEach, describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { ReadyDetail } from '../../src/h5p-offline-player'
@@ -71,6 +72,22 @@ describe('supplying missing libraries', () => {
     expect(fromPackage.status).toBe(200)
     expect((await fromPackage.json()).message).toBe('Libraries came from somewhere else.')
   })
+
+  it("has a bundle's large deflated file extracted, under the bundle's package id", async () => {
+    await clearPackageCaches()
+    const player = await playWithLibraries(FIXTURES.needsLibraries, FIXTURES.largeLibraries)
+
+    const big = await frameFetch(player, virtualUrl(player, 'H5P.OfflineTest-1.0/media/big.bin'))
+    expect([200, 206]).toContain(big.status)
+    let length = (await big.arrayBuffer()).byteLength
+    // What exists is served at once, as a shorter `206`; the rest is asked for as a media element would.
+    while (length < LARGE_ENTRY_SIZE) {
+      const more = await frameFetch(player, virtualUrl(player, 'H5P.OfflineTest-1.0/media/big.bin'), { headers: { range: `bytes=${length}-` } })
+      expect(more.status).toBe(206)
+      length += (await more.arrayBuffer()).byteLength
+    }
+    expect(length).toBe(LARGE_ENTRY_SIZE)
+  }, 60_000)
 
   it('merges the manifests, so a dependency only the bundle names still loads', async () => {
     const player = await playWithLibraries(FIXTURES.needsLibraries, FIXTURES.libraries)

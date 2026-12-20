@@ -310,6 +310,8 @@ export class H5PPlayerElement extends HTMLElement {
   private revisionSettled = false
   /** `h5p.json`'s metadata and content type, once the index has read them. See `metadata`. */
   private internalMetadata: PackageMetadata | null = null
+  /** The libraries this load attached, bundle and pack parts, by package id: their jobs are its. */
+  private attachedSources = new Map<string, SourceDescriptor>()
   /** The bundle that supplied the libraries, once one has. See `libraryBundle`. */
   private internalLibraryBundle: LibraryBundle | null = null
   /** What played at an older minor than the content names, once the index has said. See `downgradedLibraries`. */
@@ -716,6 +718,7 @@ export class H5PPlayerElement extends HTMLElement {
     this.internalLibraryBundle = null
     this.internalDowngraded = []
     this.currentSource = null
+    this.attachedSources.clear()
   }
 
   private async startLoad(): Promise<void> {
@@ -1026,7 +1029,10 @@ export class H5PPlayerElement extends HTMLElement {
         this.send({ type: 'register', record: { ...this.recordFor(pkgId, source), role: 'libraries', untrusted: undefined } })
       )
     ))
-    for (const { pkgId } of parts) this.holdPackage(pkgId, signal)
+    for (const { pkgId, source } of parts) {
+      this.holdPackage(pkgId, signal)
+      this.attachedSources.set(pkgId, source)
+    }
 
     if (!quiet) this.setState('downloading')
     const fetched = step(await this.runPartDownloads(parts, signal))
@@ -1112,6 +1118,8 @@ export class H5PPlayerElement extends HTMLElement {
         step(await this.send({ type: 'index', pkgId: earlier }))
         step(await this.send({ type: 'attach-libraries', ...load, libraryPkgId: earlier }))
         this.holdPackage(earlier, signal)
+        // Read from the chunk store, which knows the size: the URL only names it.
+        this.attachedSources.set(earlier, { type: 'chunked', url, size: null })
         this.internalLibraryBundle = { url, origin: new URL(url).origin, fromCache: true }
         return
       }
@@ -1141,6 +1149,7 @@ export class H5PPlayerElement extends HTMLElement {
       step(await this.send({ type: 'attach-libraries', ...load, libraryPkgId }))
       // Held like the package: eviction would otherwise be free to take the bundle it reads from.
       this.holdPackage(libraryPkgId, signal)
+      this.attachedSources.set(libraryPkgId, bundle)
       this.internalLibraryBundle = { url, origin: new URL(url).origin, fromCache: false }
     } catch (error) {
       if (signal.aborted) throw error
@@ -1814,7 +1823,9 @@ export class H5PPlayerElement extends HTMLElement {
   }
 
   private handleWorkerRequest(message: FromWorkerMessage): void {
-    if (message.pkgId !== this.internalPkgId) return
+    // A bundle's or a pack part's large entry is extracted under its own package id.
+    const attached = this.attachedSources.get(message.pkgId)
+    if (message.pkgId !== this.internalPkgId && !(attached && message.type === 'need-job')) return
 
     if (message.type === 'need-file') {
       if (!this.currentFile) return
@@ -1829,13 +1840,14 @@ export class H5PPlayerElement extends HTMLElement {
       return
     }
 
-    if (!this.currentSource) return
+    const source = message.pkgId === this.internalPkgId ? this.currentSource : attached
+    if (!source) return
     this.postToJobs({
       type: 'extract',
       pkgId: message.pkgId,
       entry: message.entry,
       location: message.location,
-      source: this.currentSource
+      source
     })
   }
 
