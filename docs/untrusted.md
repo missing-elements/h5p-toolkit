@@ -85,7 +85,7 @@ the visitor, naming the package's host:
 ```js
 player.addEventListener('error', (e) => {
   const missing = e.detail.missingLibraries
-  if (missing?.carried && !player.trusted && userAgreesToRunCodeFrom(new URL(player.src, location.href).host)) {
+  if (missing?.carried && !player.trusted && userAgreesToRunCodeFrom(new URL(player.src, document.baseURI).host)) {
     const src = player.src
     player.trusted = true
     player.removeAttribute('src')
