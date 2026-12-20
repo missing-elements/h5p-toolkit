@@ -176,7 +176,7 @@ describe('playing a package', () => {
       const settled = waitForSettled(player)
       player.setAttribute('src', 'needs-libraries.h5p')
       expect(await settled).toEqual({ ok: true })
-      expect(player.source?.url).toBe(new URL(FIXTURES.needsLibraries, location.origin).href)
+      expect(player.source).toMatchObject({ url: new URL(FIXTURES.needsLibraries, location.origin).href })
       expect(player.libraryBundle?.url).toBe(new URL(FIXTURES.libraries, location.origin).href)
     } finally {
       base.remove()
