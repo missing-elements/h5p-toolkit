@@ -192,4 +192,17 @@ describe('resilientStream', () => {
     expect(aborted).toBe(true)
     expect(host.requests).toHaveLength(1)
   })
+
+  it('asks nothing again once cancelled while it waits to', async () => {
+    const host = scriptedHost([failsWith(new TypeError('Failed to fetch')), whole])
+    const reader = resilientStream(RANGE, host.open).getReader()
+    const read = reader.read()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(host.requests).toHaveLength(1)
+
+    await reader.cancel()
+    await read
+    await vi.advanceTimersByTimeAsync(READ_RETRY_DELAY_MS * 4)
+    expect(host.requests).toHaveLength(1)
+  })
 })

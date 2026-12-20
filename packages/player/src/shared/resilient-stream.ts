@@ -70,6 +70,8 @@ export function resilientStream(
               )
             }
             await delay(READ_RETRY_DELAY_MS * 2 ** attempt, () => cancelled)
+            // Cancelled while it waited: the stream is closed, and nothing reads another request.
+            if (cancelled) return
             attempt += 1
           }
         }
