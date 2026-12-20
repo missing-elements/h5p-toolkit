@@ -324,7 +324,8 @@ function filterTag(piece: string, allowed: Set<string>, allowedStyles: RegExp[] 
   const match = TAG.exec(piece)
   if (!match) {
     const comment = commentEnding(piece)
-    return comment !== undefined && allowed.has('!--') ? comment : ''
+    // A browser ends a comment at `--!>` too, and at once after `<!-->`: kept, the rest is markup.
+    return comment !== undefined && allowed.has('!--') && !/^<!---?>|--!>/.test(comment) ? comment : ''
   }
   const elem = match[2]
   if (!allowed.has(elem.toLowerCase())) return ''

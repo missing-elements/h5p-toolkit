@@ -151,6 +151,14 @@ describe('filterXss on hostile text', () => {
     expect(filterXss('<! <!--x-->', ['p'])).toBe('')
   })
 
+  it('keeps no comment a browser would end before its `-->`, which would leave the rest markup', () => {
+    // `--!>` ends a comment too, and `<!-->` and `<!--->` end at once: what follows them is a tag.
+    for (const text of ['<!-- a --!><b>x</b> -->', '<!--><b>x</b>-->', '<!---><b>x</b>-->']) {
+      expect(filterXss(text, ['!--', 'b']), text).toBe('')
+    }
+    expect(filterXss('<!----> <!-- a -- b -->', ['!--'])).toBe('<!----> <!-- a -- b -->')
+  })
+
   it('writes references as upstream\'s patterns do', () => {
     const upstream = (text: string) =>
       text
