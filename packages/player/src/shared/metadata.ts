@@ -23,7 +23,7 @@ const TEXT_FIELDS = ['title', 'license', 'licenseVersion', 'licenseExtras', 'sou
  * reads its table unchecked: any other string, such as `MIT`, would die at boot, so it is left out.
  */
 const KNOWN_LICENSES = new Set([
-  'U', 'CC BY', 'CC BY-SA', 'CC BY-ND', 'CC BY-NC', 'CC BY-NC-SA', 'CC BY-NC-ND', 'CC0 1.0', 'GNU GPL', 'PD', 'CC PDM', 'C'
+  'U', 'CC BY', 'CC BY-SA', 'CC BY-ND', 'CC BY-NC', 'CC BY-NC-SA', 'CC BY-NC-ND', 'CC0 1.0', 'GNU GPL', 'PD', 'ODC PDDL', 'CC PDM', 'C'
 ])
 
 /**

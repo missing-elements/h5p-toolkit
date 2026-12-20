@@ -260,7 +260,10 @@ How a package's bytes reach the H5P runtime: the Service Worker's virtual file s
   - **The element boots only when `bootReady()` holds:** `h5p.json` has arrived and every
     dependency it declares resolves to a folder that is present *and finished arriving* — a
     folder has finished once an entry of a later folder has arrived, since exporters write a
-    folder's files together. An index the scanner had to give up on never says ready.
+    folder's files together. An index the scanner had to give up on never says ready. It gives
+    up, and throws nothing, on what is not a header, a descriptor never found, and a zip64 field
+    cut short or naming a size over 2^53: such a field threw a raw `RangeError` through the
+    download, which then failed (`forward-index.test.ts`). The central directory decides at the end.
   - **On a partial reader a miss waits; it does not 404.** A 404 is taken as a fact about the
     package: by the worker's walk, by the boot script's upgrade lookup, and by the player's
     library loader. `awaitEntry` wakes on each index publish and each move of the archive

@@ -675,6 +675,25 @@ export class PackageReader {
     return { ...this.manifest, preloadedDependencies: [...kept.values()] }
   }
 
+  /**
+   * The manifest the frame boots from: merged with what is attached, or the package's own with the
+   * sub-content libraries its content names and it carries, as a platform lists them on save.
+   */
+  async bootManifest(): Promise<PackageManifest> {
+    if (this.hasFallbacks) return this.mergedManifest()
+    const own = this.manifest.preloadedDependencies ?? []
+    const names = this.entryNames()
+    const available = this.availableLibraries()
+    const listed = new Set(own.map(({ machineName }) => machineName))
+    const added: LibraryDependency[] = []
+    for (const dependency of await this.contentLibraries()) {
+      if (listed.has(dependency.machineName) || reachableFolder(dependency, names, available, this.downgrades) === undefined) continue
+      listed.add(dependency.machineName)
+      added.push(dependency)
+    }
+    return added.length > 0 ? { ...this.manifest, preloadedDependencies: [...own, ...added] } : this.manifest
+  }
+
   private contentJson: Promise<unknown> | null = null
 
   /**
@@ -760,7 +779,8 @@ export class PackageReader {
           booted(entry.name) &&
           entry.strategy.kind === 'inline' &&
           !entry.zip!.encrypted &&
-          (entry.method === STORED || entry.method === DEFLATE) &&
+          // A stored one of two lengths is refused when asked for; warmed, it would be served short.
+          (entry.method === DEFLATE || (entry.method === STORED && entry.compressedSize === entry.size)) &&
           entry.compressedSize <= WARM_ENTRY_MAX_SIZE &&
           !isMediaEntry(entry.name)
       )
@@ -819,6 +839,7 @@ export class PackageReader {
    * memory. A forward entry has no zip.js object behind it, so `DecompressionStream` inflates it.
    */
   inflate(entry: IndexedEntry): ReadableStream<Uint8Array> {
+    if (entry.method === STORED) storedAsDeclared(entry)
     const zip = entry.zip
     if (!zip) return this.inflateDirect(entry)
 
@@ -905,11 +926,23 @@ export class PackageReader {
 
   /** Streams a range of an entry's compressed bytes straight out of the source. No storage. */
   async sliceStream(entry: IndexedEntry, range: ByteRange): Promise<ReadableStream<Uint8Array>> {
+    if (entry.method === STORED) storedAsDeclared(entry)
     const data = await this.dataRange(entry)
     return this.handle.stream({
       start: data.start + range.start,
       end: data.start + range.end
     })
+  }
+}
+
+/**
+ * A stored entry's bytes go out as they lie, so they must be the file: neither ciphertext nor of
+ * another length than declared, which a slice would read past into the entries after it.
+ */
+function storedAsDeclared(entry: IndexedEntry): void {
+  if (entry.encrypted || entry.zip?.encrypted) throw new PlayerError('bad-archive', `${entry.name} is encrypted`)
+  if (entry.compressedSize !== entry.size) {
+    throw new PlayerError('bad-archive', `${entry.name} is stored as ${entry.compressedSize} bytes and declares ${entry.size}`)
   }
 }
 

@@ -13,6 +13,8 @@ export const FIXTURES = {
   english: '/fixtures/english.h5p',
   /** `basic.h5p` with empty files: a script its library loads, and two under `content/`, deflated and stored. */
   emptyFiles: '/fixtures/empty-files.h5p',
+  /** `basic.h5p` whose content type's `library.json` asks for the fullscreen button, as few do. */
+  fullscreen: '/fixtures/fullscreen.h5p',
   /** The content type with an Answer button, reporting `answered`, and a child of itself as a part. */
   finished: '/fixtures/finished.h5p',
   largeDeflated: '/fixtures/large-deflated.h5p',
@@ -75,6 +77,8 @@ export const FIXTURES = {
   writtenFor13: '/fixtures/upgrade-1.3.h5p',
   /** Written for 1.2, the version served, with sub-content at 1.2, a minor ahead of every source here. */
   newerChild: '/fixtures/newer-child.h5p',
+  /** A whole package whose `h5p.json` lists the main library alone; its content names a child type it carries. */
+  unlistedChild: '/fixtures/unlisted-child.h5p',
   /** Library folders with no version suffix, the shape older packages use. */
   unversioned: '/fixtures/unversioned.h5p',
   unversionedPack: '/fixtures/unversioned-pack.h5p'

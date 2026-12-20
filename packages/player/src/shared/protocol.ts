@@ -324,6 +324,8 @@ export interface LibraryLoad {
   directories: Record<string, string>
   /** The library folders, reachable from the package, that carry an `upgrades.js`. */
   upgrades: string[]
+  /** The main library's `fullscreen` flag, which is whether H5P shows its fullscreen button. */
+  fullscreen: boolean
 }
 
 export type ErrorCode =

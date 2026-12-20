@@ -53,7 +53,15 @@ Which libraries a package plays with: the check that it has them, the sources in
   reachable — its folder exactly, or a compatible newer minor by the rule `get()` serves with — and
   as the content wrote it, since the file server maps the folder. The middle step is not a
   refinement: a bundle whose `h5p.json` lists nothing, as the pack's does, leaves sub-content
-  unloaded without it. `merged-manifest.test.ts` pins all three.
+  unloaded without it. `merged-manifest.test.ts` pins all three. With nothing attached, the
+  frame still boots from the middle step (`bootManifest`): a whole package whose `h5p.json` names
+  its main library alone, as a tool may write one, carried its sub-content types and never loaded
+  them, where a platform lists them on save. Only those it carries are added, after its own list,
+  so a real export, which lists them all, boots as before: in none of the 91 test packages does
+  the content name a carried library `h5p.json` omits (counted once; no test runs over them).
+  `libraries.test.ts` plays one generated package that does. An early boot, before
+  `content/content.json` has arrived, has the package's own list only: waiting for it would hold
+  the boot behind any media written ahead of it.
 - **Addons are added as the platforms add them.** An addon is a library whose `library.json`
   names, under `addTo.content.types[].text.regex`, the content it goes with: `H5P.MathDisplay`,
   for text holding LaTeX, is the one there is. The hub does not serve it; a site's administrator

@@ -36,7 +36,11 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   a large package like any other and evicts idle ones to fit, unless it is more than the origin
   may hold at all (*Nothing is evicted for what the origin could never hold* in storage.md).
   `tests/unit/declared-size.test.ts`
-  holds each path, and `jobs-worker.test.ts` the extraction through the real worker.
+  holds each path, and `jobs-worker.test.ts` the extraction through the real worker. A stored
+  entry goes out as it lies, sliced from the source, so it is refused unread when its two sizes
+  differ or it is encrypted (`storedAsDeclared`): a longer declared size was sliced on into the
+  entries after it, and an encrypted one was served as its ciphertext. None of the 343 stored
+  entries in the 91 test packages and the pack is either (`package-reader.test.ts`).
 - **An untrusted package plays as data, and every package is untrusted unless the page sets
   `trusted`.** This matches what lets the CMS plugins accept packages
   from authors: they install library code from an upload only for a user who may update
@@ -48,7 +52,10 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   Everything else it carries is withheld, its library folders above all, so the libraries come
   only from `libraries`, which defaults to `pack` in this mode, since nothing could play it
   otherwise. The bundle is the host's choice and is exempt (`role: 'libraries'` is never opened
-  untrusted). The withheld names are kept so a refusal can say whether the package's own copy
+  untrusted). The role is the shared row's, which the last registration of the archive wrote, so it
+  exempts only a reader opened with no load key, which is how a bundle is registered and attached:
+  a page that played an archive untrusted while another player named it as its bundle had the
+  first load's reader opened trusted once the worker restarted (`worker-stopped.test.ts`). The withheld names are kept so a refusal can say whether the package's own copy
   would have supplied what the sources lack: `MissingLibraries.carried`, which is how the demo
   pages know to ask before playing it trusted, and the one case in which they ask, beside an embed
   site with no pack to play it with.
@@ -130,7 +137,11 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   nothing. Packages a site did not make can therefore be installed as they are, and a site
   with signed-in users can install with `trusted` on no package, which is the plugins'
   arrangement: library code the host chose, content checked, same origin. Embed adds a separate
-  origin on top.
+  origin on top. What the same origin leaves open is a request: a file field or an embed's
+  `source` may name any address on the host's site, which the browser asks for with the site's
+  cookies, as H5P's core and the plugins allow too. Refusing `..` in paths would not close it, as
+  an absolute URL does the same. Embed's separate site leaves the request but not the cookies:
+  asked cross-site, it carries at most those set `SameSite=None`, which `docs/untrusted.md` says.
 
   `tests/browser/untrusted.test.ts` plays `untrusted.h5p`, whose own copy of the fixture content
   type marks the frame, against the bundle and then trusted, checks each content type and the

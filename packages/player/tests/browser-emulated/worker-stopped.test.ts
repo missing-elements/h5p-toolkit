@@ -2,7 +2,8 @@
 import { cdp } from 'vitest/browser'
 import { afterEach, describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
-import { clearPackageCaches, play } from '../browser/utils'
+import type { H5PPlayerElement } from '../../src/h5p-offline-player'
+import { FIXTURES, UNTRUSTED, clearPackageCaches, frameFetch, play, virtualUrl, waitForSettled } from '../browser/utils'
 
 /**
  * A load after the browser stopped the Service Worker (#136): its block cache is gone, so the index
@@ -29,6 +30,26 @@ describe('a load after the browser stopped the worker', () => {
     const log = crypto.randomUUID()
     // Its index is read from the blocks the first load kept, and its files from the warm's copies.
     expect(await reloadAfterStop(`/counted/basic.h5p?log=${log}&etag=1`, log)).toEqual(['bytes=0-0'])
+  })
+
+  it('keeps a load untrusted when another player names its package as a bundle', async () => {
+    const untrusted = await play(FIXTURES.untrusted, { ...UNTRUSTED, libraries: FIXTURES.libraries })
+    // Another player on the page takes the same archive for its libraries, which registers it so.
+    const other = document.createElement('h5p-player') as H5PPlayerElement
+    other.trusted = true
+    other.setAttribute('libraries', FIXTURES.untrusted)
+    document.body.append(other)
+    const settled = waitForSettled(other)
+    other.setAttribute('src', FIXTURES.needsLibraries)
+    await settled
+
+    // The worker is stopped, as a browser does when idle, and opens the first load again.
+    await cdp().send('ServiceWorker.enable')
+    await cdp().send('ServiceWorker.stopAllWorkers')
+    const script = await frameFetch(untrusted, virtualUrl(untrusted, 'H5P.OfflineTest-1.0/offline-test.js'))
+    expect(script.status).toBe(200)
+    expect(await script.text()).not.toContain('ownLibraryRan')
+    expect((await frameFetch(untrusted, virtualUrl(untrusted, 'content/page.html'))).status).toBe(404)
   })
 
   it('reads the index again when the host gave none', async () => {

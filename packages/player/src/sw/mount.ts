@@ -417,6 +417,8 @@ class VirtualServer {
         )
       : undefined
 
+    // A picked file has no URL to name: its package's route, without the key each load has its own of.
+    const activityId = settings.frameOptions?.activityId ?? `${this.routes.virtual}${load.pkgId}`
     const nonce = createNonce()
     const body = buildFrameDocument({
       pkgId: load.pkgId,
@@ -427,7 +429,7 @@ class VirtualServer {
       title: record.title,
       metadata: record.metadata,
       allowOrigins: settings.allowOrigins,
-      frameOptions: settings.frameOptions,
+      frameOptions: { ...settings.frameOptions, activityId },
       upgrades,
       language: settings.language,
       untrusted: settings.untrusted === true,
@@ -453,7 +455,7 @@ class VirtualServer {
     // once the archive is whole, as in `serveEntry`.
     let reader = await this.refresh(load, await this.reader(load))
     this.booted.add(reader)
-    const manifest = reader.hasFallbacks ? await reader.mergedManifest() : reader.manifest
+    const manifest = await reader.bootManifest()
     // A download that stops moving is a stall, answered with a retry as an entry's is, and not a
     // library the package lacks: a lookup that found one ends the walk's waiting.
     let stalled: string | undefined
@@ -845,8 +847,10 @@ class VirtualServer {
     // A picked file the page stored whole is read from the store, with no File asked for (#309).
     const stored = record.source.type === 'file' && (await new ChunkStore(pkgId).getArchiveMeta())?.complete === true
     const file = record.source.type === 'file' && !stored ? await this.fileFor(pkgId) : undefined
-    // A bundle registered to supply libraries is the host's choice, never the package's.
-    const untrusted = settings.untrusted === true && record.role !== 'libraries'
+    // A bundle is the host's choice, registered with no key; a keyed load plays a package, whatever
+    // role another player's registration of the same archive wrote into the shared row.
+    const asLibraries = load.view === undefined && record.role === 'libraries'
+    const untrusted = settings.untrusted === true && !asLibraries
     const { libraryPkgId, parts = [], superseded = [] } = settings
     const downgrade = settings.downgrade === true
     // The pack's parts first, then a bundle: the parts are what was planned for this package.
@@ -880,7 +884,7 @@ class VirtualServer {
     const reader = await PackageReader.open(pkgId, handle, { requireLibraries: false, untrusted, superseded, downgrade })
     for (const id of attached) reader.use(await this.reader({ pkgId: id }))
     await reader.settleRevision()
-    if (record.role !== 'libraries') this.playable.add(reader)
+    if (!asLibraries) this.playable.add(reader)
 
     await this.rememberManifest(record, reader)
     return reader

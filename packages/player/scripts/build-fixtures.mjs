@@ -170,6 +170,17 @@ built.push([
   })
 ])
 
+// 1f. A content type whose `library.json` asks for the fullscreen button, as Course Presentation's
+//     does: H5P shows it for such a type only, and the fixture's own type asks for none.
+built.push([
+  'fullscreen.h5p',
+  await writeArchive('fullscreen.h5p', async (writer) => {
+    const library = JSON.parse(await readFile(resolve(sourceDir, 'H5P.OfflineTest-1.0', 'library.json'), 'utf8'))
+    await writer.add('H5P.OfflineTest-1.0/library.json', new TextReader(JSON.stringify({ ...library, fullscreen: 1 })))
+    await addBaseFiles(writer, { skip: ['H5P.OfflineTest-1.0/library.json'] })
+  })
+])
+
 // 2. A large deflated entry: the Jobs worker inflates it into chunks and the virtual server
 //    serves the prefix that exists as a shorter 206.
 built.push([
@@ -556,6 +567,36 @@ for (const [name, minor, content] of [
     })
   ])
 }
+
+// 6c. A whole package whose `h5p.json` names the main library alone, while its content names a
+//     sub-content type it carries: a platform lists that on save, and boots it.
+built.push([
+  'unlisted-child.h5p',
+  await writeArchive('unlisted-child.h5p', async (writer) => {
+    for (const { entryName, path } of baseFiles) {
+      if (!entryName.startsWith('H5P.OfflineTest-1.0/') || entryName.endsWith('/library.json')) continue
+      await writer.add(entryName.replace('H5P.OfflineTest-1.0/', 'H5P.OfflineTest-1.2/'), new Uint8ArrayReader(new Uint8Array(await readFile(path))))
+    }
+    await writer.add('H5P.OfflineTest-1.2/library.json', new TextReader(JSON.stringify({ ...offlineTestLibrary, minorVersion: 2 })))
+    for (const { entryName, path } of upgradeLibFiles) {
+      await writer.add(entryName, new Uint8ArrayReader(new Uint8Array(await readFile(path))))
+    }
+    await writer.add(
+      'h5p.json',
+      new TextReader(
+        JSON.stringify({
+          title: 'A sub-content type named only in the content',
+          language: 'en',
+          mainLibrary: 'H5P.OfflineTest',
+          embedTypes: ['div'],
+          license: 'U',
+          preloadedDependencies: [{ machineName: 'H5P.OfflineTest', majorVersion: 1, minorVersion: 2 }]
+        })
+      )
+    )
+    await writer.add('content/content.json', new TextReader(JSON.stringify({ message: 'Written for 1.2', child: offlineChild('1.1', 'Named only in the content') })))
+  })
+])
 
 // 7. Library folders with no version suffix, the way older packages are built. Each library is
 //    looked for under the versioned name first and under the bare one after the 404.

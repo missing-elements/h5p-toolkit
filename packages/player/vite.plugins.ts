@@ -114,17 +114,20 @@ export function devServiceWorkerPlugin(): Plugin {
   }
 }
 
-/** Writes `body` in 64 kB slices at about `bytesPerSecond`, for `?throttle=`. */
-async function sendThrottled(res: ServerResponse, body: Buffer, bytesPerSecond: number): Promise<void> {
+/** Writes `body` in 64 kB slices at about `bytesPerSecond`, for `?throttle=`; `cut` drops the link after that many bytes. */
+async function sendThrottled(res: ServerResponse, body: Buffer, bytesPerSecond: number, cut = Infinity): Promise<void> {
   const slice = 64 * 1024
-  for (let at = 0; at < body.length && !res.destroyed; at += slice) {
-    const piece = body.subarray(at, Math.min(at + slice, body.length))
+  const end = Math.min(cut, body.length)
+  for (let at = 0; at < end && !res.destroyed; at += slice) {
+    const piece = body.subarray(at, Math.min(at + slice, end))
     // A client that went away mid-body closes the response; waiting on `drain` alone would park
     // this loop for ever.
     if (!res.write(piece)) await drainedOrClosed(res)
     await new Promise((resolve) => setTimeout(resolve, (piece.length / bytesPerSecond) * 1000))
   }
-  res.end()
+  // The pause after the last piece has let it out: what the destroy drops is only the link.
+  if (end < body.length) res.destroy()
+  else res.end()
 }
 
 /** Resolves when the response can take more, or when there is no one left to take it. */
@@ -197,8 +200,9 @@ function noRangeHandler(dirs: readonly string[]): Connect.NextHandleFunction {
     const name = fixtureName(url.pathname, prefix)
     if (!name) return next()
     // `?throttle=<bytes per second>` paces the body, so a test can watch the player boot from
-    // the forward index while the rest of the archive is still on its way.
+    // the forward index while the rest of the archive is still on its way. With it, `&cut=<bytes>` fails it.
     const throttle = Number(url.searchParams.get('throttle') ?? 0)
+    const cut = Number(url.searchParams.get('cut') ?? Infinity)
 
     archivePath(dirs, name).then((path) => readFile(path)).then(
       (body) => {
@@ -207,7 +211,7 @@ function noRangeHandler(dirs: readonly string[]): Connect.NextHandleFunction {
         res.setHeader('cache-control', 'no-store')
         // Deliberately no `accept-ranges`, and the `range` header on the request is ignored.
         res.statusCode = 200
-        if (throttle > 0) void sendThrottled(res, body, throttle)
+        if (throttle > 0) void sendThrottled(res, body, throttle, cut)
         else res.end(body)
       },
       () => noSuchFixture(res)

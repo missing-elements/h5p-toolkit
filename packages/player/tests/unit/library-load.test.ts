@@ -200,16 +200,16 @@ describe("a library's files", () => {
 })
 
 describe('what the frame is told to load', () => {
-  const walk = (folder: string, majorVersion = 1, minorVersion = 2) =>
+  const walk = (folder: string, majorVersion = 1, minorVersion = 2, more: Record<string, unknown> = {}) =>
     walkLibraries([{ machineName: 'H5P.Main', majorVersion: 1, minorVersion: 0 }], async () => ({
       folder,
-      library: { machineName: 'H5P.Main', majorVersion, minorVersion, preloadedJs: [{ path: 'main.js' }] }
+      library: { machineName: 'H5P.Main', majorVersion, minorVersion, preloadedJs: [{ path: 'main.js' }], ...more }
     }))
   const manifest = { mainLibrary: 'H5P.Main', preloadedDependencies: [{ machineName: 'H5P.Main', majorVersion: 1, minorVersion: 0 }] }
 
   it('names the main library at the version served, in full', async () => {
     const load = libraryLoad(manifest, await walk('H5P.Main-1.2'))
-    expect(load).toEqual({ library: 'H5P.Main 1.2', scripts: ['H5P.Main-1.2/main.js'], styles: [], directories: {} })
+    expect(load).toEqual({ library: 'H5P.Main 1.2', scripts: ['H5P.Main-1.2/main.js'], styles: [], directories: {}, fullscreen: false })
     // A minor of 0 is written, where h5p-standalone left it out and the core read the folder as
     // `H5P.Main-1.undefined`.
     expect(libraryLoad(manifest, await walk('H5P.Main-1.0', 1, 0))?.library).toBe('H5P.Main 1.0')
@@ -219,6 +219,11 @@ describe('what the frame is told to load', () => {
     // An older package keeps a library in a folder named without its version; the core's
     // `H5P.getLibraryPath` builds the name with one.
     expect(libraryLoad(manifest, await walk('H5P.Main'))?.directories).toEqual({ 'H5P.Main-1.2': 'H5P.Main' })
+  })
+
+  it("says whether the main library asks for the fullscreen button, in any of PHP's spellings", async () => {
+    for (const asks of [1, true, '1', '1.0', ' 1']) expect(libraryLoad(manifest, await walk('H5P.Main-1.2', 1, 2, { fullscreen: asks }))?.fullscreen).toBe(true)
+    for (const not of [0, false, '0', 'yes', undefined]) expect(libraryLoad(manifest, await walk('H5P.Main-1.2', 1, 2, { fullscreen: not }))?.fullscreen).toBe(false)
   })
 
   it('is nothing when the main library is not among the dependencies', async () => {

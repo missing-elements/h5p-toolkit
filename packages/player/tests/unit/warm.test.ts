@@ -4,7 +4,7 @@ import { WARM_ENTRY, WARM_GAP } from '../../src/shared/constants'
 import { ChunkStore } from '../../src/shared/chunk-store'
 import { PackageReader } from '../../src/sw/package-reader'
 import { warmPackage } from '../../src/jobs/warm'
-import { manifest, memoryHandle, zipOf } from './helpers/archives'
+import { declaring, manifest, memoryHandle, zipOf } from './helpers/archives'
 
 /**
  * Warming: the spans the index names, and the walk that lands their entries in the cache. A real
@@ -108,6 +108,14 @@ describe('warmSpans', () => {
     const offset = (name: string) => reader.entries.get(name)!.zip!.offset
     expect(spans[0].end).toBe(offset('H5PEditor.A-1.0/library.json'))
     expect(spans[1].end).toBe(offset('H5PEditor.B-1.0/library.json'))
+  })
+
+  it('leaves out a stored entry of another length than it declares, which is refused when asked for', async () => {
+    const bytes = declaring(await zipOf(files, { stored: ['content/videos/v.mp4', 'H5P.A-1.0/a.css'] }), 'H5P.A-1.0/a.css', 400)
+    const reader = await PackageReader.open('pkg', memoryHandle(bytes).handle, { requireLibraries: false })
+    const warmed = reader.warmSpans().flatMap((span) => span.entries.map((entry) => entry.name))
+    expect(warmed).toContain('H5P.A-1.0/a.js')
+    expect(warmed).not.toContain('H5P.A-1.0/a.css')
   })
 
   it('keeps every folder when h5p.json declares nothing the archive carries', async () => {

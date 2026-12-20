@@ -5,7 +5,7 @@ import { H5PPlayerElement } from '../../src/h5p-offline-player'
 import { cacheNameFor } from '../../src/shared/chunk-store'
 import { filePkgId } from '../../src/shared/pkg-id'
 import type { FromJobsMessage } from '../../src/shared/protocol'
-import { FIXTURES, createPlayer, frameDocument, waitForSettled } from './utils'
+import { FIXTURES, createPlayer, frameDocument, pressComplete, waitForEvent, waitForSettled } from './utils'
 
 /**
  * The local-file adapter, the path after downloading by hand from a host without CORS. A `File`
@@ -70,6 +70,38 @@ describe('playing a picked file', () => {
     expect(player.source?.type).not.toBe('file')
   })
 
+  it('plays the src set after a File while the element was out of the document, as a new src wins', async () => {
+    document.body.innerHTML = ''
+    const player = document.createElement('h5p-player') as H5PPlayerElement
+    player.setAttribute('trusted', '')
+    player.style.height = '400px'
+    player.file = await pickFile(FIXTURES.basic)
+    player.src = FIXTURES.english
+    const settled = waitForSettled(player)
+    document.body.append(player)
+
+    expect((await settled).ok).toBe(true)
+    expect(player.file).toBeNull()
+    expect(player.source?.type).not.toBe('file')
+  })
+
+  it('plays a File set before the element was defined over the src its markup named first', async () => {
+    const tag = `h5p-player-late-${Date.now()}`
+    document.body.innerHTML = ''
+    const player = document.createElement(tag) as H5PPlayerElement
+    player.setAttribute('trusted', '')
+    player.setAttribute('src', FIXTURES.english)
+    player.style.height = '400px'
+    Object.assign(player, { file: await pickFile(FIXTURES.basic) })
+    document.body.append(player)
+
+    const settled = waitForSettled(player)
+    customElements.define(tag, class extends H5PPlayerElement {})
+
+    expect((await settled).ok).toBe(true)
+    expect(player.source?.type).toBe('file')
+  })
+
   it('gives the same file the same id, so its cached entries are found again', async () => {
     const file = await pickFile(FIXTURES.basic)
 
@@ -84,6 +116,22 @@ describe('playing a picked file', () => {
     await secondSettled
 
     expect(second.pkgId).toBe(first.pkgId)
+  })
+
+  it('names one activity in its statements, however often the file is played', async () => {
+    const ids: string[] = []
+    for (let play = 0; play < 2; play += 1) {
+      const player = createPlayer()
+      const settled = waitForSettled(player)
+      player.file = await pickFile(FIXTURES.basic)
+      expect((await settled).ok).toBe(true)
+      const xapi = waitForEvent<{ statement: { object?: { id?: string } } }>(player, 'xapi')
+      pressComplete(player)
+      ids.push(String((await xapi).detail.statement.object?.id))
+    }
+    // Each play is a load of its own, with a key of its own in the frame's URLs.
+    expect(ids[1]).toBe(ids[0])
+    expect(new URL(ids[0]).origin).toBe(location.origin)
   })
 
   it('separates two files that differ only in name', async () => {

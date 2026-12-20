@@ -23,6 +23,23 @@ function scan(archive: Uint8Array, chunk: number) {
   return scanner
 }
 
+/** A stored entry's local header whose sizes are `0xFFFFFFFF`, so they are `extra`'s zip64 field's. */
+function zip64Header(name: string, extra: Uint8Array, flags = 0): Uint8Array {
+  const nameBytes = new TextEncoder().encode(name)
+  const header = new Uint8Array(30 + nameBytes.length + extra.length)
+  const view = new DataView(header.buffer)
+  view.setUint32(0, 0x04034b50, true)
+  view.setUint16(4, 45, true)
+  view.setUint16(6, flags, true)
+  view.setUint32(18, 0xffffffff, true)
+  view.setUint32(22, 0xffffffff, true)
+  view.setUint16(26, nameBytes.length, true)
+  view.setUint16(28, extra.length, true)
+  header.set(nameBytes, 30)
+  header.set(extra, 30 + nameBytes.length)
+  return header
+}
+
 /** The bytes of an entry, located only from what the scanner said, inflated back to the original. */
 async function recover(
   archive: Uint8Array<ArrayBuffer>,
@@ -118,6 +135,41 @@ describe('LocalHeaderScanner', () => {
     scanner.push(archive.subarray(0, dataEnd + 2))
     scanner.finish()
 
+    expect(scanner.entries).toEqual([])
+    expect(scanner.stopped).toBe('unresolved-descriptor')
+  })
+
+  it('stops, and throws nothing, on a zip64 field cut short or naming a size no number holds', () => {
+    const field = (declared: number, ...sizes: bigint[]) => {
+      const bytes = new Uint8Array(4 + sizes.length * 8)
+      const view = new DataView(bytes.buffer)
+      view.setUint16(0, 0x0001, true)
+      view.setUint16(2, declared, true)
+      sizes.forEach((size, i) => view.setBigUint64(4 + i * 8, size, true))
+      return bytes
+    }
+    // A field that says 16 bytes and carries 8, whether both sizes are its or only the inflated
+    // one, which those 8 hold; and one whose sizes are 2^60.
+    const inflatedOnly = zip64Header('a.bin', field(16, 5n))
+    new DataView(inflatedOnly.buffer).setUint32(18, 5, true)
+    for (const header of [zip64Header('a.bin', field(16, 5n)), inflatedOnly, zip64Header('a.bin', field(16, 1n << 60n, 1n << 60n))]) {
+      const scanner = new LocalHeaderScanner()
+      expect(() => scanner.push(new Uint8Array([...header, ...new Uint8Array(64)]))).not.toThrow()
+      expect(scanner.stopped).toBe('bad-header')
+      expect(scanner.entries).toEqual([])
+    }
+  })
+
+  it('passes over a descriptor whose zip64 size no number holds, and throws nothing', () => {
+    const descriptor = new Uint8Array(24)
+    const view = new DataView(descriptor.buffer)
+    view.setUint32(0, 0x08074b50, true)
+    view.setBigUint64(8, 1n << 60n, true)
+    view.setBigUint64(16, 1n << 60n, true)
+    const header = zip64Header('a.bin', new Uint8Array([1, 0, 16, 0, ...new Uint8Array(16)]), 0x0008)
+    const scanner = new LocalHeaderScanner()
+    expect(() => scanner.push(new Uint8Array([...header, ...new Uint8Array(10), ...descriptor]))).not.toThrow()
+    scanner.finish()
     expect(scanner.entries).toEqual([])
     expect(scanner.stopped).toBe('unresolved-descriptor')
   })

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contentMetadata } from '../../src/shared/metadata'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 /**
  * The manifest's metadata as the runtime's copyright dialog reads it. The manifest is untrusted,
@@ -47,6 +49,15 @@ describe('contentMetadata', () => {
       title: 'From the CLI',
       authors: [{ name: 'Ada' }]
     })
+  })
+
+  it("keeps every licence the core's dialog has a name for, read off the core the runtime carries", () => {
+    // A Windows checkout may end its lines in CRLF.
+    const core = readFileSync(fileURLToPath(new URL('../../../runtime/vendor/h5p-core/js/h5p.js', import.meta.url)), 'utf8').replace(/\r\n/g, '\n')
+    const table = /H5P\.copyrightLicenses = \{\n([\s\S]*?)\n {4}\};/.exec(core)?.[1] ?? ''
+    const names = [...table.matchAll(/^ {6}'([^']+)':/gm)].map((match) => match[1])
+    expect(names).toContain('ODC PDDL')
+    for (const license of names) expect(contentMetadata({ license })?.license, license).toBe(license)
   })
 
   it('is undefined for a manifest that says nothing of the kind, and for what is not a manifest', () => {

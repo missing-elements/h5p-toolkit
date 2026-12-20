@@ -140,10 +140,17 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   written by `frame-document.ts` into the boot config after `sanitizeFrameOptions` has checked
   every type and URL: a record is read back from IndexedDB, so it is held to a shape like the
   fonts are. `frame-boot.ts` lays them over its defaults and keeps a button off when its target is
-  missing: export without a `downloadUrl`, embed without an `embedCode`. Two of them are more than
+  missing: export without a `downloadUrl`, embed without an `embedCode`, and fullscreen where the
+  main library's `library.json` asks for none, as every platform sets `fullScreen` from its
+  `fullscreen` flag: 46 of the pack's 55 content types ask for none, so a Column or a Multiple
+  Choice showed a button no site shows (`LibraryLoad.fullscreen`; an older worker sends none, and
+  the button stays). `fullscreen="off"` sets `fullscreenDisabled` as well, which the types with
+  buttons of their own read (Course Presentation); the flag does not. Two of them are more than
   passthroughs. `activity-id` defaults to the package URL, because what the runtime would use
   without it is the frame's own URL, which carries the package hash and so changes with every
-  re-upload; a picked file keeps the frame URL, having no other. And `user` is a property, not an
+  re-upload. A picked file has no URL, and the worker names its package's route,
+  `<virtual>/<pkgId>`, without the load's key: the virtual root it fell back on carries one, so
+  each play of one file was another activity (`local-file.test.ts`). And `user` is a property, not an
   attribute, and travels in the `need-user-data` reply (the frame asks with `?user=1` as it does
   with `?resume=1`) rather than in the record: a learner's name and address are not for the
   worker's database. A user set makes H5P core take itself to be on a site: every user-data call
@@ -170,6 +177,8 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   reads its licence table by the manifest's string with no check, so a licence it has no name for
   (`MIT`, which h5p-cli writes) dies on `.hasOwnProperty`: `KNOWN_LICENSES` in `metadata.ts` is the
   core's table, and any other licence is left out of the metadata, which reads as "none given".
+  `metadata.test.ts` reads the table off the vendored core, as it missed `ODC PDDL`, whose
+  entry is a string the dialog shows as it is.
   **`reporting` set a flag nothing read**: `H5PIntegration.reportingIsEnabled` is h5p.com's, whose
   core passes it to the content as `extras.isReportingEnabled`; this core (and upstream
   h5p-php-library) calls `newRunnable` with `{ standalone: true }` alone. Content types in the pack

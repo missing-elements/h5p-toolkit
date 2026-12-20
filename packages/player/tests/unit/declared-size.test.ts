@@ -169,7 +169,8 @@ describe('a JSON file larger than the worker parses', () => {
     for (const reader of [central, partial]) {
       const { entry } = reader.get('H5P.B-1.0/library.json')!
       expect(entry).toMatchObject({ method: 0, size: json.length, compressedSize: json.length + 1000 })
-      await expect(reader.json(entry)).rejects.toThrow(/uncompressed size|longer than the 7 bytes/)
+      // Refused before a byte is read: a stored entry's two sizes are one length.
+      await expect(reader.json(entry)).rejects.toThrow(/stored as 1007 bytes and declares 7/)
     }
   })
 

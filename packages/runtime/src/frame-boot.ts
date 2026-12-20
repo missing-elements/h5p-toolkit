@@ -75,6 +75,8 @@ interface LibraryLoad {
   styles: string[]
   directories: Record<string, string>
   upgrades: string[]
+  /** The main library's `fullscreen` flag; absent from an older worker's answer. */
+  fullscreen?: boolean
 }
 
 /** The one content in `H5PIntegration.contents`, as far as this script touches it. */
@@ -223,19 +225,21 @@ var stateId = /[?&]state=([0-9a-f]{32})(?:&|$)/.exec(location.search);
 var integrationFor = function (load: LibraryLoad, jsonContent: string, preload: UserDataPreload | null): Integration {
   var contentId = contentIdOf(stateId ? stateId[1] : config.pkgId);
   var base = config.h5pJsonPath;
+  var fullscreenAllowed = flag(custom.fullScreen, true);
   var file = function (path: string) { return base + '/' + path; };
   var content: IntegrationContent & Record<string, unknown> = {
     library: load.library,
     title: config.title || '',
-    // The statements' object id. The element sets the package URL unless the host named another;
-    // a picked file has none, and keeps the package's root on the virtual server.
+    // The statements' object id. The element sets the package URL unless the host named another,
+    // and the worker a picked file's route; an older worker sets none, and the root stands.
     url: custom.activityId || base,
     contentUrl: base + '/content',
     jsonContent: jsonContent,
     // The host's stylesheets and scripts after the libraries', so that they can override them.
     styles: load.styles.map(file).concat(custom.customCss || []),
     scripts: load.scripts.map(file).concat(custom.customJs || []),
-    fullScreen: flag(custom.fullScreen, true),
+    // The core's button, where the main library asks for one, as a platform sets it from `library.json`.
+    fullScreen: fullscreenAllowed && load.fullscreen !== false,
     exportUrl: custom.downloadUrl,
     embedCode: custom.embedCode || '',
     resizeCode: (custom.embedCode && custom.resizeCode) || '',
@@ -268,8 +272,8 @@ var integrationFor = function (load: LibraryLoad, jsonContent: string, preload: 
     core: { scripts: [config.frameJs], styles: [config.frameCss] }
   };
   if (preload && preload.user) integration.user = preload.user;
-  // `fullScreen` hides only the core's button; types with their own (Course Presentation) read this.
-  if (!content.fullScreen) integration.fullscreenDisabled = true;
+  // `fullscreen="off"` hides the buttons of types with their own (Course Presentation) as well.
+  if (!fullscreenAllowed) integration.fullscreenDisabled = true;
   integration.contents['cid-' + contentId] = content;
   return integration;
 };
