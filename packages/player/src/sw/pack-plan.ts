@@ -141,9 +141,11 @@ export function planPack(input: PlanInput): PackPlan | null {
     (version.major === null || (version.major === dependency.majorVersion && version.minor !== null && version.minor >= dependency.minorVersion))
 
   const seen = new Set<string>()
+  // Read by index: `shift()` on a list as long as an untrusted manifest makes is its square.
+  let head = 0
   const resolve = () => {
-    while (queue.length > 0) {
-      const { dependency, fromContent } = queue.shift()!
+    while (head < queue.length) {
+      const { dependency, fromContent } = queue[head++]
       const key = `${libraryKey(dependency.machineName, dependency.majorVersion)}.${dependency.minorVersion}:${fromContent}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -185,7 +187,8 @@ export function planPack(input: PlanInput): PackPlan | null {
     }
   }
 
-  queue.push(...input.roots.map((dependency) => ({ dependency, fromContent: true })))
+  // A loop, not a spread: spread, an untrusted list of a hundred thousand overflows the stack.
+  for (const dependency of input.roots) queue.push({ dependency, fromContent: true })
   resolve()
 
   // Addons, as platforms add them on save, when refreshing or when a part is planned: a package

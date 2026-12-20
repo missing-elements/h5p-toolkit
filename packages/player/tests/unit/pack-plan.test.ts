@@ -154,6 +154,14 @@ describe('supplying what a package lacks', () => {
     expect(folders(result)).toEqual(['H5P.Accordion-1.0'])
   })
 
+  it('plans for a manifest of any length, in time in proportion to it', () => {
+    // An untrusted `h5p.json` may list a dependency a hundred thousand times over.
+    const roots = Array.from({ length: 200_000 }, (_, i) => ({ machineName: i % 2 ? 'H5P.Accordion' : `H5P.Missing${i}`, majorVersion: 1, minorVersion: 0 }))
+    const started = performance.now()
+    expect(folders(plan({ roots }))).toEqual(['H5P.Accordion-1.0'])
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
   it('asks nothing again of what an attached archive provides', () => {
     const provided = [{ folder: 'H5P.Accordion-1.0', machineName: 'H5P.Accordion', major: 1, minor: 0 }]
     expect(plan({ roots: dependencies([['H5P.Accordion', 1, 0]]), provided })).toBeNull()
