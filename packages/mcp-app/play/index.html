@@ -22,6 +22,8 @@
   <main class="play" id="main" data-state="building">
     <!-- What a screen reader is told of each step; what is seen is drawn below. -->
     <p class="visually-hidden" id="status" role="status" data-state="building">Building the activity in your browser…</p>
+    <!-- What is said once beside the state's own words (announce): a download's progress, an answer's result. -->
+    <p class="visually-hidden" data-status="page" role="status"></p>
     <div class="play-stage" id="stage">
       <div class="player-box" id="player-box" hidden>
         <h5p-player id="player"></h5p-player>

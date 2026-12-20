@@ -532,28 +532,51 @@ describe('the play page', () => {
     ]) {
       const page = await browser.newPage()
       try {
-        const sent: Array<{ method: string, accept: string | undefined, body: string | null }> = []
+        const sent: Array<{ method: string, type: string | undefined, accept: string | undefined, body: string | null }> = []
         await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { feedback: '/feedback/?from=play', rating: named } }))
         await page.route(`${origin}/feedback/send`, (route) => {
-          sent.push({ method: route.request().method(), accept: route.request().headers().accept, body: route.request().postData() })
+          const { 'content-type': type, accept } = route.request().headers()
+          sent.push({ method: route.request().method(), type: type?.split(';')[0], accept, body: route.request().postData() })
           return route.fulfill(answer)
         })
         await page.goto(link(QUIZ))
-        // Until there is something to answer about, the link stands as it did.
-        await page.waitForSelector('#feedback:not([hidden])')
+        // Asked once the host's word is read and the activity plays, in whichever order the two come.
         await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
-        expect(await page.isVisible('#rate')).toBe(true)
+        await page.waitForSelector('#rate:not([hidden])')
         expect(await page.textContent('#rate-said')).toBe('Did it work?')
         // In the link's place, not beside it.
         expect(await page.isVisible('#feedback')).toBe(false)
         await page.click(`#rate button[value="${pressed}"]`)
         await page.waitForSelector('#sub:not([data-rate="asks"])')
-        expect(sent, JSON.stringify(answer)).toEqual([{ method: 'POST', accept: 'application/json', body: `rating=${pressed}&from=play` }])
+        expect(sent, JSON.stringify(answer)).toEqual([{ method: 'POST', type: 'application/x-www-form-urlencoded', accept: 'application/json', body: `rating=${pressed}&from=play` }])
         expect(await page.textContent('#rate-said')).toBe(said)
+        // Said to a screen reader too.
+        await expect.poll(() => page.textContent('[data-status="page"]')).toBe(said)
         expect(await page.locator('#rate button:visible').count()).toBe(0)
         expect(await page.isVisible('#feedback')).toBe(true)
         expect(await page.textContent('#feedback')).toBe(label)
         expect(await page.$eval('#feedback', (feedback) => (feedback as unknown as { href: string }).href)).toBe(`${origin}${linked}`)
+      } finally {
+        await page.close()
+      }
+    }
+    // A page that shows an error has something that did not work to answer about: a link that carries no
+    // activity is asked too, and with no feedback page to go to, a press by key leaves the focus on the words.
+    {
+      const page = await browser.newPage()
+      try {
+        const sent: string[] = []
+        await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { rating: '/feedback/send' } }))
+        await page.route(`${origin}/feedback/send`, (route) => (sent.push(route.request().postData() ?? ''), route.fulfill({ status: 204, body: '' })))
+        await page.goto(`${origin}/h5p/play/#source=${encodeURIComponent('{"type":')}`)
+        await page.waitForSelector('main[data-state="error"]', { timeout: 90_000 })
+        await page.waitForSelector('#rate:not([hidden])')
+        await page.focus('#rate button[value="failed"]')
+        await page.keyboard.press('Enter')
+        await page.waitForSelector('#sub[data-rate="sent"]')
+        expect(sent).toEqual(['rating=failed&from=play'])
+        expect(await page.isHidden('#feedback')).toBe(true)
+        expect(await page.$eval('#rate-said', (said) => said.matches(':focus'))).toBe(true)
       } finally {
         await page.close()
       }

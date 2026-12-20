@@ -389,12 +389,14 @@ void fetch(HOST).then((answer) => (answer.ok ? answer.json() : null)).then((host
 function askWhetherItWorked(rating: URL): void {
   sub.dataset.rate = 'asks'
   rate.hidden = false
+  rateSaid.tabIndex = -1
   const answered = (said: string, state: 'sent' | 'unsent', byKey: boolean): void => {
     for (const button of rateAnswers) button.hidden = true
     rateSaid.textContent = said
     sub.dataset.rate = state
-    // A press by key stood on a button that is gone: the link after it, where there is one, takes its place.
+    // A press by key stood on a button that is gone: the link after it takes its place, or the words where there is none.
     if (byKey && !feedback.hidden) feedback.focus()
+    else if (byKey) rateSaid.focus()
     announce(said)
   }
   for (const button of rateAnswers) {

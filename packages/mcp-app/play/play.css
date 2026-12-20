@@ -189,7 +189,7 @@ html[data-standalone] .play { padding: 1rem; }
 .play-feedback { display: inline-flex; flex: none; align-items: center; gap: 0.3rem; padding-block: 0.25rem; margin-block: -0.25rem; font-size: 0.8125rem; line-height: 1.35; }
 .play-feedback[hidden] { display: none; }
 /* The host's question of one press, in the link's place until it is answered, as a card of 280px has no room
-   for both. It waits for an activity that plays or one that failed; until then the link stands as it did. */
+   for both. It waits for an activity that plays or an error to answer about; until then the link stands as it did. */
 .play-rate { display: inline-flex; flex: none; align-items: center; gap: 0.4rem; margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
 /* The question is wider than the link: beside the buttons it would leave what the activity is a
    letter or two, so with it they take a row of their own sooner, under 40rem of bar. */
