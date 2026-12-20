@@ -5,6 +5,7 @@ import {
   checkContent,
   checkContentMetadata,
   decodeEntities,
+  eachPiece,
   escapeHtml,
   filterXss,
   librariesIn,
@@ -105,6 +106,70 @@ describe('filterXss, Drupal 7 filter_xss as h5p-php-library carries it', () => {
     expect(filter('&amp; &#65; &foo; & x &#x41; &{alert(1)};')).toBe('&amp; &#65; &foo; &amp; x &#x41; ')
     expect(filter('a\0b')).toBe('ab')
     expect(filter('a\uDC00')).toBe('')
+  })
+})
+
+describe('filterXss on hostile text', () => {
+  let seed = 11
+  const random = (below: number) => (seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31) % below
+  const strings = (alphabet: string[], count: number, longest = 14) =>
+    Array.from({ length: count }, () => Array.from({ length: random(longest) }, () => alphabet[random(alphabet.length)]).join(''))
+
+  it('takes time in proportion to the text, where four of its patterns took the square', () => {
+    const styles = [/^text-align: *(center|left|right);?$/i]
+    const hostile = {
+      'comments never closed': '<!--'.repeat(25_000),
+      'comments each cut short by a bracket': '<!--x>'.repeat(20_000),
+      'a hexadecimal reference with no semicolon': `&#x${'0'.repeat(40_000)}`,
+      'a style padded inside': `<p style="x${' '.repeat(40_000)}x">`
+    }
+    for (const [name, text] of Object.entries(hostile)) {
+      const started = performance.now()
+      filterXss(text, ['p'], styles)
+      expect(performance.now() - started, name).toBeLessThan(100)
+    }
+  })
+
+  it('splits the text where upstream\'s pattern does', () => {
+    const upstream = /(<(?=[^a-zA-Z!/])|<!--.*?-->|<[^>]*(>|$)|>)/g
+    const mark = (piece: string) => `[${piece}]`
+    for (const text of strings(['<', '>', '!', '-', '/', 'a', ' ', '\n', '\u2028'], 50_000)) {
+      expect(eachPiece(text, mark), JSON.stringify(text)).toBe(text.replace(upstream, mark))
+    }
+  })
+
+  it('keeps the comment upstream\'s tag pattern finds, where a field allows comments', () => {
+    const upstream = /^<[\t\n\x0B\f\r ]*(\/[\t\n\x0B\f\r ]*)?([a-zA-Z0-9-]+)|(<!--.*?-->)$/
+    for (const rest of strings(['<', '!', '-', 'a', '\n', '\r'], 50_000)) {
+      // One piece, as the split leaves it: no `>` but the comment's last.
+      for (const text of [`<!${rest}`, `<!${rest}-->`]) {
+        const found = upstream.exec(text)
+        expect(filterXss(text, ['!--']), JSON.stringify(text)).toBe(found?.[3] ?? '')
+      }
+    }
+    expect(filterXss('<! <!--x-->', ['!--'])).toBe('<!--x-->')
+    expect(filterXss('<! <!--x-->', ['p'])).toBe('')
+  })
+
+  it('writes references as upstream\'s patterns do', () => {
+    const upstream = (text: string) =>
+      text
+        .replace(/&[\t\n\x0B\f\r ]*\{[^}]*(\}[\t\n\x0B\f\r ]*;?|$)/g, '')
+        .replace(/&/g, '&amp;')
+        .replace(/&amp;#([0-9]+;)/g, '&#$1')
+        .replace(/&amp;#[Xx]0*((?:[0-9A-Fa-f]{2})+;)/g, '&#x$1')
+        .replace(/&amp;([A-Za-z][A-Za-z0-9]*;)/g, '&$1')
+    for (const text of strings(['&', '#', 'x', 'X', '0', '0', '1', 'a', 'F', 'g', ';', ' '], 50_000)) {
+      expect(filterXss(text, []), JSON.stringify(text)).toBe(upstream(text))
+    }
+  })
+
+  it('trims each style as PHP does, and keeps them in the order it did', () => {
+    const styles = [/^text-align: *(center|left|right);?$/i, /^color: *red;?$/i]
+    expect(filterXss('<p style=" color: red ;\t\x0Btext-align: left \0">x</p>', ['p'], styles)).toBe(
+      '<p style="text-align: left;color: red;">x</p>'
+    )
+    expect(filterXss('<p style="\u00a0text-align: left">x</p>', ['p'], styles)).toBe('<p style=";">x</p>')
   })
 })
 

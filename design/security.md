@@ -93,7 +93,12 @@ What keeps a hostile package in its place: entry names, the untrusted default an
   `H5P.init`, the first thing to read them; it reads `semantics.json` off the folders the
   upgrade's own lookup resolves, which for an untrusted package are the bundle's. The check is
   synchronous: `librariesIn` finds every library string by shape first, the semantics are fetched,
-  and only then is the content walked, so the rules are tested in Node. Content whose main library
+  and only then is the content walked, so the rules are tested in Node. It runs on the frame's
+  thread, which on the host's own origin is the page's, so it takes time in proportion to the text: four of
+  upstream's patterns (the split's comment, the tag pattern's, the hexadecimal reference, the
+  style trim) took the square of a hostile string, 100 KB of `<!--` holding the page for a
+  second, where PHP's backtrack limit would have stopped them. They are scans that answer as the
+  patterns do, which tests compare on random text. Content whose main library
   has no semantics does not play; sub-content without any is removed, as is sub-content a field
   does not name, by machine name and major, not the exact string, since the pack serves one minor
   per major and the upgrade moved the content to it. Its other departures from upstream, each

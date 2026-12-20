@@ -190,7 +190,7 @@ const NON_WS = '[^\\t\\n\\x0B\\f\\r ]'
 /** The tags a style attribute is kept on, as upstream lists them. */
 const STYLEABLE_TAGS = ['span', 'p', 'div', 'h1', 'h2', 'h3', 'table', 'col', 'figure', 'td', 'th', 'li']
 
-const TAG = new RegExp(`^<${WS}*(/${WS}*)?([a-zA-Z0-9\\-]+)${WS}*([^>]*)>?|(<!--.*?-->)$`)
+const TAG = new RegExp(`^<${WS}*(/${WS}*)?([a-zA-Z0-9\\-]+)${WS}*([^>]*)>?`)
 const XHTML_SLASH = new RegExp(`(${WS}?)/${WS}*$`)
 const ATTR_NAME = /^([-a-zA-Z]+)/
 const ATTR_EQUALS = new RegExp(`^${WS}*=${WS}*`)
@@ -256,13 +256,10 @@ function filterAttributes(attr: string, allowedStyles: RegExp[] | false): string
         // malformed-attribute step below to take away, and so does this.
         let value = match[1]
         if (value.toLowerCase().includes('font-family')) value = value.replaceAll('&quot;', "'")
-        const styles = value.split(';')
+        const styles = value.split(';').map(phpTrim)
         const validated: string[] = []
         for (const pattern of allowedStyles) {
-          for (const style of styles) {
-            const trimmed = style.replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '')
-            if (pattern.test(trimmed)) validated.push(trimmed)
-          }
+          for (const style of styles) if (pattern.test(style)) validated.push(style)
         }
         kept.push(`style="${validated.join(';')};"`)
       } else {
@@ -297,19 +294,41 @@ function filterAttributes(attr: string, allowedStyles: RegExp[] | false): string
   return kept
 }
 
+/** PHP's `trim()`: the regex it was ported as took a padded string's square to trim it. */
+function phpTrim(text: string): string {
+  let start = 0
+  let end = text.length
+  while (start < end && ' \t\n\r\0\x0B'.includes(text[start])) start++
+  while (end > start && ' \t\n\r\0\x0B'.includes(text[end - 1])) end--
+  return text.slice(start, end)
+}
+
+/**
+ * The other half of upstream's tag pattern, `(<!--.*?-->)$`, unanchored: the first comment that runs
+ * to the piece's end. `.` stops at a line end, so it opens after the last one before its `-->`.
+ */
+function commentEnding(piece: string): string | undefined {
+  if (!piece.endsWith('-->')) return undefined
+  const close = piece.length - 3
+  let from = close
+  while (from > 0 && !'\n\r\u2028\u2029'.includes(piece[from - 1])) from--
+  const open = piece.indexOf('<!--', from)
+  return open !== -1 && open + 4 <= close ? piece.slice(open) : undefined
+}
+
 /** Upstream's `_filter_xss_split`: one tag, or a lone `<` or `>`, as it may stay. */
 function filterTag(piece: string, allowed: Set<string>, allowedStyles: RegExp[] | false): string {
   if (piece[0] !== '<') return '&gt;'
   if (piece.length === 1) return '&lt;'
 
   const match = TAG.exec(piece)
-  if (!match) return ''
-  const slash = (match[1] ?? '').trim()
-  const comment = match[4]
-  const elem = comment ? '!--' : match[2]
+  if (!match) {
+    const comment = commentEnding(piece)
+    return comment !== undefined && allowed.has('!--') ? comment : ''
+  }
+  const elem = match[2]
   if (!allowed.has(elem.toLowerCase())) return ''
-  if (comment) return comment
-  if (slash !== '') return `</${elem}>`
+  if ((match[1] ?? '').trim() !== '') return `</${elem}>`
 
   let attrList = match[3] ?? ''
   let xhtmlSlash = ''
@@ -337,9 +356,55 @@ export function filterXss(text: string, allowedTags: string[], allowedStyles: Re
     .replace(/&[\t\n\x0B\f\r ]*\{[^}]*(\}[\t\n\x0B\f\r ]*;?|$)/g, '')
     .replace(/&/g, '&amp;')
     .replace(/&amp;#([0-9]+;)/g, '&#$1')
-    .replace(/&amp;#[Xx]0*((?:[0-9A-Fa-f]{2})+;)/g, '&#x$1')
+    // `0*` and then digits in pairs, counted: the regex gave a run with no `;` back a zero at a time.
+    .replace(/&amp;#[Xx]([0-9A-Fa-f]*);/g, (reference, digits: string) => {
+      let zeros = Math.min(digits.length - digits.replace(/^0+/, '').length, digits.length - 2)
+      if ((digits.length - zeros) % 2 === 1) zeros -= 1
+      return zeros < 0 ? reference : `&#x${digits.slice(zeros)};`
+    })
     .replace(/&amp;([A-Za-z][A-Za-z0-9]*;)/g, '&$1')
-  return defused.replace(/(<(?=[^a-zA-Z!/])|<!--.*?-->|<[^>]*(>|$)|>)/g, (piece) => filterTag(piece, allowed, allowedStyles))
+  return eachPiece(defused, (piece) => filterTag(piece, allowed, allowedStyles))
+}
+
+const LINE_END = /[\n\r\u2028\u2029]/g
+
+function nextLineEnd(text: string, from: number): number {
+  LINE_END.lastIndex = from
+  return LINE_END.exec(text)?.index ?? -1
+}
+
+/**
+ * Upstream's split, `(<(?=[^a-zA-Z!/])|<!--.*?-->|<[^>]*(>|$)|>)`, as a scan: the comment's `.*?`
+ * looked for its `-->` again from each `<!--`, which on hostile text took the square of its length.
+ */
+export function eachPiece(text: string, filter: (piece: string) => string): string {
+  const out: string[] = []
+  const angle = /[<>]/g
+  // The next `-->` and line end, each looked for again only once passed: no part is read twice.
+  let close = -2
+  let lineEnd = -2
+  let copied = 0
+  for (let found = angle.exec(text); found; found = angle.exec(text)) {
+    const at = found.index
+    const next = text[at + 1]
+    let end = at + 1
+    if (text[at] === '<' && (next === undefined || /[a-zA-Z!/]/.test(next))) {
+      end = -1
+      if (text.startsWith('<!--', at)) {
+        if (close !== -1 && close < at + 4) close = text.indexOf('-->', at + 4)
+        if (close !== -1 && lineEnd !== -1 && lineEnd < at + 4) lineEnd = nextLineEnd(text, at + 4)
+        if (close !== -1 && (lineEnd === -1 || lineEnd > close)) end = close + 3
+      }
+      if (end === -1) {
+        const bracket = text.indexOf('>', at + 1)
+        end = bracket === -1 ? text.length : bracket + 1
+      }
+    }
+    out.push(text.slice(copied, at), filter(text.slice(at, end)))
+    copied = angle.lastIndex = end
+  }
+  out.push(text.slice(copied))
+  return out.join('')
 }
 
 /* ------------------------------------------------------------------ the fields */
