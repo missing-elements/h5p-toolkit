@@ -352,6 +352,22 @@ describe('playing a package', () => {
     expect(Math.round(player.getBoundingClientRect().height)).toBe(height)
   })
 
+  it('removes only the height it wrote when auto-resize is turned off, not one the host set since', async () => {
+    const player = createPlayer()
+    const resized = waitForEvent<{ height: number }>(player, 'resize')
+    player.setAttribute('src', FIXTURES.basic)
+    const { height } = (await resized).detail
+    expect(player.style.height).toBe(`${height}px`)
+    player.setAttribute('auto-resize', 'off')
+    expect(player.style.height).toBe('')
+
+    // Back on, and the host sizes it before the content reports again: that height is the host's.
+    player.removeAttribute('auto-resize')
+    player.style.height = '555px'
+    player.setAttribute('auto-resize', 'off')
+    expect(player.style.height).toBe('555px')
+  })
+
   it('fills a host sized only by min-height', async () => {
     const player = createPlayer({ 'auto-resize': 'off' })
     player.style.minHeight = '420px'

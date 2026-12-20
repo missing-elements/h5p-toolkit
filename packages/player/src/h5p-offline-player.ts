@@ -339,6 +339,8 @@ export class H5PPlayerElement extends HTMLElement {
    */
   private userDataSession: string | null = null
   private lateSaves: ReturnType<typeof setTimeout> | undefined
+  /** The inline height auto-resize last wrote, so turning it off takes back that one only. */
+  private writtenHeight: string | null = null
   /**
    * The resume mode this load started with, read once: a host switching the attribute mid-load
    * would otherwise get a frame started under one mode and answered under another.
@@ -628,8 +630,11 @@ export class H5PPlayerElement extends HTMLElement {
     }
 
     // Handing the height back to the host: the inline height this element wrote would otherwise
-    // outlive the choice, since an inline style beats any rule in the host's stylesheet.
-    if (name === 'auto-resize' && next === 'off') this.style.removeProperty('height')
+    // outlive the choice. Only that one: a host may have set its own since.
+    if (name === 'auto-resize' && next === 'off') {
+      if (this.writtenHeight !== null && this.style.height === this.writtenHeight) this.style.removeProperty('height')
+      this.writtenHeight = null
+    }
   }
 
   /**
@@ -1856,9 +1861,7 @@ export class H5PPlayerElement extends HTMLElement {
         if (this.iframe.clientHeight === scrollHeight && scrollHeight === clientHeight) return
 
         // Let the content fall back to its own height before it measures, so a shrink is seen.
-        if (this.autoResizes && clientHeight > 0) {
-          this.style.height = `${clientHeight}px`
-        }
+        if (this.autoResizes && clientHeight > 0) this.writeHeight(clientHeight)
         respond('resizePrepared')
         return
       }
@@ -1868,10 +1871,15 @@ export class H5PPlayerElement extends HTMLElement {
         if (height <= 0) return
 
         this.dispatchEvent(new CustomEvent<PlayerResizeDetail>('resize', { detail: { height } }))
-        if (this.autoResizes) this.style.height = `${height}px`
+        if (this.autoResizes) this.writeHeight(height)
         return
       }
     }
+  }
+
+  private writeHeight(pixels: number): void {
+    this.style.height = `${pixels}px`
+    this.writtenHeight = this.style.height
   }
 
   /** Tells the content to lay out again when the window changes, as the reference embedder does. */
