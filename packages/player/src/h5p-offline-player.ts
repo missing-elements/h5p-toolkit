@@ -121,7 +121,7 @@ function assetsIn(base: string): FrameAssets {
 function l10nFile(url: unknown): { l10nJs?: string } {
   if (typeof url !== 'string' || !url) return {}
   try {
-    return { l10nJs: new URL(url, location.href).href }
+    return { l10nJs: new URL(url, document.baseURI).href }
   } catch {
     return {}
   }
@@ -993,7 +993,7 @@ export class H5PPlayerElement extends HTMLElement {
       return { kind: 'given', url: new URL('.', this.packValue[0].url).href, libraries: this.packValue }
     }
     const base = this.getAttribute('pack-base')?.trim()
-    if (base) return { kind: 'base', url: new URL(base.endsWith('/') ? base : `${base}/`, location.href).href }
+    if (base) return { kind: 'base', url: new URL(base.endsWith('/') ? base : `${base}/`, document.baseURI).href }
     return { kind: 'pinned', url: LIBRARY_PACK_BASE }
   }
 
@@ -1093,7 +1093,7 @@ export class H5PPlayerElement extends HTMLElement {
     source: { url: string },
     signal: AbortSignal
   ): Promise<void> {
-    const url = new URL(source.url, location.href).href
+    const url = new URL(source.url, document.baseURI).href
     const step = abortable(signal)
 
     try {
@@ -1189,7 +1189,7 @@ export class H5PPlayerElement extends HTMLElement {
     const src = this.src
     if (!src) throw new PlayerError('network', 'No src or file was set')
 
-    const url = new URL(src, location.href).href
+    const url = new URL(src, document.baseURI).href
     const descriptor = await probeSource(url, signal, { code: this.trusted })
     return { descriptor, pkgId: await remotePkgId(url, descriptor.validator), stateId: await stateIdOf(url) }
   }
@@ -1230,7 +1230,7 @@ export class H5PPlayerElement extends HTMLElement {
     const flag = (name: string) => (this.hasAttribute(name) ? this.getAttribute(name)?.trim() !== 'off' : undefined)
     const resolve = (value: string) => {
       try {
-        return new URL(value, location.href).href
+        return new URL(value, document.baseURI).href
       } catch {
         // Not a URL: left out here, as the worker's sanitising of the record would drop it.
         return undefined
@@ -1307,7 +1307,7 @@ export class H5PPlayerElement extends HTMLElement {
       ? packLibrariesIn(
           value.libraries.map((library) => {
             try {
-              return { ...library, url: new URL(library.url, location.href).href }
+              return { ...library, url: new URL(library.url, document.baseURI).href }
             } catch {
               return null
             }
@@ -1322,7 +1322,7 @@ export class H5PPlayerElement extends HTMLElement {
     if (this.runtimeValue) return this.runtimeValue
     const raw = this.getAttribute('assets-base')?.trim()
     if (!raw) return DEFAULT_ASSETS
-    return assetsIn(new URL(raw.endsWith('/') ? raw : `${raw}/`, location.href).href)
+    return assetsIn(new URL(raw.endsWith('/') ? raw : `${raw}/`, document.baseURI).href)
   }
 
   /**
@@ -1434,7 +1434,7 @@ export class H5PPlayerElement extends HTMLElement {
     }
 
     const swUrl = this.getAttribute('sw')?.trim() || DEFAULT_SW_URL
-    const resolved = new URL(swUrl, location.href)
+    const resolved = new URL(swUrl, document.baseURI)
 
     if (resolved.origin !== location.origin) {
       throw new PlayerError('no-worker', 'The Service Worker script must be served same-origin')
@@ -1552,7 +1552,7 @@ export class H5PPlayerElement extends HTMLElement {
     if (this.jobs) return this.jobs
 
     const named = this.getAttribute('jobs')?.trim()
-    const scriptAt = (href: string): JobsScript => ({ label: href, url: () => new URL(href, location.href).href })
+    const scriptAt = (href: string): JobsScript => ({ label: href, url: () => new URL(href, document.baseURI).href })
     this.jobs = new JobsWorkerHandle(named ? [scriptAt(named), BLOB_JOBS_SCRIPT] : [BLOB_JOBS_SCRIPT, scriptAt(DEFAULT_JOBS_URL)])
 
     this.jobs.addEventListener('message', (event: MessageEvent<FromJobsMessage>) => {

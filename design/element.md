@@ -128,6 +128,10 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   played the file. The markup's own `src` is the exception: an upgrade replays it after the
   constructor, and that replay leaves a `file` the page set before the tag was defined
   (`markupSrc`). `local-file.test.ts` has both.
+- **A relative URL the host gives resolves against `document.baseURI`, not `location.href`.**
+  That is how the page's own `<img src>` and `fetch` read it, so a site with a `<base href>` (a
+  CMS's subfolder, an app served under a path) loaded another file, or none. `playback.test.ts`
+  adds a `<base>` and plays a relative `src` with a relative bundle.
 
 ## The element's own box
 

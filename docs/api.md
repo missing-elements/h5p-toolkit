@@ -6,6 +6,8 @@ meaning, and a new error `code` or `progress` phase can only be added.
 
 ## Attributes and properties
 
+A relative URL resolves against the page's base URL, its `<base href>` where it has one.
+
 | Name | Set as | What it does |
 |---|---|---|
 | `src` | attribute, property | The package URL. Setting one loads it; removing it empties the player. To reload the same URL, remove it and set it again |
