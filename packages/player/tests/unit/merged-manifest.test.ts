@@ -237,4 +237,28 @@ describe('addonPatterns and textMatches', () => {
     for (let i = 0; i < 1000; i++) deep = { child: deep }
     expect(textMatches(deep, addonPatterns(JSON.parse(mathDisplay(0))))).toBe(false)
   })
+
+  it('takes time in proportion to a hostile string, which the regex took in its square', () => {
+    const patterns = addonPatterns(JSON.parse(mathDisplay(0)))
+    const flood = '\\['.repeat(40_000)
+    const started = performance.now()
+    expect(textMatches({ text: flood }, patterns)).toBe(false)
+    expect(textMatches({ text: '\\('.repeat(40_000) }, patterns)).toBe(false)
+    expect(performance.now() - started).toBeLessThan(100)
+    expect(textMatches({ text: `${flood}x\\]` }, patterns)).toBe(true)
+  })
+
+  it('answers as the regex does, with and without the flags that change what it matches', () => {
+    const source = '\\$\\$.+\\$\\$|\\\\\\[.+\\\\\\]|\\\\\\(.+\\\\\\)'
+    const alphabet = ['$', '\\', '[', ']', '(', ')', 'a', ' ', '\n', '\r', '\u2028']
+    let seed = 7
+    const random = (below: number) => (seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31) % below
+    for (const flags of ['', 's', 'i', 'm', 'u']) {
+      const pattern = new RegExp(source, flags)
+      for (let i = 0; i < 20_000; i++) {
+        const text = Array.from({ length: random(12) }, () => alphabet[random(alphabet.length)]).join('')
+        expect(textMatches({ text }, [pattern]), JSON.stringify([flags, text])).toBe(pattern.test(text))
+      }
+    }
+  })
 })
