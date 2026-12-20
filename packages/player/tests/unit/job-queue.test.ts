@@ -36,6 +36,16 @@ describe('JobQueue', () => {
     expect(order(queue)).toEqual(['a', 'b'])
   })
 
+  it('makes a demand of a prefetch already first, so a later demand waits behind it', () => {
+    const queue = new JobQueue()
+    queue.request(job('p', true))
+    expect(queue.request(job('p'))).toBe('promoted')
+    queue.request(job('a'))
+    queue.request(job('b'))
+    expect(order(queue)).toEqual(['p', 'a', 'b'])
+    expect(queue.waiting()[0].prefetch).toBe(false)
+  })
+
   it('never lets a prefetch request reorder anything', () => {
     const queue = new JobQueue()
     queue.request(job('a'))
