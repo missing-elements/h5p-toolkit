@@ -69,6 +69,12 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   of its own in place of `dist/host.json`: `{ "feedback": "/feedback/" }`, an address of the
   pages' own origin: the same scheme, host and port. The package's own file names none, so the
   command's play page has no such link.
+- **A host's question of one press**, "Did it work?", is asked by the play page where `host.json`
+  names an address for the answer too: `{ "rating": "/feedback/send" }`, of the pages' own origin.
+  The page sends the press there as a form by POST, `rating=worked` or `rating=failed` with
+  `from=play`, and `Accept: application/json`. Answer 2xx once you have it, with
+  `{ "more": "/feedback/more/" }` to have the page link where more can be said, and anything else,
+  never a redirect, where you do not.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
   opens it with the same source. What the person changes there reaches the chat only in the `.h5p`
