@@ -104,7 +104,11 @@ The document the H5P runtime runs in, and what it loads: the boot route and its 
   is in scope, which H5P's own `jQuery.noConflict(true)` right after it relies on. The boot script
   builds `H5PIntegration` itself, with the core's English strings from `getLocalization()` at the
   same commit, and `url` the package's root rather than a random id, which no library in the pack
-  reads. **The route, not the document**: the worker answers `…/h5p/boot/<load>` with `LibraryLoad`
+  reads. `siteUrl` is the frame's origin, as a site writes its own address there: without a `user`
+  the core makes the actor an xAPI account, a random id kept in that origin's `localStorage` (a
+  new `not-trackable-` one for each statement where the browser refuses storage), and takes
+  `siteUrl` for its `homePage`, which xAPI requires of an account; unset, the account had
+  none. **The route, not the document**: the worker answers `…/h5p/boot/<load>` with `LibraryLoad`
   (`sw/library-load.ts`): the main library at the version served, in full; every library's scripts
   and styles; `libraryDirectories` for a library served from a folder its version does not name,
   which the core's `H5P.getLibraryPath` reads; and the `upgrades` list. The frame asks because only

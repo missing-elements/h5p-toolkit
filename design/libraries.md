@@ -73,7 +73,13 @@ Which libraries a package plays with: the check that it has them, the sources in
   `mergedManifest()` adds, last, every addon an attached bundle carries (`PackageReader.addons`,
   the newest version of each, read once per bundle) whose pattern matches a string in
   `content.json` (`addonPatterns` turns PHP's `/…/flags` into a `RegExp`, leaving out what it
-  cannot; `textMatches` walks the parameters). The bundle stands in for the platform's installed
+  cannot; `textMatches` walks the parameters). A pattern of the shape MathDisplay's has,
+  `<literal>.+<literal>` branches, is tested as a scan for the two literals, not run as a regex:
+  the regex backtracks over every opener in a line with no closer, so a string of 80 000
+  characters of `\[` in an untrusted package's text took six seconds in Node; the scan answers as the
+  regex does (a test compares them), folding case for `i` as the regex folds it. Only `u`, which
+  matches by code point, or another shape, which only a host's own bundle can bring, runs the
+  regex. The bundle stands in for the platform's installed
   libraries, so nothing is added to a package played trusted with no bundle attached: one that
   carries its libraries and does not list MathDisplay shows raw LaTeX, as it would on a site
   without the addon. With the split pack the planner adds the addon's part from the index's

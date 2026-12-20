@@ -108,6 +108,12 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   `resume={saving}`, kept a learner's answers on a machine the host meant to keep clean. `true`
   stays on for the same frameworks, the setter takes a boolean, and a load warns on the console
   for a value that is none of these, `host`, `off` or `false`. Read without regard to case.
+- **`trusted` is on only for its own values**, the same way: the bare attribute, its own name,
+  `true` and `on`. It was a presence flag, so `trusted="false"`, which React 18 writes for
+  `trusted={false}` and Vue and Svelte write before the tag is defined, ran an untrusted
+  package's own code on the host's origin. Any other value plays the package untrusted, and a
+  load warns on the console for one that is not `off` or `false`. Read without regard to case or
+  surrounding spaces, as `resume` is.
 - **A property set before the tag is defined reaches its accessor.** A page can render
   `<h5p-player>` and set any of its properties on it while the module is still loading, and
   `file`, `user`, `userData`, `runtime` and `pack` have no attribute to fall back on: the value is then a plain property of the object, in front of the accessor, so

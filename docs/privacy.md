@@ -9,7 +9,8 @@ and the content you play have their own answers. This is not legal advice.
 - No account, no cookies, no telemetry. The player itself contacts no service of ours or of
   H5P Group's. By default it fetches the libraries a package needs from jsDelivr, unless you
   serve the pack yourself.
-- Nothing it stores leaves the learner's browser. It stores no xAPI statements and no results.
+- Nothing it stores leaves the learner's browser, but for the anonymous id H5P puts in each
+  statement when you do not name the learner. It stores no xAPI statements and no results.
 - Results reach your page as `xapi` events. Where they go from there is your decision.
 - Self-hosted, the only processor in the learner's path is your own hosting. That stays true if
   you use [`@missing-elements/h5p-embed`](https://github.com/missing-elements/h5p-toolkit/tree/main/packages/embed#readme)
@@ -25,11 +26,12 @@ setup, that is your player domain, kept separately for each site that frames it.
 | Extracted package files | Cache API, `h5p-pkg-v<major>-*` | The package's own files | No, unless the package contains personal data |
 | Package list | IndexedDB `h5p-player`, table `packages` | Each package's URL or picked file name, title, metadata, language tag, display options, last played time | Shows which content was played on this device |
 | Saved state | IndexedDB `h5p-player-userdata` | Only with `resume` (or `resume="device"`): the content's own state, such as the slide reached, the answers given and the position in a video, with the time it was saved | Yes: a learner's answers |
+| Anonymous id | `localStorage`, `H5PUserUUID`, written by H5P's core | Only without the `user` property, from the first statement on: a random id, the actor of every statement | Pseudonymous: it tells one browser from another across packages and visits, not who the learner is |
 
 The learner's name and email, if you set the `user` property, are not stored. They go into each
 statement and nowhere else.
 
-Any package played `trusted` on the same origin can read all three. With `resume` on, or with
+Any package played `trusted` on the same origin can read all of it. With `resume` on, or with
 `trusted` packages you did not make, that is a reason to use the Embed setup on a domain of its
 own; see [Which setup](setup.md#which-setup). A package played untrusted, the default, runs none
 of its own code, which is what could read them.
@@ -59,8 +61,10 @@ breaches the GDPR (LG München I, 3 O 17493/20, 2022).
 
 The element emits each statement as an `xapi` event and keeps nothing.
 
-- Without the `user` property, the actor is H5P's anonymous one. With it, the statement carries
-  the name and email you set.
+- Without the `user` property, the actor is H5P's anonymous one: an xAPI account whose name is
+  the random id above, and whose `homePage` is the player's origin. Where the browser refuses
+  `localStorage`, each statement gets a new id, starting `not-trackable-`. With `user`, the
+  statement carries the name and email you set.
 - `context.revision` identifies the package build, and `context.platform` the player version.
   Neither identifies the learner.
 - On the Embed setup, statements reach your page only when the address names your page's origin in

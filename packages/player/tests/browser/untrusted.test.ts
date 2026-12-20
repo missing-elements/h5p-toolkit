@@ -37,6 +37,32 @@ describe('an untrusted package', () => {
     expect((frameWindow(trusted) as Marked).ownLibraryRan).toBe(true)
   })
 
+  it('stays untrusted under trusted="false", which a framework writes for trusted={false}', async () => {
+    const warn = console.warn
+    const said: string[] = []
+    console.warn = (...words: unknown[]) => void said.push(words.join(' '))
+    try {
+      const { player, result } = await playUntrusted(FIXTURES.untrusted, { trusted: 'false' })
+      expect(result).toEqual({ ok: true })
+      expect(message(player)).toBe('Content from an untrusted package.')
+      expect((frameWindow(player) as Marked).ownLibraryRan).toBeUndefined()
+      expect(said.filter((line) => line.includes('trusted takes'))).toEqual([])
+
+      // Its own values trust it, read without regard to case; any other is untrusted, and said to be none.
+      const values = { '': true, trusted: true, TRUE: true, on: true, false: false, off: false, '0': false, yes: false }
+      for (const [value, trusted] of Object.entries(values)) {
+        player.setAttribute('trusted', value)
+        expect(player.trusted, value).toBe(trusted)
+      }
+      await playUntrusted(FIXTURES.untrusted, { trusted: 'yes' })
+      expect(said.filter((line) => line.includes('trusted takes'))).toEqual([
+        '[h5p-player] trusted takes no value, "true" or "off", not "yes": the package plays untrusted.'
+      ])
+    } finally {
+      console.warn = warn
+    }
+  })
+
   it('plays from a host that ignores Range, booting from the forward index on the bundle alone', async () => {
     // The archive's own library folders are withheld as they arrive, and the boot does not wait
     // for them to finish arriving: the folders it plays with are the bundle's, already whole.

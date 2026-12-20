@@ -91,6 +91,7 @@ interface IntegrationContent {
 /** The core's settings, `H5PIntegration`, in the shape a site's H5P plugin writes them. */
 interface Integration {
   baseUrl: string
+  siteUrl: string
   url: string
   urlLibraries: string
   libraryDirectories: Record<string, string>
@@ -257,6 +258,8 @@ var integrationFor = function (load: LibraryLoad, jsonContent: string, preload: 
   };
   var integration: Integration = {
     baseUrl: location.origin,
+    // The anonymous actor's `account.homePage`: the id is kept in this origin's storage.
+    siteUrl: location.origin,
     url: base,
     urlLibraries: base,
     libraryDirectories: load.directories || {},

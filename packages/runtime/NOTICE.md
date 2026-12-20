@@ -76,6 +76,9 @@ Where it departs from the original, it is stricter, or it has to be:
   to less than one, which PHP 8 divides by zero on, is not checked.
 - A field's pattern with a modifier JavaScript lacks (`x`, `U`, `D`) is not enforced, as upstream
   does with PCRE; it cannot be reproduced here.
+- A comment a field allows is removed if a browser would end it before its `-->`: at a `--!>`
+  inside it, or at once after `<!-->` or `<!--->`. Upstream keeps it, and what follows becomes
+  markup.
 
 ## The translations in `dist/l10n.js` — GPL-3.0-or-later
 

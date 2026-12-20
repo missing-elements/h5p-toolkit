@@ -11,6 +11,7 @@ export const GENERATED_FIXTURES = [
   'german.h5p',
   'english.h5p',
   'german-late-manifest.h5p',
+  'late-content.h5p',
   'empty-files.h5p',
   'fullscreen.h5p',
   'finished.h5p',

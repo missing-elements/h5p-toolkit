@@ -69,13 +69,81 @@ export function addonPatterns(library: unknown): RegExp[] {
   return patterns
 }
 
+const LINE_ENDS = /[\n\r\u2028\u2029]/
+
+/** A part of a pattern's source that is only literal characters, as the text they match. */
+function literalOf(source: string): string | null {
+  let text = ''
+  for (let at = 0; at < source.length; at++) {
+    const char = source[at]
+    if (char === '\\') {
+      const escaped = source[++at]
+      // `\d`, `\b`, `\1` and the like are classes, anchors and references, not characters.
+      if (escaped === undefined || /[\p{L}\p{N}]/u.test(escaped)) return null
+      text += escaped
+    } else if ('^$.|?*+()[]{}'.includes(char)) return null
+    else text += char
+  }
+  return text
+}
+
+/** What `i` without `u` compares: each code unit upper-cased, unless that lengthens it or makes ASCII of it. */
+function folded(text: string): string {
+  let out = ''
+  for (let at = 0; at < text.length; at++) {
+    const unit = text[at]
+    const upper = unit.toUpperCase()
+    out += upper.length === 1 && !(unit.charCodeAt(0) >= 128 && upper.charCodeAt(0) < 128) ? upper : unit
+  }
+  return out
+}
+
+/**
+ * The pattern as a scan, for the one shape addons give, `<literal>.+<literal>` branches: a regex
+ * backtracks over every opener in a line with no closer, which on untrusted text is its square.
+ */
+function scanOf(pattern: RegExp): ((text: string) => boolean) | null {
+  // `u` matches by code point, which a scan by code unit would not; `m` changes nothing here.
+  if (!/^[ims]*$/.test(pattern.flags)) return null
+  const fold = pattern.ignoreCase ? folded : (text: string) => text
+  const branches: Array<[string, string]> = []
+  // Each branch's source up to its `|`, an escaped one kept: a group or a class fails `literalOf`.
+  for (const branch of pattern.source.match(/(?:\\.|[^\\|])+|(?<=^|\|)(?=\||$)/gs) ?? []) {
+    const dot = /^((?:\\.|[^\\.])*)\.\+/s.exec(branch)
+    const open = dot && literalOf(dot[1])
+    const close = dot && literalOf(branch.slice(dot[0].length))
+    if (open === null || close === null) return null
+    branches.push([fold(open), fold(close)])
+  }
+  const lines = (text: string) => (pattern.dotAll ? [fold(text)] : fold(text).split(LINE_ENDS))
+  return (text) =>
+    lines(text).some((line) =>
+      branches.some(([open, close]) => {
+        const at = line.indexOf(open)
+        return at !== -1 && line.lastIndexOf(close) > at + open.length
+      })
+    )
+}
+
+const scans = new WeakMap<RegExp, (text: string) => boolean>()
+
+function tester(pattern: RegExp): (text: string) => boolean {
+  let test = scans.get(pattern)
+  if (!test) {
+    test = scanOf(pattern) ?? ((text) => pattern.test(text))
+    scans.set(pattern, test)
+  }
+  return test
+}
+
 /**
  * Whether a string anywhere in the parameters matches one of the patterns: upstream's
  * `textAddonMatches`. The parameters are untrusted, so the walk is bounded in depth.
  */
 export function textMatches(params: unknown, patterns: RegExp[]): boolean {
+  const tests = patterns.map(tester)
   const walk = (value: unknown, depth: number): boolean => {
-    if (typeof value === 'string') return patterns.some((pattern) => pattern.test(value))
+    if (typeof value === 'string') return tests.some((test) => test(value))
     if (depth > 64 || !value || typeof value !== 'object') return false
     return Object.values(value).some((child) => walk(child, depth + 1))
   }

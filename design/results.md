@@ -106,7 +106,12 @@ What reaches the host from the content: statements and the build they name, `fin
   then; and the boot script initialises the runtime itself, the core's `preventInit` holding the
   init back between loading the scripts and `H5P.init()`. A save is authenticated by a token the
   element handed that document, not by `event.source`: the last save is posted as the document
-  unloads, and by the time the element handles it the sender is gone and `source` is null.
+  unloads, and by the time the element handles it the sender is gone and `source` is null. A
+  host that removes the element unloads the frame too, and the element hears that save for
+  `LATE_SAVE_MS` (a second) more, saves alone: it arrives a task after the element has left
+  the document, and without it what the learner did since the last save, up to
+  `save-interval`, was lost whenever the page removed the element, as a single-page app does
+  when it leaves a route.
   `clearUserData()` withdraws the token, so the document still running, and that last save, sent
   when the next load replaces it, cannot bring back what the host just cleared; a clear that comes
   while the element looks the state up leaves the answer empty and its token unheld. Rows are stamped

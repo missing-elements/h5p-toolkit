@@ -275,12 +275,17 @@ async function downloadArchive(
   // can boot on every report, and the Service Worker answers from the stored snapshot (#144).
   const index = new IndexPublisher(scanner, (snapshot) => store.setForwardIndex(snapshot))
 
+  let received = 0
   const indexer = new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
+      received += chunk.byteLength
       scanner.push(chunk)
       controller.enqueue(chunk)
     }
   })
+  // The watermark moves only at the writer's flushes, 4 MiB apart at most; a waiter for an entry
+  // not yet indexed takes these bytes for progress, so a slow link is not taken for a dead one.
+  const alive = setInterval(() => announceRunning(pkgId, ARCHIVE_ENTRY, received), INPUT_LIVENESS_MS)
 
   try {
     await body.pipeThrough(indexer).pipeTo(
@@ -303,6 +308,8 @@ async function downloadArchive(
           ? 'In a page framed by another site this browser reads a picked file only from its storage, so the whole file has to be stored before it can play.'
           : 'Its host does not support partial downloads, so the whole archive has to be stored before it can play.')
     )
+  } finally {
+    clearInterval(alive)
   }
   await index.publish(true)
 
