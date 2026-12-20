@@ -110,7 +110,8 @@ What reaches the host from the content: statements and the build they name, `fin
   host that removes the element unloads the frame too, and the element hears that save for
   `LATE_SAVE_MS` (a second) more, saves alone: it arrives a task after the element has left
   the document, and without it what the learner did since the last save, up to
-  `save-interval`, was lost at every route change.
+  `save-interval`, was lost whenever the page removed the element, as a single-page app does
+  when it leaves a route.
   `clearUserData()` withdraws the token, so the document still running, and that last save, sent
   when the next load replaces it, cannot bring back what the host just cleared; a clear that comes
   while the element looks the state up leaves the answer empty and its token unheld. Rows are stamped
