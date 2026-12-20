@@ -57,6 +57,11 @@ const announcer = document.querySelector<HTMLElement>('[data-status="page"]')
 const edit = $<HTMLAnchorElement>('edit')
 const hand = $<HTMLButtonElement>('hand')
 const feedback = $<HTMLAnchorElement>('feedback')
+const feedbackLabel = $('feedback-label')
+const sub = $('sub')
+const rate = $('rate')
+const rateSaid = $('rate-said')
+const rateAnswers = [...rate.querySelectorAll<HTMLButtonElement>('button')]
 const player = $('player') as HTMLElementTagNameMap['h5p-player']
 player.runtime = runtime
 // Untrusted, as every package plays, with its libraries from this page's own copy of the pack, or
@@ -358,18 +363,63 @@ function about(name: unknown, type: unknown, size?: number | string): void {
 // The build page beside this one, with the same source: a host serves the two together.
 edit.href = fix.href = `../build/${location.hash}`
 
-// The host's word to its pages, the file beside them: where its feedback page is, on this site.
+// The host's word to its pages, the file beside them: where its feedback page is, on this site,
+// and where an answer of one press goes.
 const HOST = new URL('../host.json', location.href)
+/** An address the host names, or null: not an empty one, which would read as the file's own, and not another
+ * site's, since a card has the chat open its own site's links alone and an answer goes to no other site. */
+function ofThisSite(named: unknown, base: URL | string = HOST): URL | null {
+  if (typeof named !== 'string' || !named.trim() || !URL.canParse(named, base)) return null
+  const address = new URL(named, base)
+  return address.origin === location.origin ? address : null
+}
 void fetch(HOST).then((answer) => (answer.ok ? answer.json() : null)).then((host: unknown) => {
-  const named = host && typeof host === 'object' ? (host as { feedback?: unknown }).feedback : null
-  // An empty one, spaces among them, would read as the file's own address.
-  if (typeof named !== 'string' || !named.trim()) return
-  const address = new URL(named, HOST)
-  // Another site's is not linked: a card has the chat open its own site's links and no other's.
-  if (address.origin !== location.origin) return
-  feedback.href = address.href
-  feedback.hidden = false
-}).catch(() => { /* no word of the host's, or none that reads: no link */ })
+  const named = host && typeof host === 'object' ? host as { feedback?: unknown, rating?: unknown } : {}
+  const page = ofThisSite(named.feedback)
+  if (page) {
+    feedback.href = page.href
+    feedback.hidden = false
+  }
+  const rating = ofThisSite(named.rating)
+  if (rating) askWhetherItWorked(rating)
+}).catch(() => { /* no word of the host's, or none that reads: no link, no question */ })
+
+/** The host's question, answered with one press and sent from here as a form: `rating` and `from`, nothing of
+ * the activity. A 2xx is the host's word that it has it, and its `more` is where the link leads after (design/mcp.md). */
+function askWhetherItWorked(rating: URL): void {
+  sub.dataset.rate = 'asks'
+  rate.hidden = false
+  rateSaid.tabIndex = -1
+  const answered = (said: string, state: 'sent' | 'unsent', byKey: boolean): void => {
+    for (const button of rateAnswers) button.hidden = true
+    rateSaid.textContent = said
+    sub.dataset.rate = state
+    // A press by key stood on a button that is gone: the link after it takes its place, or the words where there is none.
+    if (byKey && !feedback.hidden) feedback.focus()
+    else if (byKey) rateSaid.focus()
+    announce(said)
+  }
+  for (const button of rateAnswers) {
+    button.addEventListener('click', () => {
+      // Read before the buttons are turned off, which takes the focus from them.
+      const byKey = document.activeElement === button && button.matches(':focus-visible')
+      for (const other of rateAnswers) other.disabled = true
+      // No redirect is followed: a page at its end would read as an answer taken.
+      void fetch(rating, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams({ rating: button.value, from: 'play' }), redirect: 'error', signal: AbortSignal.timeout(30_000) })
+        .then(async (answer) => {
+          if (!answer.ok) throw new Error(String(answer.status))
+          const more = ofThisSite(((await answer.json().catch(() => null)) as { more?: unknown } | null)?.more, rating)
+          if (more) {
+            feedback.href = more.href
+            feedbackLabel.textContent = 'Tell us more'
+            feedback.hidden = false
+          }
+          answered('Thank you.', 'sent', byKey)
+        })
+        .catch(() => answered('Your answer was not sent.', 'unsent', byKey))
+    })
+  }
+}
 
 // The page's height for the parent, which sizes its frame to it.
 if (framed) new ResizeObserver(() => toParent({ type: 'height', height: Math.ceil(document.documentElement.getBoundingClientRect().height) })).observe(document.body)

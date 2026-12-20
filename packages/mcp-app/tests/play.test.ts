@@ -518,6 +518,87 @@ describe('the play page', () => {
     }
   })
 
+  it('asks whether it worked where its host names an address for the answer, and sends one press there', async () => {
+    const more = '/feedback/more/?rating=worked&from=play'
+    for (const { named, answer, pressed, said, linked, label } of [
+      // The host's word that it has the answer, with its page for more: the link leads there after.
+      { named: '/feedback/send', answer: { status: 200, json: { more } }, pressed: 'worked', said: 'Thank you.', linked: more, label: 'Tell us more' },
+      // An answer taken with no page named, or one of another site's: the feedback page stays the link.
+      { named: '../feedback/send', answer: { status: 204, body: '' }, pressed: 'failed', said: 'Thank you.', linked: '/feedback/?from=play', label: 'Feedback' },
+      { named: '/feedback/send', answer: { status: 200, json: { more: 'https://forms.example/more' } }, pressed: 'worked', said: 'Thank you.', linked: '/feedback/?from=play', label: 'Feedback' },
+      // Refused, or sent on to a page as a form of a browser's is: not taken, and said so.
+      { named: '/feedback/send', answer: { status: 429, body: 'Not now' }, pressed: 'worked', said: 'Your answer was not sent.', linked: '/feedback/?from=play', label: 'Feedback' },
+      { named: '/feedback/send', answer: { status: 303, headers: { location: '/feedback/more/' } }, pressed: 'worked', said: 'Your answer was not sent.', linked: '/feedback/?from=play', label: 'Feedback' }
+    ]) {
+      const page = await browser.newPage()
+      try {
+        const sent: Array<{ method: string, type: string | undefined, accept: string | undefined, body: string | null }> = []
+        await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { feedback: '/feedback/?from=play', rating: named } }))
+        await page.route(`${origin}/feedback/send`, (route) => {
+          const { 'content-type': type, accept } = route.request().headers()
+          sent.push({ method: route.request().method(), type: type?.split(';')[0], accept, body: route.request().postData() })
+          return route.fulfill(answer)
+        })
+        await page.goto(link(QUIZ))
+        // Asked once the host's word is read and the activity plays, in whichever order the two come.
+        await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+        await page.waitForSelector('#rate:not([hidden])')
+        expect(await page.textContent('#rate-said')).toBe('Did it work?')
+        // In the link's place, not beside it.
+        expect(await page.isVisible('#feedback')).toBe(false)
+        await page.click(`#rate button[value="${pressed}"]`)
+        await page.waitForSelector('#sub:not([data-rate="asks"])')
+        expect(sent, JSON.stringify(answer)).toEqual([{ method: 'POST', type: 'application/x-www-form-urlencoded', accept: 'application/json', body: `rating=${pressed}&from=play` }])
+        expect(await page.textContent('#rate-said')).toBe(said)
+        // Said to a screen reader too.
+        await expect.poll(() => page.textContent('[data-status="page"]')).toBe(said)
+        expect(await page.locator('#rate button:visible').count()).toBe(0)
+        expect(await page.isVisible('#feedback')).toBe(true)
+        expect(await page.textContent('#feedback')).toBe(label)
+        expect(await page.$eval('#feedback', (feedback) => (feedback as unknown as { href: string }).href)).toBe(`${origin}${linked}`)
+      } finally {
+        await page.close()
+      }
+    }
+    // A page that shows an error has something that did not work to answer about: a link that carries no
+    // activity is asked too, and with no feedback page to go to, a press by key leaves the focus on the words.
+    {
+      const page = await browser.newPage()
+      try {
+        const sent: string[] = []
+        await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { rating: '/feedback/send' } }))
+        await page.route(`${origin}/feedback/send`, (route) => (sent.push(route.request().postData() ?? ''), route.fulfill({ status: 204, body: '' })))
+        await page.goto(`${origin}/h5p/play/#source=${encodeURIComponent('{"type":')}`)
+        await page.waitForSelector('main[data-state="error"]', { timeout: 90_000 })
+        await page.waitForSelector('#rate:not([hidden])')
+        await page.focus('#rate button[value="failed"]')
+        await page.keyboard.press('Enter')
+        await page.waitForSelector('#sub[data-rate="sent"]')
+        expect(sent).toEqual(['rating=failed&from=play'])
+        expect(await page.isHidden('#feedback')).toBe(true)
+        expect(await page.$eval('#rate-said', (said) => said.matches(':focus'))).toBe(true)
+      } finally {
+        await page.close()
+      }
+    }
+    // No address named, or another site's: no question, and nothing sent.
+    for (const named of [undefined, 'https://forms.example/send', ' ', 7]) {
+      const page = await browser.newPage()
+      try {
+        let sent = 0
+        await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { feedback: '/feedback/', rating: named } }))
+        await page.route('**/send', (route) => (sent++, route.abort()))
+        await page.goto(link(QUIZ))
+        await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+        expect(await page.isVisible('#rate'), String(named)).toBe(false)
+        expect(await page.isVisible('#feedback'), String(named)).toBe(true)
+        expect(sent).toBe(0)
+      } finally {
+        await page.close()
+      }
+    }
+  })
+
   it('framed, asks its parent for the file the source names and builds with the one it gives', async () => {
     const page = await browser.newPage()
     try {
