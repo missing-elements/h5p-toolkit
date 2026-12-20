@@ -87,13 +87,25 @@ function literalOf(source: string): string | null {
   return text
 }
 
+/** What `i` without `u` compares: each code unit upper-cased, unless that lengthens it or makes ASCII of it. */
+function folded(text: string): string {
+  let out = ''
+  for (let at = 0; at < text.length; at++) {
+    const unit = text[at]
+    const upper = unit.toUpperCase()
+    out += upper.length === 1 && !(unit.charCodeAt(0) >= 128 && upper.charCodeAt(0) < 128) ? upper : unit
+  }
+  return out
+}
+
 /**
  * The pattern as a scan, for the one shape addons give, `<literal>.+<literal>` branches: a regex
  * backtracks over every opener in a line with no closer, which on untrusted text is its square.
  */
 function scanOf(pattern: RegExp): ((text: string) => boolean) | null {
-  // `i` folds case, which a scan for the literal would not; `m` and `u` change nothing here.
-  if (!/^[msu]*$/.test(pattern.flags)) return null
+  // `u` matches by code point, which a scan by code unit would not; `m` changes nothing here.
+  if (!/^[ims]*$/.test(pattern.flags)) return null
+  const fold = pattern.ignoreCase ? folded : (text: string) => text
   const branches: Array<[string, string]> = []
   // Each branch's source up to its `|`, an escaped one kept: a group or a class fails `literalOf`.
   for (const branch of pattern.source.match(/(?:\\.|[^\\|])+|(?<=^|\|)(?=\||$)/gs) ?? []) {
@@ -101,9 +113,9 @@ function scanOf(pattern: RegExp): ((text: string) => boolean) | null {
     const open = dot && literalOf(dot[1])
     const close = dot && literalOf(branch.slice(dot[0].length))
     if (open === null || close === null) return null
-    branches.push([open, close])
+    branches.push([fold(open), fold(close)])
   }
-  const lines = (text: string) => (pattern.dotAll ? [text] : text.split(LINE_ENDS))
+  const lines = (text: string) => (pattern.dotAll ? [fold(text)] : fold(text).split(LINE_ENDS))
   return (text) =>
     lines(text).some((line) =>
       branches.some(([open, close]) => {

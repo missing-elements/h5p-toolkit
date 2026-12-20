@@ -246,6 +246,12 @@ describe('addonPatterns and textMatches', () => {
     expect(textMatches({ text: '\\('.repeat(40_000) }, patterns)).toBe(false)
     expect(performance.now() - started).toBeLessThan(100)
     expect(textMatches({ text: `${flood}x\\]` }, patterns)).toBe(true)
+
+    // A bundle's own addon may fold case; the scan folds it too.
+    const folding = [/ab.+cd/i]
+    const before = performance.now()
+    expect(textMatches({ text: 'Ab'.repeat(40_000) }, folding)).toBe(false)
+    expect(performance.now() - before).toBeLessThan(100)
   })
 
   it('answers as the regex does, with and without the flags that change what it matches', () => {
@@ -253,12 +259,16 @@ describe('addonPatterns and textMatches', () => {
     const alphabet = ['$', '\\', '[', ']', '(', ')', 'a', ' ', '\n', '\r', '\u2028']
     let seed = 7
     const random = (below: number) => (seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31) % below
-    for (const flags of ['', 's', 'i', 'm', 'u']) {
-      const pattern = new RegExp(source, flags)
+    const compare = (pattern: RegExp, letters: string[]) => {
       for (let i = 0; i < 20_000; i++) {
-        const text = Array.from({ length: random(12) }, () => alphabet[random(alphabet.length)]).join('')
-        expect(textMatches({ text }, [pattern]), JSON.stringify([flags, text])).toBe(pattern.test(text))
+        const text = Array.from({ length: random(12) }, () => letters[random(letters.length)]).join('')
+        expect(textMatches({ text }, [pattern]), JSON.stringify([pattern.flags, text])).toBe(pattern.test(text))
       }
     }
+    for (const flags of ['', 's', 'i', 'm', 'u', 'is']) compare(new RegExp(source, flags), alphabet)
+    // Letters `i` folds and those it leaves: ſ and the Kelvin sign fold to ASCII only under `u`,
+    // ß has no one-letter upper case, and a surrogate is left as it is.
+    const cased = ['a', 'A', 'k', 'K', '\u212a', 's', 'S', 'ſ', 'ß', 'é', 'É', '\ud801', '\udc00', '\n']
+    for (const flags of ['i', 'is', 'iu', '']) compare(new RegExp('ks.+é|ß.+\ud801\udc00', flags), cased)
   })
 })
