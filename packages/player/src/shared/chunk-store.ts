@@ -333,21 +333,18 @@ export class ChunkStore {
     return response?.body ?? undefined
   }
 
-  /** Reads an inclusive range into memory. Only used for archive reads, which are bounded. */
+  /**
+   * Reads an inclusive range into memory, for archive reads, which are bounded. Through `readRange`,
+   * so a chunk is read only as far as the range: a 30-byte header once loaded all 8 MB of it.
+   */
   async readRangeBytes(entry: string, range: ByteRange): Promise<Uint8Array> {
     const out = new Uint8Array(range.end - range.start + 1)
-    const { first, last } = chunksForRange(range)
+    const reader = this.readRange(entry, range).getReader()
     let offset = 0
-
-    for (let index = first; index <= last; index += 1) {
-      const chunk = await this.getChunk(entry, index)
-      if (!chunk) throw new Error(`Missing chunk ${index} of ${entry}`)
-      const { from, to } = sliceWithinChunk(index, range)
-      const slice = chunk.subarray(from, Math.min(to, chunk.length))
-      out.set(slice, offset)
-      offset += slice.length
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      out.set(read.value, offset)
+      offset += read.value.length
     }
-
     return offset === out.length ? out : out.subarray(0, offset)
   }
 
