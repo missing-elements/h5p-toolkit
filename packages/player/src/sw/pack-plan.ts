@@ -141,7 +141,7 @@ export function planPack(input: PlanInput): PackPlan | null {
     (version.major === null || (version.major === dependency.majorVersion && version.minor !== null && version.minor >= dependency.minorVersion))
 
   const seen = new Set<string>()
-  // Read by index: `shift()` on a list as long as an untrusted manifest makes is its square.
+  // Read by index: each `shift()` moves the whole queue, so a long untrusted manifest made the walk quadratic.
   let head = 0
   const resolve = () => {
     while (head < queue.length) {
@@ -187,7 +187,7 @@ export function planPack(input: PlanInput): PackPlan | null {
     }
   }
 
-  // A loop, not a spread: spread, an untrusted list of a hundred thousand overflows the stack.
+  // A loop, not a spread: spreading an untrusted list past some 100 000 entries throws a RangeError.
   for (const dependency of input.roots) queue.push({ dependency, fromContent: true })
   resolve()
 

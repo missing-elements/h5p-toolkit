@@ -143,7 +143,7 @@ export async function walkDependencies<T>(
         // A `read` that throws ends the walk: counted as none, it would pass a tree it never saw.
         const library = await read(located, dependency)
         found.push({ dependency, located, library })
-        // A loop, not a spread: spread, an untrusted list of a hundred thousand overflows the stack.
+        // A loop, not a spread: spreading an untrusted list past some 100 000 entries throws a RangeError.
         for (const each of dependenciesIn(library)) next.push(each)
       })
     )

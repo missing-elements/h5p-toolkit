@@ -11,7 +11,8 @@ How a package's bytes reach the H5P runtime: the Service Worker's virtual file s
   and the element acts (`handleWorkerRequest`). With no client to answer, as for `need-file` after a
   restart, it posts to every window it controls, and only the element whose package it names acts.
   A large entry of a bundle or a pack part is extracted under that archive's id, so an element
-  also runs the jobs of the libraries its load attached (`attachedSources`), and only the jobs.
+  also answers `need-job` for the libraries its load attached (`attachedSources`), but not
+  `need-file`: a picked file is only ever the content's own.
   The element also hears the worker directly where the page itself is controlled.
 - **A picked file the Service Worker cannot read is stored whole, and read from there.** In WebKit
   a worker under a page that another site frames cannot read a Blob the page posts to it

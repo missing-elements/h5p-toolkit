@@ -84,7 +84,9 @@ describe('supplying missing libraries', () => {
     while (length < LARGE_ENTRY_SIZE) {
       const more = await frameFetch(player, virtualUrl(player, 'H5P.OfflineTest-1.0/media/big.bin'), { headers: { range: `bytes=${length}-` } })
       expect(more.status).toBe(206)
-      length += (await more.arrayBuffer()).byteLength
+      const read = (await more.arrayBuffer()).byteLength
+      expect(read).toBeGreaterThan(0)
+      length += read
     }
     expect(length).toBe(LARGE_ENTRY_SIZE)
   }, 60_000)

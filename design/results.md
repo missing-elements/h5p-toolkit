@@ -40,9 +40,11 @@ What reaches the host from the content: statements and the build they name, `fin
   sent just before then arrives with `event.source` null. So a null-source `xapi` or `finished`
   naming `previousStamp`'s package is accepted ahead of the source check, for `LATE_SAVE_MS` after
   the replace, and nothing else from a document that is gone: another player of that package,
-  replaced later, sends its own straggler with a null source to every element's listener. A null
-  source proves no more than a same-origin sender, and same-origin
-  script can dispatch an `xapi` event on the element directly anyway. `clear()` drops the revision
+  replaced later, sends its own straggler with a null source to every element's listener. Two
+  players of one package replaced within that window can still both take it: the frame sends no
+  token with a statement, and an older runtime never would. A null source proves no more than a
+  same-origin sender, and same-origin script can dispatch an `xapi` event on the element directly
+  anyway. `clear()` drops the revision
   with the `pkgId`, so a host never reads one package's id beside another's build.
   `packages/normalize/lib/fingerprint.mjs` is the same recipe for Node, and the normalizer prints
   the output's revision, the line a publisher records at release; `revision.test.ts` checks both

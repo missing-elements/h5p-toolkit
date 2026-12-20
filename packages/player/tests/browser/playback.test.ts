@@ -383,6 +383,16 @@ describe('playing a package', () => {
     player.style.height = '555px'
     player.setAttribute('auto-resize', 'off')
     expect(player.style.height).toBe('555px')
+
+    // And after the element has written one: the host's, set over it, stays.
+    player.removeAttribute('auto-resize')
+    const followed = waitForEvent<{ height: number }>(player, 'resize')
+    window.dispatchEvent(new Event('resize'))
+    await followed
+    expect(player.style.height).toBe(`${height}px`)
+    player.style.height = '444px'
+    player.setAttribute('auto-resize', 'off')
+    expect(player.style.height).toBe('444px')
   })
 
   it('fills a host sized only by min-height', async () => {

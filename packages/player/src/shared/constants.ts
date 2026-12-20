@@ -33,7 +33,7 @@ export const CHUNK_SIZE = 8 * 1024 * 1024
 
 /**
  * Entries at or below this size, media aside, are inflated whole into the cache on first request.
- * Above it a deflated entry goes to the Jobs worker and a stored one is sliced out of the source.
+ * Above, a deflated one is extracted by the Jobs worker and a stored one sliced; each streams whole.
  */
 export const INLINE_MAX_SIZE = 16 * 1024 * 1024
 

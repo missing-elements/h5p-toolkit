@@ -92,7 +92,7 @@ describe('several players of one package', () => {
     const heard = [0, 0]
     kept.addEventListener('xapi', () => void (heard[0] += 1))
     cleared.addEventListener('xapi', () => void (heard[1] += 1))
-    // Chromium has delivered one with no source, as the next load replaced its document.
+    // Chromium delivers one the old document sent as the clear replaced it with no source.
     const statement = { verb: { id: 'http://adlnet.gov/expapi/verbs/answered' } }
     const data = { channel: 'h5p-player', type: 'xapi', pkgId: kept.pkgId, statement }
     const late = () => window.dispatchEvent(new MessageEvent('message', { origin: location.origin, source: null, data }))

@@ -75,7 +75,7 @@ export function isMediaEntry(entryName: string): boolean {
 
 /**
  * True for entries the H5P runtime parses rather than streams: the warm fetches what holds them.
- * Served like any other entry, so one over `INLINE_MAX_SIZE` is extracted in the background.
+ * Served as any entry is: over `INLINE_MAX_SIZE`, sliced if stored, extracted if deflated.
  */
 export function isTextEntry(entryName: string): boolean {
   return TEXT_EXTENSIONS.has(extensionOf(entryName))

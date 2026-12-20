@@ -209,8 +209,8 @@ export interface PackageRecord {
   /** An older minor answers for a newer one; see `LoadSettings.downgrade`. */
   downgrade?: boolean
   /**
-   * `libraries` marks an archive registered only to supply library folders to another package.
-   * It is never played, so it is not held to carrying everything its own `h5p.json` declares.
+   * `libraries` marks an archive registered to supply library folders to another package. Read only
+   * for a load with no key, so it need not carry all its `h5p.json` declares; a keyed load plays it.
    */
   role?: 'content' | 'libraries'
   /** Absolute URLs of the frame assets, resolved by the element and used to synthesize the frame. */
