@@ -156,6 +156,18 @@ built.push([
   })
 ])
 
+// 1d2. `content.json` past the 4 MiB mark of the first chunk and 4 MB of media after it: on a slow
+//      host without Range the boot asks for it while the watermark stands at 4 MiB (`stalling-host.test.ts`).
+built.push([
+  'late-content.h5p',
+  await writeArchive('late-content.h5p', async (writer) => {
+    await addBaseFiles(writer, { skip: ['content/content.json'] })
+    await writer.add('content/media/before.bin', new Uint8ArrayReader(randomBytes(4.5 * 1024 * 1024)), { level: 0 })
+    await writer.add('content/content.json', new Uint8ArrayReader(new Uint8Array(await readFile(resolve(sourceDir, 'content', 'content.json')))))
+    await writer.add('content/media/after.bin', new Uint8ArrayReader(randomBytes(4 * 1024 * 1024)), { level: 0 })
+  })
+])
+
 // 1e. Empty files, as real exports carry them: an empty script beside the content type's own, and
 //     empty files in `content/`, one deflated as most writers leave it and one stored.
 built.push([

@@ -1,7 +1,8 @@
 import { FIXTURES, waitFor } from './utils'
 import { afterAll, describe, expect, it } from 'vitest'
 import jobsWorkerSource from 'virtual:h5p-jobs-worker'
-import { ChunkStore, cacheNameFor } from '../../src/shared/chunk-store'
+import { ARCHIVE_ENTRY } from '../../src/shared/constants'
+import { ChunkStore, cacheNameFor, onWatermark } from '../../src/shared/chunk-store'
 import { packageLockName } from '../../src/shared/locks'
 import type { EntryLocation, FromJobsMessage, SourceDescriptor, ToJobsMessage } from '../../src/shared/protocol'
 import { openSource } from '../../src/shared/source'
@@ -248,6 +249,29 @@ describe('the Jobs worker', () => {
       expect(outcome.type).toBe('done')
     } finally {
       jobs.dispose()
+    }
+  })
+
+  it('says a download is alive, with the bytes it has taken, between the flushes of its writer', async () => {
+    const pkgId = `${PKG}-slow`
+    await caches.delete(cacheNameFor(pkgId))
+    const jobs = spawn()
+    const received: number[] = []
+    const stop = onWatermark(pkgId, ARCHIVE_ENTRY, (notice) => {
+      if (notice.running && notice.received !== undefined) received.push(notice.received)
+    })
+
+    try {
+      // 100 kB/s: no flush between 256 and 512 kB for over two seconds, a notice each second.
+      jobs.post({ type: 'download', pkgId, source: { ...source, url: `${source.url}?throttle=100000` } })
+      await waitFor(() => received.length >= 3, 6000)
+      expect(received).toEqual([...received].sort((a, b) => a - b))
+      expect(received.at(-1)).toBeGreaterThan(received[0])
+    } finally {
+      stop()
+      jobs.post({ type: 'abort', pkgId })
+      jobs.dispose()
+      await caches.delete(cacheNameFor(pkgId))
     }
   })
 })

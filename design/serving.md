@@ -271,7 +271,12 @@ How a package's bytes reach the H5P runtime: the Service Worker's virtual file s
     has finished arriving, or it is the versioned probe on a library the package keeps
     unversioned), or the real index answers. The stall bound watches the *archive* watermark: the
     index stands still for the whole of a large entry while bytes keep coming, and a healthy
-    200 MB download must not read as a dead one. A stall answers 503, never a wrong 404.
+    200 MB download must not read as a dead one. The watermark itself moves only at the chunk
+    writer's flushes, 4 MiB apart at most, so the download also announces the bytes it has taken
+    every `INPUT_LIVENESS_MS`, and `awaitEntry` counts each rise as movement: on the watermark
+    alone, a download slower than 280 kB/s failed the boot with a 503 on a `content.json` past a
+    chunk's 4 MiB mark (`stalling-host.test.ts`, `late-content.h5p` at 250 kB/s). A stall answers
+    503, never a wrong 404.
 
   Two facts about real packages shape the scanner. A PHP-style export puts libraries before
   content and uses no data descriptors: it boots after about a hundred entries with 40 MB of media

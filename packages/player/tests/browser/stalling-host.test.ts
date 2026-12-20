@@ -2,7 +2,7 @@ import { type H5PPlayerElement, type PlayerProgressDetail } from '../../src/h5p-
 import { afterEach, describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { PlayerErrorDetail } from '../../src/h5p-offline-player'
-import { FIXTURES, clearPackageCaches, frameFetch, play, virtualUrl, waitForEvent } from './utils'
+import { FIXTURES, clearPackageCaches, createPlayer, frameFetch, messageOf, play, virtualUrl, waitForEvent, waitForSettled } from './utils'
 
 /**
  * An extraction that loses its link mid-way: the virtual server keeps serving the response, and
@@ -84,5 +84,20 @@ describe('an extraction across an outage of the host', () => {
     expect(performance.now() - started).toBeGreaterThan(12_000)
     expect(body.byteLength).toBe(TAIL)
     expect(errors).toEqual([])
+  })
+})
+
+describe('a slow download from a host that ignores Range', () => {
+  afterEach(() => clearPackageCaches())
+
+  it('is not taken for a stall while the watermark waits on a chunk writer flush', { timeout: 90_000 }, async () => {
+    await clearPackageCaches()
+    // 250 kB/s: the watermark stands at 4 MiB for 17 s, past the 15 s bound, while the boot asks
+    // for `content.json`, which lies after it.
+    const player = createPlayer()
+    const settled = waitForSettled(player, 75_000)
+    player.setAttribute('src', `${FIXTURES.noRangeLateContent}?throttle=250000`)
+    expect(await settled).toEqual({ ok: true })
+    expect(messageOf(player)).toBe('Served from the archive, never extracted to disk.')
   })
 })

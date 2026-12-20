@@ -30,6 +30,7 @@ export const FIXTURES = {
   streamed: '/fixtures/streamed.h5p',
   /** The same archives from a host that ignores `Range`, forcing the chunked adapter. */
   noRangeBasic: '/no-range/basic.h5p',
+  noRangeLateContent: '/no-range/late-content.h5p',
   noRangeLargeStored: '/no-range/large-stored.h5p',
   noRangeStreamed: '/no-range/streamed.h5p',
   /** From a host that honours `Range` but gzips the archive for a client that accepts it — GitHub Pages. */

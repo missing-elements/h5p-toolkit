@@ -719,9 +719,17 @@ class VirtualServer {
     const store = new ChunkStore(pkgId)
     let wake: (() => void) | null = null
     const stopIndex = onWatermark(pkgId, FORWARD_INDEX_ENTRY, () => wake?.())
-    const stopArchive = onWatermark(pkgId, ARCHIVE_ENTRY, () => wake?.())
     let lastAvailable = -1
     let lastAdvanceAt = Date.now()
+    let lastReceived: number | undefined
+    // The download's bytes count as progress too: the watermark waits on the writer's flushes.
+    const stopArchive = onWatermark(pkgId, ARCHIVE_ENTRY, (notice) => {
+      if (notice.received !== undefined && notice.received !== lastReceived) {
+        lastReceived = notice.received
+        lastAdvanceAt = Date.now()
+      }
+      wake?.()
+    })
 
     try {
       for (;;) {
