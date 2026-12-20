@@ -163,8 +163,8 @@ export const USER_DATA_STORE = 'states'
 export const SAVE_INTERVAL_S = 10
 
 /**
- * How long a removed element still hears its frame's last save: the frame posts it as removal
- * unloads it, which the element handles a task after it has left the document.
+ * How long a frame's last words are taken after it goes: the save it posts as removal unloads
+ * it, a statement from a document the next load replaced. Each arrives a task or so later.
  */
 export const LATE_SAVE_MS = 1_000
 

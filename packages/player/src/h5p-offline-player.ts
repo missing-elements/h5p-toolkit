@@ -320,6 +320,8 @@ export class H5PPlayerElement extends HTMLElement {
    * left arrives while `internalPkgId` is null, and is stamped with its own build.
    */
   private previousStamp: { pkgId: string; stateId: string; revision: string | null; earlier: string[] } | null = null
+  /** When the package the stamp names was replaced: its document's last words come just after. */
+  private previousAt = 0
   /**
    * What the saved state is kept under: the package's address, without the validators a redeploy
    * changes (`stateIdOf`). The package's own id for a picked file, which has no address.
@@ -704,6 +706,7 @@ export class H5PPlayerElement extends HTMLElement {
   private forgetPackage(): void {
     if (this.internalPkgId) {
       this.previousStamp = { pkgId: this.internalPkgId, stateId: this.internalStateId ?? this.internalPkgId, revision: this.internalRevision, earlier: this.earlierIds }
+      this.previousAt = Date.now()
     }
     this.internalPkgId = null
     this.internalStateId = null
@@ -1646,14 +1649,15 @@ export class H5PPlayerElement extends HTMLElement {
     }
 
     // A statement the previous document sent as the next load replaced it arrives with
-    // `event.source` null (Chromium). Only for the package just replaced: null proves little.
+    // `event.source` null (Chromium). Only for the package just replaced, and just: null proves little.
     if (
       event.source === null &&
       'channel' in data &&
       data.channel === 'h5p-player' &&
       (data.type === 'xapi' || data.type === 'finished') &&
       data.pkgId !== this.internalPkgId &&
-      data.pkgId === this.previousStamp?.pkgId
+      data.pkgId === this.previousStamp?.pkgId &&
+      Date.now() - this.previousAt < LATE_SAVE_MS
     ) {
       this.emitStatement(heldStatement(data))
       return
