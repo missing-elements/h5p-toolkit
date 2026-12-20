@@ -21,7 +21,9 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   (`resume`, by `pkgId`) and the Web Lock. A worker that knows keys answers `register` with
   `views`; an older one does not, and the element then uses the bare `pkgId` routes, whose
   settings are the row's own fields, written by every `register` and read only for such a route
-  (last registration wins). An unknown key is a 404, like an unknown package.
+  (last registration wins). A bundle is registered with no key, so a keyed `register` leaves the
+  row's `role`: a player of the same archive as content would turn the bundle untrusted for
+  another's frame once the worker stopped. An unknown key is a 404, like an unknown package.
   `tests/browser/several-players.test.ts` races an untrusted and a trusted player, a French and a
   German one, and adds a trusted player beside a running untrusted one.
 - **Every await of a load is written `step(await …)`.** A new `src` aborts the load before it
