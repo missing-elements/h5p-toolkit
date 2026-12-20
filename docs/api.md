@@ -33,7 +33,7 @@ meaning, and a new error `code` or `progress` phase can only be added.
 | `auto-resize` | attribute | `off` to size the element yourself. Default: follows the content's height |
 | `preload` | attribute, property | `auto` pulls large deflated media before it is asked for. Default: `none` |
 | `resume` | attribute, property | `device` keeps the content's saved state on this device, as do the bare attribute, `on`, `true` and `resume`; `host` hands it to the page. The property also takes `true` and `false`. Any other value is `off`, and a load warns on the console for one that is not `off` or `false`. Default: `off` |
-| `save-interval` | attribute, property (`saveInterval`) | Seconds between saves while the content runs, with `resume`; also saved three seconds after a `completed` or `progressed` statement, and as the page closes. Below 1 means the default. Default: `10` |
+| `save-interval` | attribute, property (`saveInterval`) | Seconds between saves while the content runs, with `resume`; also saved three seconds after a `completed` or `progressed` statement, and as the page closes or removes the element. Below 1 means the default. Default: `10` |
 | `userData` | property | Under `resume="host"`, the state to restore, as `userdata` events carried it. Set before `src`. Not checked against the build: compare the `revision` you stored |
 | `state` | read-only | `idle`, `probing`, `downloading`, `indexing`, `ready` or `error` |
 | `pkgId`, `revision` | read-only | The loaded package's id and build fingerprint |

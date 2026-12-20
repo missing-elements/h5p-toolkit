@@ -163,6 +163,12 @@ export const USER_DATA_STORE = 'states'
 export const SAVE_INTERVAL_S = 10
 
 /**
+ * How long a removed element still hears its frame's last save: the frame posts it as removal
+ * unloads it, which the element handles a task after it has left the document.
+ */
+export const LATE_SAVE_MS = 1_000
+
+/**
  * How long the first load after an update may spend bringing the Service Worker to the element's
  * version (a script fetch and an install); past it, the load goes ahead with the running worker.
  */

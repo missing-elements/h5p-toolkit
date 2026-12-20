@@ -9,7 +9,9 @@ the content picks up where it was:
 
 The content saves what its `getCurrentState()` returns (the slide or chapter reached, the answers
 given, the position in a video) every ten seconds, three seconds after a `completed` or
-`progressed` statement, and as the frame goes away. `save-interval` sets the seconds between
+`progressed` statement, and as the frame goes away: on the next load, as the page closes, or as
+the page removes the element. Under `resume="host"` that last `userdata` event fires on the removed
+element, so a listener on it, not on an ancestor, hears it. `save-interval` sets the seconds between
 saves: the H5P plugins default to 30, which suits `resume="host"` with each save sent to a server.
 A content type without `getCurrentState()` always starts over.
 

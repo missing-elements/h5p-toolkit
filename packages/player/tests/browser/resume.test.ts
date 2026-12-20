@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { H5PPlayerElement, UserDataDetail } from '../../src/h5p-offline-player'
-import { USER_DATA_DB_NAME } from '../../src/shared/constants'
+import { LATE_SAVE_MS, USER_DATA_DB_NAME } from '../../src/shared/constants'
 import { stateIdOf } from '../../src/shared/pkg-id'
 import { adoptOlder, clearUserData, readUserData, writeUserData } from '../../src/user-data-store'
 import { FIXTURES, clearPackageCaches, createPlayer, frameDocument, frameWindow, play, waitFor, waitForEvent, waitForSettled } from './utils'
@@ -385,6 +385,45 @@ describe('resume', () => {
     // Kept under the address it was played from, with the package id that saved it beside it.
     const rows = await keptFor(FIXTURES.basic)
     expect(rows.map((row) => [row.build, row.revision, row.data])).toEqual([[pkgId, revision, '{"clicks":1}']])
+  })
+
+  it('keeps the last save of a package as the host removes the element', async () => {
+    // Removed at once after a press: the frame's unload posts it a task after the element has left
+    // the document, as a single-page app leaves a route.
+    const player = await play(FIXTURES.basic, { resume: '' })
+    complete(player)
+    player.remove()
+    await waitFor(async () => (await kept(player))[0]?.data === '{"clicks":1}', 3000)
+
+    const host = createPlayer({ resume: 'host' })
+    const heard: string[] = []
+    host.addEventListener('userdata', (event) => void heard.push((event as CustomEvent<UserDataDetail>).detail.data!))
+    const settled = waitForSettled(host)
+    host.setAttribute('src', FIXTURES.basic)
+    expect((await settled).ok).toBe(true)
+    complete(host)
+    host.remove()
+    await waitFor(() => heard.length > 0, 3000)
+    expect(heard).toEqual(['{"clicks":1}'])
+  })
+
+  it('hears the last save once when the element is moved, and the saves of the load it starts', async () => {
+    const player = createPlayer({ resume: 'host' })
+    const heard: string[] = []
+    player.addEventListener('userdata', (event) => void heard.push((event as CustomEvent<UserDataDetail>).detail.data!))
+    let settled = waitForSettled(player)
+    player.setAttribute('src', FIXTURES.basic)
+    expect((await settled).ok).toBe(true)
+    complete(player)
+
+    // Out and back in one task: the frame unloads, and the element loads the package again.
+    settled = waitForSettled(player)
+    player.remove()
+    document.body.append(player)
+    expect((await settled).ok).toBe(true)
+    await waitFor(() => heard.length > 0, 3000)
+    await new Promise((resolve) => setTimeout(resolve, LATE_SAVE_MS + 500))
+    expect(heard).toEqual(['{"clicks":1}'])
   })
 
   it('forgets the state on clearUserData(), and the running document cannot bring it back', async () => {

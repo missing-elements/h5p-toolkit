@@ -13,6 +13,7 @@ import {
   MAJOR_VERSION,
   PACK_INDEX_CACHE,
   SAVE_INTERVAL_S,
+  LATE_SAVE_MS,
   SILENT_ANSWER_TIMEOUT_MS,
   VERSION,
   WARM_ENTRY,
@@ -269,6 +270,13 @@ const SAID_OFF = new Set(['off', 'false'])
 /** The values of `trusted` that trust a package: the bare attribute, its name, `true` and `on`. */
 const TRUSTED_ON = new Set(['', 'trusted', 'true', 'on'])
 
+/** A save from a frame, which the element takes by its token rather than by who sent it. */
+const isUserDataMessage = (data: unknown): data is Extract<FromFrameMessage, { type: 'user-data' }> =>
+  typeof data === 'object' &&
+  data !== null &&
+  (data as { channel?: unknown }).channel === 'h5p-player' &&
+  (data as { type?: unknown }).type === 'user-data'
+
 /** The setters a page may call before the tag is defined: see `upgradeProperties`. */
 const UPGRADED_PROPERTIES = new Set(['preload', 'resume', 'saveInterval', 'trusted', 'userData', 'user', 'runtime', 'pack', 'src', 'file'])
 
@@ -330,6 +338,7 @@ export class H5PPlayerElement extends HTMLElement {
    * document still running (its last, sent as it goes) cannot bring back what the host cleared.
    */
   private userDataSession: string | null = null
+  private lateSaves: ReturnType<typeof setTimeout> | undefined
   /**
    * The resume mode this load started with, read once: a host switching the attribute mid-load
    * would otherwise get a frame started under one mode and answered under another.
@@ -568,6 +577,7 @@ export class H5PPlayerElement extends HTMLElement {
 
   connectedCallback(): void {
     this.connected = true
+    this.stopHearingLateSaves()
     window.addEventListener('message', this.onWindowMessage)
     window.addEventListener('pagehide', this.onPageHidden)
     document.addEventListener('visibilitychange', this.onPageHidden)
@@ -578,6 +588,9 @@ export class H5PPlayerElement extends HTMLElement {
   disconnectedCallback(): void {
     this.connected = false
     window.removeEventListener('message', this.onWindowMessage)
+    // The frame posts its last save as removal unloads it, which arrives after this returns.
+    window.addEventListener('message', this.onLateSave)
+    this.lateSaves = setTimeout(() => this.stopHearingLateSaves(), LATE_SAVE_MS)
     window.removeEventListener('pagehide', this.onPageHidden)
     document.removeEventListener('visibilitychange', this.onPageHidden)
     window.removeEventListener('resize', this.onWindowResize)
@@ -1603,6 +1616,16 @@ export class H5PPlayerElement extends HTMLElement {
 
   /* ---------------------------------------------------------------- messages in */
 
+  private stopHearingLateSaves(): void {
+    clearTimeout(this.lateSaves)
+    window.removeEventListener('message', this.onLateSave)
+  }
+
+  /** Only the save, by its token, from a frame that is gone: nothing else of it is the host's now. */
+  private onLateSave = (event: MessageEvent<unknown>): void => {
+    if (event.origin === location.origin && isUserDataMessage(event.data)) this.onUserData(event.data)
+  }
+
   private onWindowMessage = (event: MessageEvent<unknown>): void => {
     // A page posts strings to itself too (a bundler's hot reload does), and `in` throws on one.
     if (typeof event.data !== 'object' || event.data === null) return
@@ -1612,7 +1635,7 @@ export class H5PPlayerElement extends HTMLElement {
 
     // Before the source check and package filter: the runtime saves as its document goes away,
     // after `internalPkgId` moved on and `event.source` names nothing. The token says which it was.
-    if ('channel' in data && data.channel === 'h5p-player' && data.type === 'user-data') {
+    if (isUserDataMessage(data)) {
       this.onUserData(data)
       return
     }
