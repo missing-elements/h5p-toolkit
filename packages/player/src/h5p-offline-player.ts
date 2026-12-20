@@ -264,8 +264,10 @@ function adoptShadowStyles(root: ShadowRoot): void {
 
 /** The values of `resume` that keep the state on the device. */
 const RESUME_ON = new Set(['', 'device', 'on', 'resume', 'true'])
-/** And those that say off in so many words; any other is off too, and said to be no value. */
-const RESUME_OFF = new Set(['off', 'false'])
+/** The values that say off in so many words; any other a flag does not take is off too, and said to be none. */
+const SAID_OFF = new Set(['off', 'false'])
+/** The values of `trusted` that trust a package: the bare attribute, its name, `true` and `on`. */
+const TRUSTED_ON = new Set(['', 'trusted', 'true', 'on'])
 
 /** The setters a page may call before the tag is defined: see `upgradeProperties`. */
 const UPGRADED_PROPERTIES = new Set(['preload', 'resume', 'saveInterval', 'trusted', 'userData', 'user', 'runtime', 'pack', 'src', 'file'])
@@ -421,10 +423,18 @@ export class H5PPlayerElement extends HTMLElement {
   /** `resume` as a load reads it, with a word on the console for a value that is none of its own. */
   private resumeForLoad(): ResumeMode {
     const value = this.getAttribute('resume')
-    if (this.resume === 'off' && value !== null && !RESUME_OFF.has(value.trim().toLowerCase())) {
+    if (this.resume === 'off' && value !== null && !SAID_OFF.has(value.trim().toLowerCase())) {
       console.warn(`[h5p-player] resume takes "device", "host" or "off", not ${JSON.stringify(value)}: nothing is saved.`)
     }
     return this.resume
+  }
+
+  /** A word on the console for a `trusted` that is none of its values: the package plays untrusted. */
+  private warnOfTrusted(): void {
+    const value = this.getAttribute('trusted')
+    if (value !== null && !this.trusted && !SAID_OFF.has(value.trim().toLowerCase())) {
+      console.warn(`[h5p-player] trusted takes no value, "true" or "off", not ${JSON.stringify(value)}: the package plays untrusted.`)
+    }
   }
 
   /** A boolean too, as a framework hands a custom element `resume={saving}`. */
@@ -451,7 +461,9 @@ export class H5PPlayerElement extends HTMLElement {
    * as data: libraries from `libraries` (the pack if unset), only H5P's file types. Next load.
    */
   get trusted(): boolean {
-    return this.hasAttribute('trusted')
+    // Any other value is untrusted: React 18 writes `trusted={false}` as `trusted="false"`.
+    const value = this.getAttribute('trusted')
+    return value !== null && TRUSTED_ON.has(value.trim().toLowerCase())
   }
 
   set trusted(value: boolean) {
@@ -698,6 +710,7 @@ export class H5PPlayerElement extends HTMLElement {
     this.forgetPackage()
     this.revisionSettled = false
     this.loadResumeMode = this.resumeForLoad()
+    this.warnOfTrusted()
     this.loadSaveInterval = this.saveInterval
 
     try {
