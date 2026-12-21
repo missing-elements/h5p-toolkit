@@ -124,7 +124,15 @@ function segmentedStream(handle: SourceHandle, span: ByteRange): ReadableStream<
             while (next < count && segments.size < SEGMENT_CONCURRENCY) open(next++)
           }
 
-          const chunk = await segment.next()
+          let chunk: Uint8Array | null
+          try {
+            chunk = await segment.next()
+          } catch (error) {
+            // A failing `pull` errors the stream without calling `cancel`: the others stop here.
+            for (const each of segments.values()) each.cancel()
+            segments.clear()
+            throw error
+          }
           if (chunk) {
             controller.enqueue(chunk)
             return

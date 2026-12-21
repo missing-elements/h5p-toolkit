@@ -355,6 +355,8 @@ class VirtualServer {
         ...record,
         title: record.title ?? existing?.title,
         metadata: record.metadata ?? existing?.metadata,
+        // A keyed load ignores the role, and a bundle's row keeps it: an unkeyed load sets it.
+        role: view ? existing?.role : record.role,
         views: view ? newestLoads({ ...existing?.views, [view]: loadSettings(record) }) : existing?.views
       }))
     } catch (error) {

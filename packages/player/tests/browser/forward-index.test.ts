@@ -1,7 +1,7 @@
 import { LARGE_ENTRY_SIZE } from '../../scripts/lib/fixture-names.mjs'
 import { describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
-import type { H5PPlayerElement, PlayerProgressDetail } from '../../src/h5p-offline-player'
+import type { H5PPlayerElement, PlayerProgressDetail, ReadyDetail } from '../../src/h5p-offline-player'
 import { FIXTURES, clearPackageCaches, createPlayer, frameFetch, frameWindow, play, pressComplete, virtualUrl, waitForEvent, waitForSettled } from './utils'
 
 /**
@@ -106,11 +106,17 @@ describe('a host that ignores Range', () => {
     const player = createPlayer()
     const downloaded = watchDownload(player)
     const settled = waitForSettled(player, 60_000)
+    const ready = waitForEvent<ReadyDetail>(player, 'ready', 60_000)
     player.setAttribute('src', THROTTLED)
 
     expect(await settled).toEqual({ ok: true })
     // Ready with the media still on its way: the libraries had arrived, and that was enough.
     expect(downloaded()).toBeLessThan(1)
+    // The manifest was read by then, so `ready` names it; the build waits for the central directory.
+    const { detail } = await ready
+    expect(detail.metadata).toMatchObject({ title: 'Offline player test', mainLibrary: 'H5P.OfflineTest' })
+    expect(player.metadata).toEqual(detail.metadata)
+    expect(detail.revision).toBeNull()
 
     // A file in a folder that has finished arriving is refused at once, not after the download.
     const started = Date.now()

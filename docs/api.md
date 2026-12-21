@@ -6,6 +6,8 @@ meaning, and a new error `code` or `progress` phase can only be added.
 
 ## Attributes and properties
 
+A relative URL resolves against the page's base URL, its `<base href>` where it has one.
+
 | Name | Set as | What it does |
 |---|---|---|
 | `src` | attribute, property | The package URL. Setting one loads it; removing it empties the player. To reload the same URL, remove it and set it again |
@@ -54,7 +56,7 @@ Events are `CustomEvent`s:
 
 | Event | `detail` | When |
 |---|---|---|
-| `ready` | `{ pkgId, source, metadata, revision, libraryBundle, downgradedLibraries }` | The content is visible |
+| `ready` | `{ pkgId, source, metadata, revision, libraryBundle, downgradedLibraries }` | The content is visible. From a host without `Range` it can come before the download ends, with `revision` `null`: statements are held until it is known, and `player.revision` has it once the archive is in |
 | `xapi` | `{ statement, verb }` | Any xAPI statement, from the content's start on: one it sends as it starts can come before `ready`. Nothing is stored |
 | `finished` | `{ statement }` | The content reported its result: a `completed` or `answered` statement from the content itself, not from a part inside it. This is H5P's own `setFinished` rule, except that a part created without a parent still counts as a part (H5P's rule misses Interactive Book's chapters and Game Map's exercises). It can come more than once, for a question checked again; the last is the result. A result the content repeats as it starts, as a presentation reopened on its summary slide does, is an `xapi` statement only, as on an H5P site. Content that reports no result of its own never raises it, and Interactive Book reports one only with `reporting` |
 | `userdata` | `{ pkgId, dataType, subContentId, data, revision }` | With `resume`: the content saved its state; `data: null` means delete it |

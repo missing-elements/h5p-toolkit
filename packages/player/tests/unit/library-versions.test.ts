@@ -158,6 +158,14 @@ describe('walkDependencies', () => {
     expect(reads.sort()).toEqual(['H5P.Column-1.22', 'H5P.Question-1.5', 'H5P.Text-1.1', 'H5P.TrueFalse-1.8'])
   })
 
+  it("takes a library.json that names a dependency a few hundred thousand times", async () => {
+    // A package's own library.json is as untrusted as the rest of it.
+    const text = { machineName: 'H5P.Text', majorVersion: 1, minorVersion: 1 }
+    const many = { preloadedDependencies: Array.from({ length: 200_000 }, () => text) }
+    const { found } = await walkDependencies(roots, locate, async (folder) => (folder === 'H5P.Column-1.22' ? many : tree[folder]))
+    expect(found.map(({ located }) => located).sort()).toEqual(['H5P.Column-1.22', 'H5P.Text-1.1'])
+  })
+
   it('ends with the error of a read that fails, rather than passing a tree it did not see', async () => {
     await expect(
       walkDependencies(roots, locate, async () => {

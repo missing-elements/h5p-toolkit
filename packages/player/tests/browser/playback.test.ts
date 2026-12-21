@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { ReadyDetail } from '../../src/h5p-offline-player'
-import { FIXTURES, clearPackageCaches, createPlayer, frameDocument, frameFetch, frameWindow, messageOf, play, pressComplete, virtualUrl, waitFor, waitForEvent } from './utils'
+import { FIXTURES, clearPackageCaches, createPlayer, frameDocument, frameFetch, frameWindow, messageOf, play, pressComplete, virtualUrl, waitFor, waitForEvent, waitForSettled } from './utils'
 
 /**
  * The whole pipeline, end to end: probe, index, synthesize a frame, serve every file the H5P
@@ -164,6 +164,23 @@ describe('playing a package', () => {
     player.removeAttribute('src')
     expect(player.source).toBeNull()
     expect(player.metadata).toBeNull()
+  })
+
+  it("resolves a relative src and library bundle against the page's <base>, as an <img> would", async () => {
+    const base = document.createElement('base')
+    base.href = '/fixtures/'
+    document.head.append(base)
+    try {
+      const player = createPlayer()
+      player.setAttribute('libraries', 'libraries.h5p')
+      const settled = waitForSettled(player)
+      player.setAttribute('src', 'needs-libraries.h5p')
+      expect(await settled).toEqual({ ok: true })
+      expect(player.source).toMatchObject({ url: new URL(FIXTURES.needsLibraries, location.origin).href })
+      expect(player.libraryBundle?.url).toBe(new URL(FIXTURES.libraries, location.origin).href)
+    } finally {
+      base.remove()
+    }
   })
 
   it('classifies a host that ignores Range as downloaded whole', async () => {
@@ -350,6 +367,32 @@ describe('playing a package', () => {
     window.dispatchEvent(new Event('resize'))
     await followed
     expect(Math.round(player.getBoundingClientRect().height)).toBe(height)
+  })
+
+  it('removes only the height it wrote when auto-resize is turned off, not one the host set since', async () => {
+    const player = createPlayer()
+    const resized = waitForEvent<{ height: number }>(player, 'resize')
+    player.setAttribute('src', FIXTURES.basic)
+    const { height } = (await resized).detail
+    expect(player.style.height).toBe(`${height}px`)
+    player.setAttribute('auto-resize', 'off')
+    expect(player.style.height).toBe('')
+
+    // Back on, and the host sizes it before the content reports again: that height is the host's.
+    player.removeAttribute('auto-resize')
+    player.style.height = '555px'
+    player.setAttribute('auto-resize', 'off')
+    expect(player.style.height).toBe('555px')
+
+    // And after the element has written one: the host's, set over it, stays.
+    player.removeAttribute('auto-resize')
+    const followed = waitForEvent<{ height: number }>(player, 'resize')
+    window.dispatchEvent(new Event('resize'))
+    await followed
+    expect(player.style.height).toBe(`${height}px`)
+    player.style.height = '444px'
+    player.setAttribute('auto-resize', 'off')
+    expect(player.style.height).toBe('444px')
   })
 
   it('fills a host sized only by min-height', async () => {

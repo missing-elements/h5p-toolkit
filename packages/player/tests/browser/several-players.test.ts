@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { H5PPlayerElement } from '../../src/h5p-offline-player'
+import { LATE_SAVE_MS } from '../../src/shared/constants'
 import { FIXTURES, frameDocument, frameFetch, frameWindow, messageOf, virtualUrl, waitForSettled } from './utils'
 
 /**
@@ -84,6 +85,26 @@ describe('several players of one package', () => {
     expect((frameWindow(german) as Core).H5P.t('fullscreen')).toBe('Vollbild')
     expect(displayOptions(german)).toMatchObject({ frame: false })
     expect(frameDocument(german).querySelector('.h5p-actions')).toBeNull()
+  })
+
+  it("leave a replaced document's late statement to the element that replaced it, just after", async () => {
+    const [kept, cleared] = await playTogether(FIXTURES.basic, { trusted: '' }, { trusted: '' })
+    const heard = [0, 0]
+    kept.addEventListener('xapi', () => void (heard[0] += 1))
+    cleared.addEventListener('xapi', () => void (heard[1] += 1))
+    // Chromium delivers one the old document sent as the clear replaced it with no source.
+    const statement = { verb: { id: 'http://adlnet.gov/expapi/verbs/answered' } }
+    const data = { channel: 'h5p-player', type: 'xapi', pkgId: kept.pkgId, statement }
+    const late = () => window.dispatchEvent(new MessageEvent('message', { origin: location.origin, source: null, data }))
+
+    cleared.removeAttribute('src')
+    late()
+    expect(heard).toEqual([0, 1])
+
+    // Later, one is another player's straggler: the cleared element played the package once, no more.
+    await new Promise((resolve) => setTimeout(resolve, LATE_SAVE_MS + 200))
+    late()
+    expect(heard).toEqual([0, 1])
   })
 
   it('still answer a frame an older element opened, whose URLs name no load', async () => {

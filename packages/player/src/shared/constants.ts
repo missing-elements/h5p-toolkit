@@ -32,8 +32,8 @@ export const CACHE_PREFIX = `h5p-pkg-v${MAJOR_VERSION}-`
 export const CHUNK_SIZE = 8 * 1024 * 1024
 
 /**
- * Non-text entries at or below this size are inflated whole into the cache on first request. Above
- * it a deflated entry goes to the Jobs worker and a stored one is sliced out of the source.
+ * Entries at or below this size, media aside, are inflated whole into the cache on first request.
+ * Above, a deflated one is extracted by the Jobs worker and a stored one sliced; each streams whole.
  */
 export const INLINE_MAX_SIZE = 16 * 1024 * 1024
 
@@ -163,8 +163,8 @@ export const USER_DATA_STORE = 'states'
 export const SAVE_INTERVAL_S = 10
 
 /**
- * How long a removed element still hears its frame's last save: the frame posts it as removal
- * unloads it, which the element handles a task after it has left the document.
+ * How long a frame's last words are taken after it goes: the save it posts as removal unloads
+ * it, a statement from a document the next load replaced. Each arrives a task or so later.
  */
 export const LATE_SAVE_MS = 1_000
 

@@ -52,6 +52,26 @@ describe('a load after the browser stopped the worker', () => {
     expect((await frameFetch(untrusted, virtualUrl(untrusted, 'content/page.html'))).status).toBe(404)
   })
 
+  it("keeps a bundle a bundle when another player plays its package as content", async () => {
+    const trusted = await play(FIXTURES.needsLibraries, { trusted: '', libraries: FIXTURES.untrusted })
+    const script = 'H5P.OfflineTest-1.0/offline-test.js'
+    expect(await (await frameFetch(trusted, virtualUrl(trusted, script))).text()).toContain('ownLibraryRan')
+    // The same archive, played untrusted beside it, registers the shared row as content.
+    const other = document.createElement('h5p-player') as H5PPlayerElement
+    other.setAttribute('libraries', FIXTURES.libraries)
+    document.body.append(other)
+    const settled = waitForSettled(other)
+    other.setAttribute('src', FIXTURES.untrusted)
+    expect(await settled).toEqual({ ok: true })
+
+    await cdp().send('ServiceWorker.enable')
+    await cdp().send('ServiceWorker.stopAllWorkers')
+    // The bundle is the host's choice, made trusted: its library is served whole still.
+    const again = await frameFetch(trusted, virtualUrl(trusted, script))
+    expect(again.status).toBe(200)
+    expect(await again.text()).toContain('ownLibraryRan')
+  })
+
   it('reads the index again when the host gave none', async () => {
     const log = crypto.randomUUID()
     // An archive republished at the same URL keeps its package id without a validator, and old

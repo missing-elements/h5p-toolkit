@@ -21,7 +21,9 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   (`resume`, by `pkgId`) and the Web Lock. A worker that knows keys answers `register` with
   `views`; an older one does not, and the element then uses the bare `pkgId` routes, whose
   settings are the row's own fields, written by every `register` and read only for such a route
-  (last registration wins). An unknown key is a 404, like an unknown package.
+  (last registration wins). A bundle is registered with no key, so a keyed `register` leaves the
+  row's `role`: a player of the same archive as content would turn the bundle untrusted for
+  another's frame once the worker stopped. An unknown key is a 404, like an unknown package.
   `tests/browser/several-players.test.ts` races an untrusted and a trusted player, a French and a
   German one, and adds a trusted player beside a running untrusted one.
 - **Every await of a load is written `step(await …)`.** A new `src` aborts the load before it
@@ -41,7 +43,8 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   `indexed` reply, read off the reader), and which bundle supplied missing libraries, with
   `fromCache` for the earlier-download fallback (the privacy line "nothing left this origin"). All
   three ride on `ready`'s detail with `pkgId` and `revision`, and are `null` again after
-  `forgetPackage`. Deliberately not exposed: the index summary (deflated media, whether a video
+  `forgetPackage`. A frame booted early on a host without `Range` says `ready` before the final
+  index: the metadata is set from the partial index that booted it, and `revision` is still `null`. Deliberately not exposed: the index summary (deflated media, whether a video
   can stream), which only the Service Worker has.
 - **Clearing site data demolishes three things at once, all held by handles that still look
   valid.** The IndexedDB connection is force-closed, so `idb.ts` listens for `versionchange` and
@@ -127,6 +130,10 @@ The `<h5p-player>` element's side: what a load is, its worker's registration and
   played the file. The markup's own `src` is the exception: an upgrade replays it after the
   constructor, and that replay leaves a `file` the page set before the tag was defined
   (`markupSrc`). `local-file.test.ts` has both.
+- **A relative URL the host gives resolves against `document.baseURI`, not `location.href`.**
+  That is how the page's own `<img src>` and `fetch` read it, so a site with a `<base href>` (a
+  CMS's subfolder, an app served under a path) loaded another file, or none. `playback.test.ts`
+  adds a `<base>` and plays a relative `src` with a relative bundle.
 
 ## The element's own box
 

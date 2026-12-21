@@ -21,7 +21,8 @@ export class JobQueue {
   request(job: ExtractJob): Placement {
     const index = this.items.findIndex((item) => item.pkgId === job.pkgId && item.entry === job.entry)
     if (index >= 0) {
-      if (job.prefetch || index === 0) return 'unchanged'
+      if (job.prefetch || (index === 0 && !this.items[0].prefetch)) return 'unchanged'
+      // A demand turns a queued prefetch into a demand, even one already first: later demands wait behind it.
       const [waiting] = this.items.splice(index, 1)
       this.items.unshift({ ...waiting, prefetch: false })
       return 'promoted'

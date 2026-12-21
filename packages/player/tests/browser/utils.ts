@@ -52,6 +52,8 @@ export const FIXTURES = {
   needsLibraries: '/fixtures/needs-libraries.h5p',
   /** Library folders and nothing else, to fill the gap in the one above. */
   libraries: '/fixtures/libraries.h5p',
+  /** The bundle with a large deflated file in its library, which the Jobs worker extracts. */
+  largeLibraries: '/fixtures/large-libraries.h5p',
   /** A whole package whose content type's library.json needs H5P.OfflineExtra, which only the bundle has. */
   needsDependency: '/fixtures/needs-dependency.h5p',
   needsDependencyNoRange: '/no-range/needs-dependency.h5p',

@@ -121,7 +121,7 @@ function assetsIn(base: string): FrameAssets {
 function l10nFile(url: unknown): { l10nJs?: string } {
   if (typeof url !== 'string' || !url) return {}
   try {
-    return { l10nJs: new URL(url, location.href).href }
+    return { l10nJs: new URL(url, document.baseURI).href }
   } catch {
     return {}
   }
@@ -310,6 +310,8 @@ export class H5PPlayerElement extends HTMLElement {
   private revisionSettled = false
   /** `h5p.json`'s metadata and content type, once the index has read them. See `metadata`. */
   private internalMetadata: PackageMetadata | null = null
+  /** The libraries this load attached, bundle and pack parts, by package id: their jobs are its. */
+  private attachedSources = new Map<string, SourceDescriptor>()
   /** The bundle that supplied the libraries, once one has. See `libraryBundle`. */
   private internalLibraryBundle: LibraryBundle | null = null
   /** What played at an older minor than the content names, once the index has said. See `downgradedLibraries`. */
@@ -320,6 +322,8 @@ export class H5PPlayerElement extends HTMLElement {
    * left arrives while `internalPkgId` is null, and is stamped with its own build.
    */
   private previousStamp: { pkgId: string; stateId: string; revision: string | null; earlier: string[] } | null = null
+  /** When the package the stamp names was replaced: its document's last words come just after. */
+  private previousAt = 0
   /**
    * What the saved state is kept under: the package's address, without the validators a redeploy
    * changes (`stateIdOf`). The package's own id for a picked file, which has no address.
@@ -339,6 +343,8 @@ export class H5PPlayerElement extends HTMLElement {
    */
   private userDataSession: string | null = null
   private lateSaves: ReturnType<typeof setTimeout> | undefined
+  /** The inline height auto-resize last wrote, so turning it off takes back that one only. */
+  private writtenHeight: string | null = null
   /**
    * The resume mode this load started with, read once: a host switching the attribute mid-load
    * would otherwise get a frame started under one mode and answered under another.
@@ -628,8 +634,11 @@ export class H5PPlayerElement extends HTMLElement {
     }
 
     // Handing the height back to the host: the inline height this element wrote would otherwise
-    // outlive the choice, since an inline style beats any rule in the host's stylesheet.
-    if (name === 'auto-resize' && next === 'off') this.style.removeProperty('height')
+    // outlive the choice. Only that one: a host may have set its own since.
+    if (name === 'auto-resize' && next === 'off') {
+      if (this.writtenHeight !== null && this.style.height === this.writtenHeight) this.style.removeProperty('height')
+      this.writtenHeight = null
+    }
   }
 
   /**
@@ -699,6 +708,7 @@ export class H5PPlayerElement extends HTMLElement {
   private forgetPackage(): void {
     if (this.internalPkgId) {
       this.previousStamp = { pkgId: this.internalPkgId, stateId: this.internalStateId ?? this.internalPkgId, revision: this.internalRevision, earlier: this.earlierIds }
+      this.previousAt = Date.now()
     }
     this.internalPkgId = null
     this.internalStateId = null
@@ -708,6 +718,7 @@ export class H5PPlayerElement extends HTMLElement {
     this.internalLibraryBundle = null
     this.internalDowngraded = []
     this.currentSource = null
+    this.attachedSources.clear()
   }
 
   private async startLoad(): Promise<void> {
@@ -784,10 +795,7 @@ export class H5PPlayerElement extends HTMLElement {
       this.iframe.title = frameTitle(indexed.title)
       this.reportDowngrades(indexed.downgraded)
       this.internalRevision = indexed.revision ?? null
-      this.internalMetadata =
-        indexed.metadata || indexed.mainLibrary
-          ? { ...indexed.metadata, ...(indexed.mainLibrary ? { mainLibrary: indexed.mainLibrary } : {}) }
-          : null
+      this.internalMetadata = packageMetadata(indexed)
       this.revisionSettled = true
       this.releaseStatements()
       // A state saved before this answer (frame booted early without `Range`) is stamped with the
@@ -849,6 +857,8 @@ export class H5PPlayerElement extends HTMLElement {
         if (reply.ready === true) {
           booted = true
           this.iframe.title = frameTitle(reply.title)
+          // The frame says `ready` long before the final index: the manifest is read already.
+          this.internalMetadata = packageMetadata(reply)
           this.navigateFrame(frameUrl)
         }
       })()
@@ -986,7 +996,7 @@ export class H5PPlayerElement extends HTMLElement {
       return { kind: 'given', url: new URL('.', this.packValue[0].url).href, libraries: this.packValue }
     }
     const base = this.getAttribute('pack-base')?.trim()
-    if (base) return { kind: 'base', url: new URL(base.endsWith('/') ? base : `${base}/`, location.href).href }
+    if (base) return { kind: 'base', url: new URL(base.endsWith('/') ? base : `${base}/`, document.baseURI).href }
     return { kind: 'pinned', url: LIBRARY_PACK_BASE }
   }
 
@@ -1019,7 +1029,10 @@ export class H5PPlayerElement extends HTMLElement {
         this.send({ type: 'register', record: { ...this.recordFor(pkgId, source), role: 'libraries', untrusted: undefined } })
       )
     ))
-    for (const { pkgId } of parts) this.holdPackage(pkgId, signal)
+    for (const { pkgId, source } of parts) {
+      this.holdPackage(pkgId, signal)
+      this.attachedSources.set(pkgId, source)
+    }
 
     if (!quiet) this.setState('downloading')
     const fetched = step(await this.runPartDownloads(parts, signal))
@@ -1086,7 +1099,7 @@ export class H5PPlayerElement extends HTMLElement {
     source: { url: string },
     signal: AbortSignal
   ): Promise<void> {
-    const url = new URL(source.url, location.href).href
+    const url = new URL(source.url, document.baseURI).href
     const step = abortable(signal)
 
     try {
@@ -1105,6 +1118,8 @@ export class H5PPlayerElement extends HTMLElement {
         step(await this.send({ type: 'index', pkgId: earlier }))
         step(await this.send({ type: 'attach-libraries', ...load, libraryPkgId: earlier }))
         this.holdPackage(earlier, signal)
+        // Read from the chunk store, which knows the size: the URL only names it.
+        this.attachedSources.set(earlier, { type: 'chunked', url, size: null })
         this.internalLibraryBundle = { url, origin: new URL(url).origin, fromCache: true }
         return
       }
@@ -1134,6 +1149,7 @@ export class H5PPlayerElement extends HTMLElement {
       step(await this.send({ type: 'attach-libraries', ...load, libraryPkgId }))
       // Held like the package: eviction would otherwise be free to take the bundle it reads from.
       this.holdPackage(libraryPkgId, signal)
+      this.attachedSources.set(libraryPkgId, bundle)
       this.internalLibraryBundle = { url, origin: new URL(url).origin, fromCache: false }
     } catch (error) {
       if (signal.aborted) throw error
@@ -1182,7 +1198,7 @@ export class H5PPlayerElement extends HTMLElement {
     const src = this.src
     if (!src) throw new PlayerError('network', 'No src or file was set')
 
-    const url = new URL(src, location.href).href
+    const url = new URL(src, document.baseURI).href
     const descriptor = await probeSource(url, signal, { code: this.trusted })
     return { descriptor, pkgId: await remotePkgId(url, descriptor.validator), stateId: await stateIdOf(url) }
   }
@@ -1223,7 +1239,7 @@ export class H5PPlayerElement extends HTMLElement {
     const flag = (name: string) => (this.hasAttribute(name) ? this.getAttribute(name)?.trim() !== 'off' : undefined)
     const resolve = (value: string) => {
       try {
-        return new URL(value, location.href).href
+        return new URL(value, document.baseURI).href
       } catch {
         // Not a URL: left out here, as the worker's sanitising of the record would drop it.
         return undefined
@@ -1300,7 +1316,7 @@ export class H5PPlayerElement extends HTMLElement {
       ? packLibrariesIn(
           value.libraries.map((library) => {
             try {
-              return { ...library, url: new URL(library.url, location.href).href }
+              return { ...library, url: new URL(library.url, document.baseURI).href }
             } catch {
               return null
             }
@@ -1315,7 +1331,7 @@ export class H5PPlayerElement extends HTMLElement {
     if (this.runtimeValue) return this.runtimeValue
     const raw = this.getAttribute('assets-base')?.trim()
     if (!raw) return DEFAULT_ASSETS
-    return assetsIn(new URL(raw.endsWith('/') ? raw : `${raw}/`, location.href).href)
+    return assetsIn(new URL(raw.endsWith('/') ? raw : `${raw}/`, document.baseURI).href)
   }
 
   /**
@@ -1427,7 +1443,7 @@ export class H5PPlayerElement extends HTMLElement {
     }
 
     const swUrl = this.getAttribute('sw')?.trim() || DEFAULT_SW_URL
-    const resolved = new URL(swUrl, location.href)
+    const resolved = new URL(swUrl, document.baseURI)
 
     if (resolved.origin !== location.origin) {
       throw new PlayerError('no-worker', 'The Service Worker script must be served same-origin')
@@ -1545,7 +1561,7 @@ export class H5PPlayerElement extends HTMLElement {
     if (this.jobs) return this.jobs
 
     const named = this.getAttribute('jobs')?.trim()
-    const scriptAt = (href: string): JobsScript => ({ label: href, url: () => new URL(href, location.href).href })
+    const scriptAt = (href: string): JobsScript => ({ label: href, url: () => new URL(href, document.baseURI).href })
     this.jobs = new JobsWorkerHandle(named ? [scriptAt(named), BLOB_JOBS_SCRIPT] : [BLOB_JOBS_SCRIPT, scriptAt(DEFAULT_JOBS_URL)])
 
     this.jobs.addEventListener('message', (event: MessageEvent<FromJobsMessage>) => {
@@ -1641,14 +1657,15 @@ export class H5PPlayerElement extends HTMLElement {
     }
 
     // A statement the previous document sent as the next load replaced it arrives with
-    // `event.source` null (Chromium). Only for the package just replaced: null proves little.
+    // `event.source` null (Chromium). Only for the package just replaced, and just: null proves little.
     if (
       event.source === null &&
       'channel' in data &&
       data.channel === 'h5p-player' &&
       (data.type === 'xapi' || data.type === 'finished') &&
       data.pkgId !== this.internalPkgId &&
-      data.pkgId === this.previousStamp?.pkgId
+      data.pkgId === this.previousStamp?.pkgId &&
+      Date.now() - this.previousAt < LATE_SAVE_MS
     ) {
       this.emitStatement(heldStatement(data))
       return
@@ -1806,7 +1823,9 @@ export class H5PPlayerElement extends HTMLElement {
   }
 
   private handleWorkerRequest(message: FromWorkerMessage): void {
-    if (message.pkgId !== this.internalPkgId) return
+    // A bundle's or a pack part's large entry is extracted under its own package id.
+    const attached = this.attachedSources.get(message.pkgId)
+    if (message.pkgId !== this.internalPkgId && !(attached && message.type === 'need-job')) return
 
     if (message.type === 'need-file') {
       if (!this.currentFile) return
@@ -1821,13 +1840,14 @@ export class H5PPlayerElement extends HTMLElement {
       return
     }
 
-    if (!this.currentSource) return
+    const source = message.pkgId === this.internalPkgId ? this.currentSource : attached
+    if (!source) return
     this.postToJobs({
       type: 'extract',
       pkgId: message.pkgId,
       entry: message.entry,
       location: message.location,
-      source: this.currentSource
+      source
     })
   }
 
@@ -1856,9 +1876,7 @@ export class H5PPlayerElement extends HTMLElement {
         if (this.iframe.clientHeight === scrollHeight && scrollHeight === clientHeight) return
 
         // Let the content fall back to its own height before it measures, so a shrink is seen.
-        if (this.autoResizes && clientHeight > 0) {
-          this.style.height = `${clientHeight}px`
-        }
+        if (this.autoResizes && clientHeight > 0) this.writeHeight(clientHeight)
         respond('resizePrepared')
         return
       }
@@ -1868,10 +1886,15 @@ export class H5PPlayerElement extends HTMLElement {
         if (height <= 0) return
 
         this.dispatchEvent(new CustomEvent<PlayerResizeDetail>('resize', { detail: { height } }))
-        if (this.autoResizes) this.style.height = `${height}px`
+        if (this.autoResizes) this.writeHeight(height)
         return
       }
     }
+  }
+
+  private writeHeight(pixels: number): void {
+    this.style.height = `${pixels}px`
+    this.writtenHeight = this.style.height
   }
 
   /** Tells the content to lay out again when the window changes, as the reference embedder does. */
@@ -2040,6 +2063,11 @@ async function readPackIndex(base: string): Promise<Array<PackLibrary & { url: s
   )
   if (libraries.length === 0) throw new PlayerError('bad-archive', `${url} is not the index of a library pack`)
   return libraries
+}
+
+/** The manifest's metadata with the content type, as `metadata` gives them; `null` with neither. */
+function packageMetadata({ metadata, mainLibrary }: { metadata?: ContentMetadata; mainLibrary?: string }): PackageMetadata | null {
+  return metadata || mainLibrary ? { ...metadata, ...(mainLibrary ? { mainLibrary } : {}) } : null
 }
 
 /** A statement from the frame in the shape `emitStatement` holds it. */

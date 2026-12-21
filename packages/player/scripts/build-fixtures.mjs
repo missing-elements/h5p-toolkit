@@ -380,6 +380,20 @@ built.push([
   })
 ])
 
+// 5b. The bundle with a large deflated file in a library: the Jobs worker inflates it, under the
+//     bundle's package id, not the content's.
+built.push([
+  'large-libraries.h5p',
+  await writeArchive('large-libraries.h5p', async (writer) => {
+    const bundle = new ZipReader(new Uint8ArrayReader(new Uint8Array(await readFile(resolve(outDir, 'libraries.h5p')))))
+    for (const entry of await bundle.getEntries()) {
+      if (!entry.directory) await writer.add(entry.filename, new Uint8ArrayReader(await entry.getData(new Uint8ArrayWriter())))
+    }
+    await bundle.close()
+    await writer.add('H5P.OfflineTest-1.0/media/big.bin', new Uint8ArrayReader(compressibleBytes()))
+  })
+])
+
 // 6. A content type needing a library h5p.json does not name (the bundle has it): the runtime would
 //    end its boot on the 404. Media last, so a host without `Range` boots the frame early.
 const NEEDS_DEPENDENCY_LIBRARY = 'H5P.OfflineTest-1.0/library.json'
