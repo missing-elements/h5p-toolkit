@@ -539,7 +539,11 @@ and another site's were the same file, so a change to the card's protocol took t
   tab. The page then asks "Did it work?" on that line, in the link's place, once an activity plays
   or the page shows an error, a link that carries no activity among them: what failed for the
   person is what the question is for. It sends the press as a form by POST with `Accept: application/json`: `rating`,
-  `worked` or `failed`, and `from`, `play`, and nothing of the activity. A 2xx is the host's word
+  `worked` or `failed`, and `from`, `play`. With them goes what the page showed, `shown`, `activity`
+  or `error`, and the content type, `type`, as `H5P.InteractiveVideo`, where it is one of the
+  pack's: a "No" with neither told a host nothing it could mend (the owner's, 2026-12-21). A type
+  the pack has not is a name a file's maker wrote, and is not sent; nothing else of the activity
+  is, its title and its text among that. A 2xx is the host's word
   that it has the answer, and a `more` in its JSON, an address of the site, is where the link leads
   after, as "Tell us more". Any other answer, a redirect among them, is said as not sent, and the
   link stays the feedback page's: a form's address that sends a browser on to a page would

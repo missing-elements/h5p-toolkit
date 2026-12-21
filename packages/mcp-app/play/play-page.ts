@@ -365,9 +365,13 @@ function elsewhere(why: Why): void {
   show('elsewhere', `${elsewhereTitle.textContent}. ${elsewhereText.textContent}`)
 }
 
+/** The content type as its source or its h5p.json names it, less the version: `H5P.InteractiveVideo`. */
+let typeNamed = ''
+
 /** What the activity is, under the stage: its title, and its type with the package's size once built. */
 function about(name: unknown, type: unknown, size?: number | string): void {
   if (typeof name === 'string' && name.trim()) title.textContent = name
+  if (typeof type === 'string' && type.trim()) typeNamed = type.trim().split(/\s+/)[0]!
   // "H5P.InteractiveVideo 1.27" as "Interactive Video".
   const typed = typeof type === 'string' ? type.replace(/^H5P\./, '').replace(/\s[\d.]+$/, '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''
   const parts = [typed, size === undefined ? '' : typeof size === 'string' ? size : sized(size)].filter(Boolean)
@@ -398,8 +402,15 @@ void fetch(HOST).then((answer) => (answer.ok ? answer.json() : null)).then((host
   if (rating) askWhetherItWorked(rating)
 }).catch(() => { /* no word of the host's, or none that reads: no link, no question */ })
 
-/** The host's question, answered with one press and sent from here as a form: `rating` and `from`, nothing of
- * the activity. A 2xx is the host's word that it has it, and its `more` is where the link leads after (design/mcp.md). */
+/** What a press says beside its answer: what the page shows, and the content type where it is one of
+ * the pack's, a name of H5P's own. Nothing of the activity, and no type a file's maker named. */
+const shownNow = (): Record<string, string> => ({
+  shown: main.dataset.state === 'error' ? 'error' : 'activity',
+  ...(installPack.libraries.some(({ machineName }) => machineName === typeNamed) && { type: typeNamed })
+})
+
+/** The host's question, answered with one press and sent from here as a form: `rating`, `from` and what
+ * `shownNow` says. A 2xx is the host's word that it has it, and its `more` is where the link leads after (design/mcp.md). */
 function askWhetherItWorked(rating: URL): void {
   sub.dataset.rate = 'asks'
   rate.hidden = false
@@ -419,7 +430,7 @@ function askWhetherItWorked(rating: URL): void {
       const byKey = document.activeElement === button && button.matches(':focus-visible')
       for (const other of rateAnswers) other.disabled = true
       // No redirect is followed: a page at its end would read as an answer taken.
-      void fetch(rating, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams({ rating: button.value, from: 'play' }), redirect: 'error', signal: AbortSignal.timeout(30_000) })
+      void fetch(rating, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams({ rating: button.value, from: 'play', ...shownNow() }), redirect: 'error', signal: AbortSignal.timeout(30_000) })
         .then(async (answer) => {
           if (!answer.ok) throw new Error(String(answer.status))
           const more = ofThisSite(((await answer.json().catch(() => null)) as { more?: unknown } | null)?.more, rating)
