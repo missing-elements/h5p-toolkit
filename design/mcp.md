@@ -591,6 +591,26 @@ and another site's were the same file, so a change to the card's protocol took t
   already, another browser** (#116): blocked third-party storage, WebKit framed by another site, a sandbox with no
   origin, plain http, an app's built-in browser. Not a player without the worker: some activities
   would play in part (the owner, 2026-11-25).
+- **A package's own scripts run in a tab alone, on the person's press** (the owner's, 2026-12-21).
+  The page plays every package untrusted. One of the person's own that carries a library the pack
+  lacks is refused by the player with `missingLibraries.carried`: the file's trouble, not the
+  browser's. Before, a frame took every `bad-archive` of a package that reads for an archive it
+  could not keep, and blamed third-party cookies. In a tab the page asks, naming the libraries and
+  what their scripts could do on this site, read or change what other activities left in this
+  browser, and a press plays the file `trusted`, with `libraries="pack"` for what it lacks, as the
+  demo's app does. In a frame it never does, whatever the person would accept: a package's script
+  runs on the page's origin, where it could drive the page and through it the card, which sends
+  the chat messages in the person's name, adds to the model's context and, in ChatGPT, asks for
+  the addresses of attached files. So a frame offers the tab (`own`), where there is no card. A
+  changed file that plays only with its own scripts is said to the chat (`stopped`). The tab's
+  link carries the changes with their fingerprint (`#package&changes=…&mark=…`), and the tab makes
+  them again on the file the person chooses, and says under the stage what they did (cubic's, on
+  #477). With no fingerprint the link carries none, since a download, which holds them, would be
+  changed twice: the card says to download the file and choose that. The same link is the way on
+  where a browser keeps the player from starting in a reply, so that tab makes the changes too.
+  A library that neither the file nor the pack has is said as the player says it, where another
+  file is asked for: such a package plays nowhere until a release's pack has the library. To play one inside a reply would take an origin of its own, with no line to
+  the card (not built).
 
 ## The build page
 

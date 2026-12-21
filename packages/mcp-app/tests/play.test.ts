@@ -11,7 +11,7 @@ import * as verify from '@missing-elements/h5p-verify'
 import type { Browser, Frame } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mp4 } from '../../author/tests/helpers/mp4'
-import { exportedAs } from '../../author/tests/helpers/repack'
+import { exportedAs, packageOf } from '../../author/tests/helpers/repack'
 
 // The play page this package ships, served by its command, in Chromium: as a tab opens it, framed by
 // a page that stands in for the card, and in the card itself (#305).
@@ -26,21 +26,29 @@ const VIDEO = { ...META, type: 'H5P.Column', title: 'One clip', params: { conten
 const LATE = { ...META, type: 'H5P.InteractiveVideo', title: 'A question too late', params: { interactiveVideo: { video: { files: [{ path: 'clip.mp4' }] }, assets: { interactions: [{ duration: { from: 20, to: 30 }, pause: true, label: 'Question', action: { library: 'H5P.TrueFalse', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } } }] } } } }
 /** Image Hotspots as 1.10 has it: 1.11, the pack's, renamed `color` to `globalColor` and refuses it (#392). */
 const HOTSPOTS = { ...META, type: 'H5P.ImageHotspots', title: 'A delta', params: { image: { path: 'delta.png' }, backgroundImageAltText: 'A river delta', color: '#981d99', hotspots: [{ position: { x: 30, y: 40 }, header: 'Channel', content: [{ library: 'H5P.Text', params: { text: 'Most of the water flows here.' } }] }] } }
+/** A package with a library of its own, which no pack has: its script writes what its content says. */
+const OWN: Record<string, string> = {
+  'h5p.json': JSON.stringify({ title: 'Own type', language: 'en', mainLibrary: 'H5P.Own', embedTypes: ['iframe'], license: 'U', preloadedDependencies: [{ machineName: 'H5P.Own', majorVersion: 1, minorVersion: 0 }] }),
+  'content/content.json': JSON.stringify({ text: 'hello' }),
+  'H5P.Own-1.0/library.json': JSON.stringify({ title: 'Own', machineName: 'H5P.Own', majorVersion: 1, minorVersion: 0, patchVersion: 0, runnable: 1, embedTypes: ['iframe'], preloadedJs: [{ path: 'own.js' }] }),
+  'H5P.Own-1.0/own.js': 'var H5P = H5P || {}; H5P.Own = function (params) { this.attach = function ($container) { $container.get(0).textContent = "Own scripts ran: " + params.text } }'
+}
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 /** The stand-in chat's store, readable from any site as ChatGPT's is: what it holds, and what it was asked. */
 const HELD: Record<string, Uint8Array> = { 'photo.png': Buffer.from(PNG, 'base64'), 'clip.mp4': mp4(true, { seconds: 10 }) }
 const asked: string[] = []
 /** What the chat is given of a package the store holds: its two files as saved, less what no person reads. */
 const savedOf = async (name: string) => viewOf(await readSaved(new File([Buffer.from(HELD[name]!)], name)))
-/** The two files of what the page's Download saves, read from its own address in the frame. */
+/** What the page's Download saves, read from its own address in the frame. */
+const downloadOf = async (frame: Frame) => Buffer.from(await frame.evaluate(`(async () => {
+  const bytes = new Uint8Array(await (await fetch(document.querySelector('#download').href)).arrayBuffer())
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(text)
+})()`) as string, 'base64')
+/** The two files of it. */
 const savedOfDownload = async (frame: Frame) => {
-  const base64 = await frame.evaluate(`(async () => {
-    const bytes = new Uint8Array(await (await fetch(document.querySelector('#download').href)).arrayBuffer())
-    let text = ''
-    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-    return btoa(text)
-  })()`) as string
-  const { manifest, content } = await readSaved(new File([Buffer.from(base64, 'base64')], 'changed.h5p'))
+  const { manifest, content } = await readSaved(new File([await downloadOf(frame)], 'changed.h5p'))
   return { h5p: manifest, content }
 }
 /** The changes h5p_edit's card puts in the page's address. */
@@ -117,6 +125,9 @@ beforeAll(async () => {
     HELD['nowhere.h5p'] = await exportedAs(HELD['rivers.h5p'], (manifest) => {
       manifest.mainLibrary = 'H5P.Nowhere'
     })
+    // One that plays only with the library it carries, and the same without it, which nothing has.
+    HELD['own.h5p'] = await packageOf(OWN)
+    HELD['lacking.h5p'] = await packageOf(Object.fromEntries(Object.entries(OWN).filter(([name]) => !name.startsWith('H5P.Own-1.0/'))))
     // Image Hotspots as 1.10 saved it: its step to 1.11 renames `color`, so a step runs in the page.
     await writeFile(join(dir, 'delta.png'), HELD['photo.png']!)
     const { color: _, ...rest } = HOTSPOTS.params
@@ -453,6 +464,124 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       await played.setInputFiles('#files', { name: 'rivers.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['rivers.h5p']!) })
       await played.waitForSelector('#hand:not([hidden])', { timeout: 90_000 })
       expect((await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'read').map((message) => message.name)).toEqual(['nowhere.h5p', 'rivers.h5p'])
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('runs a package\'s own scripts in a tab alone, on the person\'s press: a chat\'s reply sends the person there, saying why', async () => {
+    const page = await browser.newPage()
+    const tab = await browser.newPage()
+    try {
+      chatPage = packageCard(`${origin}/h5p/play/#package`, 'own.h5p')
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.waitForSelector('main[data-state="elsewhere"]', { timeout: 90_000 })
+      // The file's trouble, said as it is: not the browser's, and nothing of cookies.
+      expect(await played.textContent('#elsewhere-title')).toBe('Open it in a new tab')
+      expect(await played.textContent('#elsewhere-text')).toBe('This file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. In a tab of its own, choose the file again: the tab asks before it runs them.')
+      expect(await played.isVisible('#own')).toBe(false)
+      const address = await played.inputValue('#elsewhere-address')
+      expect(address).toBe(`${origin}/h5p/play/#package`)
+      // The tab asks, with what the scripts could do, and nothing of the file's has run.
+      await tab.goto(address)
+      await tab.waitForSelector('main[data-state="asking"]')
+      await tab.setInputFiles('#files', { name: 'own.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['own.h5p']!) })
+      await tab.waitForSelector('main[data-state="own"]', { timeout: 90_000 })
+      expect(await tab.textContent('#own-text')).toBe('It needs H5P.Own 1.0, which this page does not have: the file brings its own copy. Those scripts would run on this site and could read or change what other activities left here in this browser. Open it only if you trust where the file came from.')
+      expect(await tab.textContent('#status')).toMatch(/^This file plays only with its own scripts\. It needs H5P\.Own 1\.0/)
+      const drawn = async () => (await Promise.all(tab.frames().map((frame) => frame.evaluate('document.body ? document.body.innerText : ""').catch(() => '')))).join('\n')
+      expect(await drawn()).not.toContain('Own scripts ran')
+      expect(await tab.evaluate('document.querySelector("#player").trusted')).toBe(false)
+      // On the press it plays, its own script drawing it.
+      await tab.click('#own-open')
+      await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      await expect.poll(drawn, { timeout: 30_000 }).toContain('Own scripts ran: hello')
+      expect(await tab.evaluate('document.querySelector("#player").trusted')).toBe(true)
+    } finally {
+      await page.close()
+      await tab.close()
+    }
+  })
+
+  it('says a library that neither the file nor the pack has as the file\'s trouble, in a chat\'s reply too, and asks for another', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = packageCard(`${origin}/h5p/play/#package`, 'lacking.h5p')
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await expect.poll(() => played.textContent('#ask-text'), { timeout: 90_000 }).toMatch(/^It does not play here: .*H5P\.Own-1\.0/)
+      expect(await played.getAttribute('main', 'data-state')).toBe('asking')
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('tells the chat that a changed file plays only with its own scripts, and sends the person to a tab that makes the changes again', async () => {
+    const page = await browser.newPage()
+    const tab = await browser.newPage()
+    try {
+      const link = changesLink([{ op: 'set', path: 'h5p.title', value: 'Changed' }], markOf(JSON.stringify(await savedOf('own.h5p'))))
+      chatPage = packageCard(link, 'own.h5p')
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.type === "findings" && message.stopped)', undefined, { timeout: 90_000 })
+      const report = (await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'findings').at(-1)!
+      expect({ applied: report.applied, total: report.total, stopped: report.stopped }).toEqual({ applied: 1, total: 1, stopped: 'The changed file does not play: it plays only with its own scripts, which a chat’s card does not run. Downloaded, it opens in a tab of the play page, which asks the person before it runs them.' })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.waitForSelector('main[data-state="elsewhere"]')
+      expect(await played.textContent('#elsewhere-text')).toBe('The changed file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. In a tab of its own, choose your file again: the tab makes the same changes, and asks before it runs the scripts.')
+      expect(await played.isVisible('#download')).toBe(true)
+      const changed = await downloadOf(played)
+      // The tab's link carries the changes and their fingerprint: the file as it came is changed there again.
+      const address = await played.inputValue('#elsewhere-address')
+      expect(address).toBe(link)
+      const choose = async (buffer: Buffer) => {
+        await tab.waitForSelector('main[data-state="asking"]')
+        await tab.setInputFiles('#files', { name: 'own.h5p', mimeType: 'application/zip', buffer })
+        await tab.waitForSelector('main[data-state="own"]', { timeout: 90_000 })
+      }
+      await tab.goto(address)
+      await choose(Buffer.from(HELD['own.h5p']!))
+      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('The change was applied.')
+      expect((await savedOfDownload(tab.mainFrame())).h5p.title).toBe('Changed')
+      await tab.click('#own-open')
+      await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(await tab.textContent('#title')).toBe('Changed')
+      // The card's download, which holds them, is changed no second time: it is asked about as it came.
+      await tab.reload()
+      await choose(changed)
+      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('No change was applied. The chat\'s changes were for a different file, or for an earlier copy of this one.')
+      expect(await tab.textContent('#title')).toBe('Changed')
+    } finally {
+      await page.close()
+      await tab.close()
+    }
+  })
+
+  it('carries no changes to a tab without their fingerprint, where a download would be changed twice, and carries them where the browser keeps the player from starting', async () => {
+    const retitle = [{ op: 'set', path: 'h5p.title', value: 'Changed' }]
+    let page = await browser.newPage()
+    try {
+      chatPage = packageCard(changesLink(retitle), 'own.h5p')
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.waitForSelector('main[data-state="elsewhere"]', { timeout: 90_000 })
+      expect(await played.textContent('#elsewhere-text')).toBe('The changed file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. Download it, then choose it in a tab of its own: the tab asks before it runs them.')
+      expect(await played.inputValue('#elsewhere-address')).toBe(`${origin}/h5p/play/#package`)
+      expect((await savedOfDownload(played)).h5p.title).toBe('Changed')
+    } finally {
+      await page.close()
+    }
+    page = await browser.newPage()
+    try {
+      // A browser that gives no Service Worker: no file is read in the reply, and the tab makes the changes.
+      await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'serviceWorker', { get() { throw new Error('none') } }))
+      const link = changesLink(retitle, '0a1b2c3d')
+      chatPage = packageCard(link, 'own.h5p')
+      await page.goto(CHAT)
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await played.waitForSelector('main[data-state="elsewhere"]', { timeout: 90_000 })
+      expect(await played.inputValue('#elsewhere-address')).toBe(link)
     } finally {
       await page.close()
     }

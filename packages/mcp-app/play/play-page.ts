@@ -37,6 +37,9 @@ const elsewhereOpen = $<HTMLAnchorElement>('elsewhere-open')
 const elsewhereNote = $('elsewhere-note')
 const elsewhereAddress = $<HTMLInputElement>('elsewhere-address')
 const elsewhereCopy = $<HTMLButtonElement>('elsewhere-copy')
+const ownBox = $('own')
+const ownText = $('own-text')
+const ownOpen = $<HTMLButtonElement>('own-open')
 const errorTitle = $('error-title')
 const errorText = $('error-text')
 const fix = $<HTMLAnchorElement>('fix')
@@ -68,7 +71,7 @@ player.runtime = runtime
 // from the folders earlier packs had, where the card was made with one (`packsFor`).
 player.pack = pack
 
-type State = 'building' | 'fetching' | 'asking' | 'ready' | 'error' | 'elsewhere' | 'saved'
+type State = 'building' | 'fetching' | 'asking' | 'ready' | 'error' | 'elsewhere' | 'saved' | 'own'
 type Opened = Awaited<ReturnType<typeof openPack>>
 /** Each pack, opened at the first build with it and kept for the next, which a file chosen later starts. */
 const opened = new Map<Packs['install'], Promise<Opened>>()
@@ -159,6 +162,8 @@ let failedMeanwhile = false
 const opening = /^#package(?:[=&]|$)/.test(location.hash)
 /** That package, once here; its two files as the chat sees them, as text, once read; and why it could not be read. */
 let packaged: File | null = null
+/** What the player was given of it, the file as it came or the changed one: played again with its own scripts, on a press. */
+let playing: File | null = null
 /** Whether the files a source names may be in a package of the person's, which the card said no call carried. */
 let packageMay = false
 let readText = ''
@@ -170,6 +175,9 @@ let changes: Change[] = []
 let changesLost = ''
 /** The fingerprint of the text the changes were written for (`&mark=`): none apply to a file of another. */
 const changesMark = opening ? new URLSearchParams(location.hash.slice(1)).get('mark') ?? '' : ''
+/** The link's changes with their fingerprint, as it wrote them, for a tab of this page. None with no
+ * fingerprint: a file that holds them already, as a download does, would be changed twice there. */
+const changesCarried = MARK.test(changesMark) && /&changes=[^&]/.test(location.hash) ? location.hash.split('&').filter((part) => /^(changes|mark)=/.test(part)).map((part) => `&${part}`).join('') : ''
 const changesRead = opening ? changesFromFragment(location.hash).then((list) => {
   const checked = list ? checkChanges(list) : null
   if (checked && !checked.problems.length) changes = checked.changes
@@ -225,6 +233,7 @@ function show(state: State, text: string): void {
   errorBox.hidden = state !== 'error'
   elsewhereBox.hidden = state !== 'elsewhere'
   savedBox.hidden = state !== 'saved'
+  ownBox.hidden = state !== 'own'
   // The way to the build page is the problem's own button where it has one.
   edit.hidden = opening || (state === 'error' && !fix.hidden)
   if (status.textContent !== text) status.textContent = text
@@ -297,10 +306,10 @@ function chatAsked(ok: boolean): void {
 }
 
 /**
- * Why the player cannot start where the page is: no secure context; a frame sandboxed without an
- * origin, which is the chat's doing; or a browser that keeps the player from starting.
+ * Why the player does not start where the page is: no secure context, a frame the chat sandboxed
+ * without an origin, a browser that keeps it from starting, or, framed, a package's own scripts (`own`).
  */
-type Why = 'insecure' | 'sandboxed' | 'kept'
+type Why = 'insecure' | 'sandboxed' | 'kept' | 'own'
 
 /** Why the player cannot start here, as the browser shows it before anything is built: no secure
  * context, no origin, or no Service Worker. `null` where it may; the player says the rest. */
@@ -335,7 +344,12 @@ function elsewhere(why: Why): void {
     elsewhereText.textContent = {
       insecure: 'This chat’s page is not on a secure connection, and the player starts only on one. In a tab of its own it plays, still built in your browser.',
       sandboxed: 'This chat does not let the player start inside its reply. In a tab of its own it plays, still built in your browser.',
-      kept: 'Your browser does not let the player start inside this chat’s reply, as where it blocks third-party cookies. In a tab of its own it plays, still built in your browser.'
+      kept: 'Your browser does not let the player start inside this chat’s reply, as where it blocks third-party cookies. In a tab of its own it plays, still built in your browser.',
+      own: !changedFile
+        ? 'This file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. In a tab of its own, choose the file again: the tab asks before it runs them.'
+        : changesCarried
+          ? 'The changed file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. In a tab of its own, choose your file again: the tab makes the same changes, and asks before it runs the scripts.'
+          : 'The changed file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. Download it, then choose it in a tab of its own: the tab asks before it runs them.'
     }[why]
     elsewhereNote.textContent = 'If no tab opens, copy this address into your browser.'
   } else if (why === 'insecure') {
@@ -916,10 +930,13 @@ async function openPackage(file: File): Promise<void> {
     applied = null
     changed = null
   }
-  const playing = changed ? new File([changed], file.name, { type: 'application/zip' }) : file
+  playing = changed ? new File([changed], file.name, { type: 'application/zip' }) : file
   if (changes.length && !saved) changesLost = `The card could not read the file's h5p.json and content.json, so no change was applied: ${unread}`
   playerBox.hidden = false
   player.pack = pack
+  // Each file begins untrusted, whatever the one before it was let: its own scripts wait for its own press.
+  player.trusted = false
+  player.removeAttribute('libraries')
   player.file = playing
   if (saved) {
     const now = applied?.saved ?? saved
@@ -932,8 +949,7 @@ async function openPackage(file: File): Promise<void> {
   } else if (changesLost) {
     // The chat was told the card applies its changes: it hears they were not.
     report = { title: saved?.manifest.title ?? file.name, applied: 0, total: changes.length, stopped: changesLost, ...(otherFile ? { otherFile } : {}) }
-    telling = ++askedId
-    toParent({ type: 'findings', id: telling, ...report, ...asGiven() })
+    tellFindings()
   } else if (saved && readText) {
     // The chat is given the two files at once, in its context, where the chat takes that: no press.
     // One too long is not, and the chat hears that instead.
@@ -978,6 +994,8 @@ function tellFindings(): void {
   if (!report) return
   telling = ++askedId
   toParent({ type: 'findings', id: telling, ...report, ...asGiven() })
+  // A tab has no chat to answer: the person reads there what the changes did.
+  if (!framed) findingsTold(false)
 }
 
 /** The file's text as the chat was given it, with each report in its context, which the report takes the place of:
@@ -997,6 +1015,8 @@ function findingsTold(ok: boolean): void {
     ? 'No change was applied.'
     : Number(report.applied) === total ? `${total === 1 ? 'The change was' : `All ${total} changes were`} applied.` : `${report.applied} of ${total} changes were applied.`
   const stop = changedStop ? ` The changed activity does not play here: ${changedStop.replace(/^The changed file does not play: /, '')}` : typeof report.stopped === 'string' && report.stopped ? ` ${report.stopped}` : ''
+  // In a tab, with no chat to fix anything or to be told: what was done, and no more.
+  if (!framed) return under(`${done}${stop}`)
   const libraries = (report.libraries as string[] | undefined) ?? []
   const needs = libraries.length ? ` It needs ${libraries.join(', ')}, which the file lacks: "With current libraries" makes one that holds ${libraries.length === 1 ? 'it' : 'them'}.` : ''
   const links = (report.links as string[] | undefined) ?? []
@@ -1068,29 +1088,57 @@ async function rebuildChanged(): Promise<void> {
   }
 }
 
-/** What the player said of a package it did not start, until the read says whether it is one. */
-let stopped: { code?: string, message: string } | null = null
+/** What the player said of a package it did not start, with the libraries it found missing, until the read says whether it is one. */
+let stopped: { code?: string, message: string, missing?: { folders: string[], carried?: boolean } } | null = null
+/** What the chat hears of a changed file that plays only with its own scripts, and the person under the stage. */
+const OWN_STOP = 'it plays only with its own scripts, which a chat’s card does not run. Downloaded, it opens in a tab of the play page, which asks the person before it runs them.'
+
+/**
+ * The person is asked, in a tab, whether a package's own scripts may run: which libraries it brings,
+ * and what their scripts could do on this site. Nothing of them has run, and none does without the press.
+ */
+function askOwn(folders: string[]): void {
+  const names = folders.map((folder) => folder.replace(/-(\d+\.\d+)$/, ' $1'))
+  const listed = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')
+  ownText.textContent = `It needs ${listed}, which this page does not have: the file brings ${names.length === 1 ? 'its own copy' : 'its own copies'}. Those scripts would run on this site and could read or change what other activities left here in this browser. Open it only if you trust where the file came from.`
+  ownOpen.disabled = false
+  show('own', `This file plays only with its own scripts. ${ownText.textContent}`)
+}
 
 /** A package that does not play: why, said where another is asked for. One that reads back is a
  * package, so an archive the frame could not keep is the browser's trouble, as with one built here. */
 function notPlaying(): void {
   if (!stopped || (!readText && !unread)) return
+  // One that carries the libraries the pack lacks plays with its own scripts alone: the file's
+  // trouble, not the browser's. In a tab the person is asked; a frame sends them to one.
+  const own = stopped.missing?.carried ? stopped.missing.folders : null
+  if (own && !framed) {
+    stopped = null
+    return askOwn(own)
+  }
   // The changed file: the chat is told, and the person sees why, with no file asked for again.
   if (changedFile) {
-    const why = stopped.message.trim()
+    const why = own ? OWN_STOP : stopped.message.trim()
     changedStop = `The changed file does not play: ${why}`
     stopped = null
     if (report) {
       report.stopped = changedStop
       tellFindings()
     }
+    // With its download kept: the tab makes the changes again, or is given the download.
+    if (own) return elsewhere('own')
     // An end to the loading, with the changed file's download kept, and no file asked for again.
     errorTitle.textContent = 'The changed activity does not play here'
     errorText.textContent = why
     fix.hidden = true
     return show('error', `The changed activity does not play here. ${why}`)
   }
-  if (!unread && framed && (stopped.code === 'bad-archive' || stopped.code === 'quota')) return elsewhere('kept')
+  if (own) {
+    stopped = null
+    return elsewhere('own')
+  }
+  // A library neither the file nor the pack has is the file's trouble too, said as it is.
+  if (!unread && framed && !stopped.missing && (stopped.code === 'bad-archive' || stopped.code === 'quota')) return elsewhere('kept')
   const why = (unread || stopped.message).trim().replace(/\.?$/, '. ')
   packaged = null
   source = undefined
@@ -1325,8 +1373,9 @@ async function play(refused?: SourceError): Promise<void> {
 
 async function start(): Promise<void> {
   if (opening) {
-    // A package to open: none is in the link, so the way on elsewhere is the same page, to choose it in.
-    ownFragment = '#package'
+    // A package to open: none is in the link, so the way on elsewhere is the same page, to choose it
+    // in, with the chat's changes where they name their file.
+    ownFragment = `#package${changesCarried}`
     title.textContent = 'Your H5P activity'
     const why = cannotStart()
     if (why) return elsewhere(why)
@@ -1371,12 +1420,12 @@ player.addEventListener('ready', () => {
 })
 player.addEventListener('error', (event) => {
   if (player.state === 'ready') return
-  const { code, message } = (event as unknown as CustomEvent<{ code?: string, message: string }>).detail
+  const { code, message, missingLibraries } = (event as unknown as CustomEvent<{ code?: string, message: string, missingLibraries?: { folders: string[], carried?: boolean } }>).detail
   // Not the activity's: a worker that could not register is the browser's, and so, framed, is an
   // archive it could not read or store, which plays in a tab (WebKit, 2026-11-25).
   if (code === 'no-worker') return elsewhere('kept')
   if (opening) {
-    stopped = { code, message }
+    stopped = { code, message, missing: missingLibraries }
     return notPlaying()
   }
   if (framed && (code === 'bad-archive' || code === 'quota')) return elsewhere('kept')
@@ -1397,6 +1446,17 @@ elsewhereCopy.addEventListener('click', async () => {
   if (copied) elsewhereCopy.textContent = 'Copied'
 })
 savedStay.addEventListener('click', stay)
+// The person's press, in a tab alone: the package plays again with its own scripts, and the pack's
+// libraries for what it lacks.
+ownOpen.addEventListener('click', () => {
+  if (framed || !playing || main.dataset.state !== 'own') return
+  ownOpen.disabled = true
+  busy('Starting the activity…')
+  playerBox.hidden = false
+  player.setAttribute('libraries', 'pack')
+  player.trusted = true
+  player.file = playing
+})
 // The package that was saved, played in the tab that was kept open.
 savedPlay.addEventListener('click', () => {
   if (!kept) return
