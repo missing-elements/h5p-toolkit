@@ -66,6 +66,15 @@
             <span class="play-copy-row"><input id="elsewhere-address" readonly aria-label="The activity's address"><button type="button" class="button" id="elsewhere-copy">Copy</button></span>
           </div>
         </div>
+        <!-- In a tab, a package of the person's own that plays only with the scripts it carries:
+            they run on the person's press alone, said what they could do, and never in a frame. -->
+        <div class="play-own" id="own" hidden>
+          <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+          <h1 class="play-heading">This file plays only with its own scripts</h1>
+          <p class="play-text" id="own-text"></p>
+          <button type="button" class="button button-large" id="own-open">Open with its own scripts</button>
+          <p class="play-note">If you are not sure, close this tab: none of them has run.</p>
+        </div>
         <!-- In a tab a link asked to save the package (&save=1): it is saved, and the tab closes itself. -->
         <div class="play-saved" id="saved" hidden>
           <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>

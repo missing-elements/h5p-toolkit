@@ -62,6 +62,12 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   person to choose it. A file whose text is over 60,000 characters, more than one message to a
   chat is known to carry, is not given to the chat, which hears only that, and one of a content
   type the server has not does not play: the page says each.
+- **A package's own scripts run in a tab alone, on the person's press.** The play page plays every
+  package untrusted: none of its code runs, and its libraries are the pack's. One that needs a
+  library the pack lacks, and carries it, is not played in a chat's reply: the page says why and
+  offers a tab of its own. There the person chooses the file and is asked, told what its scripts
+  could do on this site, before a press plays it with them. In a reply they would run as the card,
+  which speaks to the chat in the person's name.
 - **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.
