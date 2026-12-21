@@ -81,7 +81,9 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
 - **A host's question of one press**, "Did it work?", is asked by the play page where `host.json`
   names an address for the answer too: `{ "rating": "/feedback/send" }`, of the pages' own origin.
   The page sends the press there as a form by POST, `rating=worked` or `rating=failed` with
-  `from=play`, and `Accept: application/json`. Answer 2xx once you have it, with
+  `from=play`, and `Accept: application/json`. With them it says what it showed, `shown=activity`
+  or `shown=error`, and the content type where it is one of the pack's, as
+  `type=H5P.InteractiveVideo`: nothing else of the activity. Answer 2xx once you have it, with
   `{ "more": "/feedback/more/" }` to have the page link where more can be said, and anything else,
   never a redirect, where you do not.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its

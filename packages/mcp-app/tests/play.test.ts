@@ -677,7 +677,7 @@ describe('the play page', () => {
         expect(await page.isVisible('#feedback')).toBe(false)
         await page.click(`#rate button[value="${pressed}"]`)
         await page.waitForSelector('#sub:not([data-rate="asks"])')
-        expect(sent, JSON.stringify(answer)).toEqual([{ method: 'POST', type: 'application/x-www-form-urlencoded', accept: 'application/json', body: `rating=${pressed}&from=play` }])
+        expect(sent, JSON.stringify(answer)).toEqual([{ method: 'POST', type: 'application/x-www-form-urlencoded', accept: 'application/json', body: `rating=${pressed}&from=play&shown=activity&type=H5P.TrueFalse` }])
         expect(await page.textContent('#rate-said')).toBe(said)
         // Said to a screen reader too.
         await expect.poll(() => page.textContent('[data-status="page"]')).toBe(said)
@@ -703,9 +703,31 @@ describe('the play page', () => {
         await page.focus('#rate button[value="failed"]')
         await page.keyboard.press('Enter')
         await page.waitForSelector('#sub[data-rate="sent"]')
-        expect(sent).toEqual(['rating=failed&from=play'])
+        // What the page shows goes with the press, and no type: the link carries none that reads.
+        expect(sent).toEqual(['rating=failed&from=play&shown=error'])
         expect(await page.isHidden('#feedback')).toBe(true)
         expect(await page.$eval('#rate-said', (said) => said.matches(':focus'))).toBe(true)
+      } finally {
+        await page.close()
+      }
+    }
+    // A type the pack has not is a name its file's maker wrote: the press says that an activity shows, and no type.
+    {
+      const page = await browser.newPage()
+      try {
+        const sent: string[] = []
+        await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { rating: '/feedback/send' } }))
+        await page.route(`${origin}/feedback/send`, (route) => (sent.push(route.request().postData() ?? ''), route.fulfill({ status: 204, body: '' })))
+        await page.goto(`${origin}/h5p/play/#package`)
+        await page.waitForSelector('main[data-state="asking"]')
+        await page.setInputFiles('#files', { name: 'own.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['own.h5p']!) })
+        await page.waitForSelector('main[data-state="own"]', { timeout: 90_000 })
+        expect(await page.textContent('#meta')).toMatch(/^Own · /)
+        await page.click('#own-open')
+        await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+        await page.click('#rate button[value="worked"]')
+        await page.waitForSelector('#sub[data-rate="sent"]')
+        expect(sent).toEqual(['rating=worked&from=play&shown=activity'])
       } finally {
         await page.close()
       }
