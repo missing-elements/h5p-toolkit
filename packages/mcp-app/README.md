@@ -67,7 +67,10 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   library the pack lacks, and carries it, is not played in a chat's reply: the page says why and
   offers a tab of its own. There the person chooses the file and is asked, told what its scripts
   could do on this site, before a press plays it with them. In a reply they would run as the card,
-  which speaks to the chat in the person's name.
+  which speaks to the chat in the person's name. The tab's link carries the chat's changes with
+  their fingerprint, so the tab makes them again on the file the person chooses. A package that
+  needs a library neither it nor the pack has plays in neither, until a release's pack has that
+  library: the page names it.
 - **The pages are in the package**, as `dist/`: `play/`, `build/` and the `assets/` they share,
   a folder any host can serve at any path. The runtime and the libraries are among the assets,
   as `dist/NOTICE.txt` says.

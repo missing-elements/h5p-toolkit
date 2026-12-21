@@ -602,9 +602,14 @@ and another site's were the same file, so a change to the card's protocol took t
   runs on the page's origin, where it could drive the page and through it the card, which sends
   the chat messages in the person's name, adds to the model's context and, in ChatGPT, asks for
   the addresses of attached files. So a frame offers the tab (`own`), where there is no card. A
-  changed file that plays so is said to the chat (`stopped`), and the tab is given its download.
+  changed file that plays only with its own scripts is said to the chat (`stopped`). The tab's
+  link carries the changes with their fingerprint (`#package&changes=…&mark=…`), and the tab makes
+  them again on the file the person chooses, and says under the stage what they did (cubic's, on
+  #477). With no fingerprint the link carries none, since a download, which holds them, would be
+  changed twice: the card says to download the file and choose that. The same link is the way on
+  where a browser keeps the player from starting in a reply, so that tab makes the changes too.
   A library that neither the file nor the pack has is said as the player says it, where another
-  file is asked for. To play one inside a reply would take an origin of its own, with no line to
+  file is asked for: such a package plays nowhere until a release's pack has the library. To play one inside a reply would take an origin of its own, with no line to
   the card (not built).
 
 ## The build page

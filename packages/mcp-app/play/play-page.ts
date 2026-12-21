@@ -175,6 +175,9 @@ let changes: Change[] = []
 let changesLost = ''
 /** The fingerprint of the text the changes were written for (`&mark=`): none apply to a file of another. */
 const changesMark = opening ? new URLSearchParams(location.hash.slice(1)).get('mark') ?? '' : ''
+/** The link's changes with their fingerprint, as it wrote them, for a tab of this page. None with no
+ * fingerprint: a file that holds them already, as a download does, would be changed twice there. */
+const changesCarried = MARK.test(changesMark) && /&changes=[^&]/.test(location.hash) ? location.hash.split('&').filter((part) => /^(changes|mark)=/.test(part)).map((part) => `&${part}`).join('') : ''
 const changesRead = opening ? changesFromFragment(location.hash).then((list) => {
   const checked = list ? checkChanges(list) : null
   if (checked && !checked.problems.length) changes = checked.changes
@@ -342,9 +345,11 @@ function elsewhere(why: Why): void {
       insecure: 'This chat’s page is not on a secure connection, and the player starts only on one. In a tab of its own it plays, still built in your browser.',
       sandboxed: 'This chat does not let the player start inside its reply. In a tab of its own it plays, still built in your browser.',
       kept: 'Your browser does not let the player start inside this chat’s reply, as where it blocks third-party cookies. In a tab of its own it plays, still built in your browser.',
-      own: changedFile
-        ? 'The changed file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. Download it, then choose it in a tab of its own: the tab asks before it runs them.'
-        : 'This file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. In a tab of its own, choose the file again: the tab asks before it runs them.'
+      own: !changedFile
+        ? 'This file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. In a tab of its own, choose the file again: the tab asks before it runs them.'
+        : changesCarried
+          ? 'The changed file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. In a tab of its own, choose your file again: the tab makes the same changes, and asks before it runs the scripts.'
+          : 'The changed file plays only with its own scripts, and none of a file’s own run inside a chat’s reply. Download it, then choose it in a tab of its own: the tab asks before it runs them.'
     }[why]
     elsewhereNote.textContent = 'If no tab opens, copy this address into your browser.'
   } else if (why === 'insecure') {
@@ -944,8 +949,7 @@ async function openPackage(file: File): Promise<void> {
   } else if (changesLost) {
     // The chat was told the card applies its changes: it hears they were not.
     report = { title: saved?.manifest.title ?? file.name, applied: 0, total: changes.length, stopped: changesLost, ...(otherFile ? { otherFile } : {}) }
-    telling = ++askedId
-    toParent({ type: 'findings', id: telling, ...report, ...asGiven() })
+    tellFindings()
   } else if (saved && readText) {
     // The chat is given the two files at once, in its context, where the chat takes that: no press.
     // One too long is not, and the chat hears that instead.
@@ -990,6 +994,8 @@ function tellFindings(): void {
   if (!report) return
   telling = ++askedId
   toParent({ type: 'findings', id: telling, ...report, ...asGiven() })
+  // A tab has no chat to answer: the person reads there what the changes did.
+  if (!framed) findingsTold(false)
 }
 
 /** The file's text as the chat was given it, with each report in its context, which the report takes the place of:
@@ -1009,6 +1015,8 @@ function findingsTold(ok: boolean): void {
     ? 'No change was applied.'
     : Number(report.applied) === total ? `${total === 1 ? 'The change was' : `All ${total} changes were`} applied.` : `${report.applied} of ${total} changes were applied.`
   const stop = changedStop ? ` The changed activity does not play here: ${changedStop.replace(/^The changed file does not play: /, '')}` : typeof report.stopped === 'string' && report.stopped ? ` ${report.stopped}` : ''
+  // In a tab, with no chat to fix anything or to be told: what was done, and no more.
+  if (!framed) return under(`${done}${stop}`)
   const libraries = (report.libraries as string[] | undefined) ?? []
   const needs = libraries.length ? ` It needs ${libraries.join(', ')}, which the file lacks: "With current libraries" makes one that holds ${libraries.length === 1 ? 'it' : 'them'}.` : ''
   const links = (report.links as string[] | undefined) ?? []
@@ -1117,7 +1125,7 @@ function notPlaying(): void {
       report.stopped = changedStop
       tellFindings()
     }
-    // With its download kept, which the tab is given.
+    // With its download kept: the tab makes the changes again, or is given the download.
     if (own) return elsewhere('own')
     // An end to the loading, with the changed file's download kept, and no file asked for again.
     errorTitle.textContent = 'The changed activity does not play here'
@@ -1365,8 +1373,9 @@ async function play(refused?: SourceError): Promise<void> {
 
 async function start(): Promise<void> {
   if (opening) {
-    // A package to open: none is in the link, so the way on elsewhere is the same page, to choose it in.
-    ownFragment = '#package'
+    // A package to open: none is in the link, so the way on elsewhere is the same page, to choose it
+    // in, with the chat's changes where they name their file.
+    ownFragment = `#package${changesCarried}`
     title.textContent = 'Your H5P activity'
     const why = cannotStart()
     if (why) return elsewhere(why)
