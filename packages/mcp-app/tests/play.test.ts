@@ -23,6 +23,8 @@ const PICTURE = { ...META, type: 'H5P.Column', title: 'One picture', params: { c
 const VIDEO = { ...META, type: 'H5P.Column', title: 'One clip', params: { content: [{ content: { library: 'H5P.Video', params: { sources: { path: 'clip.mp4' } } } }] } }
 /** A film on YouTube, which its player plays from there. */
 const FILM = { ...META, type: 'H5P.Column', title: 'One film', params: { content: [{ content: { library: 'H5P.Video', params: { sources: { path: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' } } } }] } }
+/** The script of YouTube's player, which H5P.Video loads from there. */
+const PLAYER_SCRIPT = 'https://www.youtube.com/iframe_api'
 const BEFORE_HOST = 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.'
 /** A picture of one pixel, which the build reads the size of. */
 /** A question 20 s into a video of 10 s, which only a build with the video in it can find. */
@@ -94,7 +96,7 @@ const hostsAnswered = async (): Promise<{ context: BrowserContext, hosts: string
     const address = route.request().url()
     hosts.push(address)
     if (address.startsWith('https://www.youtube.com/oembed?')) return route.fulfill({ json: { type: 'video', provider_name: 'YouTube' }, headers: { 'access-control-allow-origin': '*' } })
-    return route.fulfill({ status: 200, contentType: address.endsWith('/iframe_api') ? 'text/javascript' : 'text/plain', body: '' })
+    return route.fulfill({ status: 200, contentType: address === PLAYER_SCRIPT ? 'text/javascript' : 'text/plain', body: '' })
   })
   return { context, hosts }
 }
@@ -539,7 +541,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       expect(hosts).toEqual([])
       await tab.click('#outside-load')
       await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
-      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+      await expect.poll(() => hosts.some((address) => address === PLAYER_SCRIPT), { timeout: 30_000 }).toBe(true)
     } finally {
       await context.close()
     }
@@ -685,7 +687,7 @@ describe('the play page', () => {
       await page.click('#outside-load')
       await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
       expect(hosts.some((address) => address.startsWith('https://www.youtube.com/oembed?'))).toBe(true)
-      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+      await expect.poll(() => hosts.some((address) => address === PLAYER_SCRIPT), { timeout: 30_000 }).toBe(true)
       // A tab that only saves builds without the host's word and asks nobody; to play it there, the person is asked.
       hosts.length = 0
       await tab.goto(`${cardLink(FILM)}&save=1`)
@@ -697,7 +699,7 @@ describe('the play page', () => {
       expect(hosts).toEqual([])
       await tab.click('#outside-load')
       await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
-      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+      await expect.poll(() => hosts.some((address) => address === PLAYER_SCRIPT), { timeout: 30_000 }).toBe(true)
     } finally {
       await context.close()
     }
@@ -1194,7 +1196,7 @@ describe('the build page', () => {
       await page.click('#build')
       await page.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
       expect(hosts.some((address) => address.startsWith('https://www.youtube.com/oembed?'))).toBe(true)
-      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+      await expect.poll(() => hosts.some((address) => address === PLAYER_SCRIPT), { timeout: 30_000 }).toBe(true)
     } finally {
       await context.close()
     }
