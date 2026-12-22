@@ -95,6 +95,11 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   says it in its status and builds at the next press on Build. A tab opened only to save the
   file (`&save=1`) plays nothing: it builds and saves with no question, and asks no host. Asked
   to play the file there after, it asks first.
+- **The press can be kept.** The question has a tick, "Always load videos from YouTube in this
+  browser", off until the person sets it. With it the browser keeps the host's name in its local
+  storage, nothing is sent anywhere, and activities with that host's video play with no question,
+  on the build page too. "Ask me again" under such an activity drops the choice. A browser keeps
+  it apart for each chat app, and where it gives the page no storage the tick is not shown.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
   opens it with the same source. What the person changes there reaches the chat only in the `.h5p`

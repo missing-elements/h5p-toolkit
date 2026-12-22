@@ -7,6 +7,7 @@ import { runtime } from '@missing-elements/h5p-runtime'
 import { MADE_BEFORE, pinned, type Packs } from './libraries'
 import { MARK, applyChanges, checkChanges, findingsOf, markOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
 import { frameRead } from './frame'
+import { keepHosts, keptHosts } from './kept'
 import { baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
@@ -45,6 +46,12 @@ const outsideBox = $('outside')
 const outsideTitle = $('outside-title')
 const outsideText = $('outside-text')
 const outsideLoad = $<HTMLButtonElement>('outside-load')
+const outsideAlwaysBox = $('outside-always-box')
+const outsideAlways = $<HTMLInputElement>('outside-always')
+const outsideAlwaysText = $('outside-always-text')
+const keptBox = $('kept')
+const keptText = $('kept-text')
+const keptAsk = $<HTMLButtonElement>('kept-ask')
 const errorTitle = $('error-title')
 const errorText = $('error-text')
 const fix = $<HTMLAnchorElement>('fix')
@@ -205,8 +212,10 @@ let readTold: boolean | null = null
 let handing = 0
 /** The most characters of a source one message to the chat carries: no chat was seen to take more (not probed). */
 const HANDED_MOST = 60_000
-/** The video hosts the person let this page ask, by name: none before their press. */
-const hostsLet = new Set<string>()
+/** The video hosts the person let this page ask, by name: those they chose to always load here, and none more before their press. */
+const hostsLet = new Set<string>(keptHosts() ?? [])
+/** The hosts of the activity now here that the browser keeps as always loaded, which "Ask me again" drops. */
+let keptHere: string[] = []
 /** The hosts of the activity now here, as the loader names them once they are let; what goes on at the press. */
 let videoFrom = ''
 let onLet: (() => void) | null = null
@@ -268,20 +277,38 @@ function busy(text: string): void {
 function hostsOk(from: unknown, then: () => void): boolean {
   const hosts = videoHosts(from, frameRead)
   const said = beforeHosts(hosts)
+  // Read again each time: another card may have kept a host, or dropped one, since this page opened.
+  const kept = keptHosts()
+  for (const host of kept ?? []) hostsLet.add(host)
   if (hosts.every((host) => hostsLet.has(host))) {
     videoFrom = said.named
+    sayKept(hosts)
     return true
   }
   outsideTitle.textContent = said.heading
   outsideText.textContent = said.learns
   outsideLoad.disabled = false
+  outsideAlwaysBox.hidden = kept === null
+  outsideAlways.checked = false
+  outsideAlwaysText.textContent = said.always
   onLet = () => {
     for (const host of hosts) hostsLet.add(host)
+    if (outsideAlways.checked) keepHosts([...(keptHosts() ?? []), ...hosts])
     videoFrom = said.named
+    sayKept(hosts)
     then()
   }
   show('outside', `${said.heading}. ${said.learns} Nothing is loaded from there before you press “Load the video”.`)
   return false
+}
+
+/** Under the bar: which of an activity's hosts the browser keeps as always loaded, with the way back. */
+function sayKept(hosts: string[]): void {
+  const kept = keptHosts() ?? []
+  keptHere = hosts.filter((host) => kept.includes(host))
+  keptBox.hidden = keptHere.length === 0
+  keptText.textContent = keptHere.length ? beforeHosts(keptHere).kept : ''
+  keptAsk.hidden = false
 }
 
 /** A build's fetch while a host its source names is not let: that host is not asked, and the build goes on without its word. */
@@ -1535,6 +1562,15 @@ savedPlay.addEventListener('click', () => {
   if (hostsOk(source, begin)) begin()
 })
 // The person's press: the hosts they were told of may be asked, and what waited for it goes on.
+// The video that plays now plays on: the choice is dropped for the next card and the next visit.
+keptAsk.addEventListener('click', () => {
+  if (!keepHosts((keptHosts() ?? []).filter((host) => !keptHere.includes(host)))) return
+  const { asks } = beforeHosts(keptHere)
+  keptText.textContent = asks
+  keptAsk.hidden = true
+  announce(asks)
+})
+
 outsideLoad.addEventListener('click', () => {
   const go = onLet
   if (main.dataset.state !== 'outside' || !go) return

@@ -654,6 +654,77 @@ describe('the play page', () => {
     }
   })
 
+  it('keeps the choice to always load a video\'s host in the browser alone, where the person ticks it, and drops it at "Ask me again"', async () => {
+    const { context, hosts } = await hostsAnswered()
+    const page = await context.newPage()
+    const built = await context.newPage()
+    const kept = (): Promise<string | null> => page.evaluate(() => (globalThis as unknown as { localStorage: { getItem: (key: string) => string | null } }).localStorage.getItem('video-hosts'))
+    try {
+      await page.goto(link(FILM))
+      await page.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      expect(await page.textContent('#outside-always-text')).toBe('Always load videos from YouTube in this browser')
+      expect(await page.isChecked('#outside-always')).toBe(false)
+      // A press with no tick holds for this page alone: nothing is kept, and the page opened again asks again.
+      await page.click('#outside-load')
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(await page.isHidden('#kept')).toBe(true)
+      expect(await kept()).toBeNull()
+      await page.reload()
+      await page.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      expect(await page.isChecked('#outside-always')).toBe(false)
+      // With the tick the browser keeps the host's name, and nothing else.
+      await page.check('#outside-always')
+      await page.click('#outside-load')
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(await kept()).toBe('["YouTube"]')
+      expect(await page.textContent('#kept-text')).toBe('Videos from YouTube load without asking in this browser.')
+      // Opened again, the activity plays with no question, and says under it why.
+      hosts.length = 0
+      await page.reload()
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      await expect.poll(() => hosts.some((address) => address === PLAYER_SCRIPT), { timeout: 30_000 }).toBe(true)
+      expect(await page.isVisible('#kept')).toBe(true)
+      // The build page builds at once too, and notes the choice.
+      await built.goto(`${origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify(FILM))}`)
+      await built.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
+      expect(await built.textContent('#notes')).toContain('YouTube loads without asking in this browser, as you chose on the play page.')
+      // "Ask me again" drops the choice: this video plays on, and the next visit asks before any host is asked.
+      await page.click('#kept-ask')
+      expect(await page.textContent('#kept-text')).toBe('You will be asked before the next video from YouTube loads.')
+      expect(await page.isHidden('#kept-ask')).toBe(true)
+      expect(await kept()).toBeNull()
+      expect(await page.getAttribute('main', 'data-state')).toBe('ready')
+      await built.close()
+      hosts.length = 0
+      await page.reload()
+      await page.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      await page.waitForTimeout(500)
+      expect(hosts).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('offers no choice to keep where the browser gives the page no storage, and asks as before', async () => {
+    const { context } = await hostsAnswered()
+    // The page alone: the player in its frame keeps what it needs to start.
+    await context.addInitScript(() => {
+      const page = globalThis as unknown as { parent: unknown }
+      if (page.parent === page) Object.defineProperty(page, 'localStorage', { get: () => { throw new Error('The browser gives this page no storage') } })
+    })
+    const page = await context.newPage()
+    try {
+      await page.goto(link(FILM))
+      await page.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      expect(await page.isHidden('#outside-always-box')).toBe(true)
+      await page.click('#outside-load')
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(await page.isHidden('#kept')).toBe(true)
+    } finally {
+      await context.close()
+    }
+  })
+
   it('builds and plays the source in its link', async () => {
     const page = await browser.newPage()
     try {

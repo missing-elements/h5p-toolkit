@@ -82,6 +82,8 @@
           <h1 class="play-heading" id="outside-title"></h1>
           <p class="play-text" id="outside-text"></p>
           <button type="button" class="button button-solid button-large" id="outside-load">Load the video</button>
+          <!-- Kept in the browser alone, and offered only where it gives the page storage. -->
+          <label class="play-check" id="outside-always-box" hidden><input type="checkbox" id="outside-always"><span id="outside-always-text"></span></label>
           <p class="play-note">Nothing is loaded from there before you press.</p>
         </div>
         <!-- In a tab a link asked to save the package (&save=1): it is saved, and the tab closes itself. -->
@@ -120,6 +122,8 @@
         <a class="button button-solid" id="download" download hidden><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><span id="download-label">Download .h5p</span></a>
       </p>
     </div>
+    <!-- Where the person chose to always load a video's host in this browser: said, with the way back. -->
+    <p class="play-kept" id="kept" hidden><span id="kept-text"></span><button type="button" class="play-rate-answer" id="kept-ask">Ask me again</button></p>
     <!-- What a download is doing, where it is not one press: an activity whose video plays from the chat has its bytes
         brought first, while it plays on, and a page that frames this one may save the file itself. -->
     <div class="play-keep" id="keep" hidden>

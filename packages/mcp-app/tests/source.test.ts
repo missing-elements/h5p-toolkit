@@ -1,6 +1,6 @@
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { describe, expect, it } from 'vitest'
-import { beforeHosts, fragmentFromSource, sourceFromFragment, videoHosts } from '../play/source'
+import { beforeHosts, fragmentFromSource, hostsKept, sourceFromFragment, videoHosts } from '../play/source'
 
 /**
  * A link's `#source=`, read with no browser: what the play page and the build page take from it,
@@ -100,12 +100,29 @@ describe('the video hosts an activity plays from', () => {
     expect(videoHosts(hidden, (text) => text.replaceAll('&#98;', 'b'))).toEqual(['YouTube'])
   })
 
-  it('are said by name, with what one learns', () => {
-    expect(beforeHosts(['YouTube'])).toEqual({ named: 'YouTube', heading: 'This activity plays video from YouTube', learns: 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.' })
+  it('are said by name, with what one learns and the words of the choice to always load them', () => {
+    expect(beforeHosts(['YouTube'])).toEqual({
+      named: 'YouTube',
+      heading: 'This activity plays video from YouTube',
+      learns: 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.',
+      always: 'Always load videos from YouTube in this browser',
+      kept: 'Videos from YouTube load without asking in this browser.',
+      asks: 'You will be asked before the next video from YouTube loads.'
+    })
     expect(beforeHosts(['Panopto at video.school.example', 'Vimeo', 'YouTube'])).toEqual({
       named: 'Panopto at video.school.example, Vimeo and YouTube',
       heading: 'This activity plays video from Panopto at video.school.example, Vimeo and YouTube',
-      learns: 'Panopto at video.school.example, Vimeo and YouTube will see your IP address and may set cookies, as when you watch a video on their own sites.'
+      learns: 'Panopto at video.school.example, Vimeo and YouTube will see your IP address and may set cookies, as when you watch a video on their own sites.',
+      always: 'Always load videos from Panopto at video.school.example, Vimeo and YouTube in this browser',
+      kept: 'Videos from Panopto at video.school.example, Vimeo and YouTube load without asking in this browser.',
+      asks: 'You will be asked before the next video from Panopto at video.school.example, Vimeo and YouTube loads.'
     })
+  })
+
+  it('are read from what a browser kept as names alone, once each, and as none from anything else', () => {
+    expect(hostsKept('["YouTube","Vimeo","YouTube"]')).toEqual(['YouTube', 'Vimeo'])
+    expect(hostsKept(JSON.stringify(['YouTube', 3, null, '', { host: 'Vimeo' }, 'x'.repeat(301)]))).toEqual(['YouTube'])
+    for (const other of [null, '', 'YouTube', '{"YouTube":true}', '"YouTube"', '[']) expect(hostsKept(other)).toEqual([])
+    expect(hostsKept(JSON.stringify(Array.from({ length: 150 }, (_, at) => `Panopto at ${at}.example`)))).toHaveLength(100)
   })
 })

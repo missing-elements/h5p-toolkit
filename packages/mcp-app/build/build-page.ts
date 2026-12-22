@@ -4,6 +4,7 @@ import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { frameRead } from '../play/frame'
+import { keptHosts } from '../play/kept'
 import { baseName, beforeHosts, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
 import { formatSource, jsonProblem, place, type Target, wholeSource } from '../play/json-scan'
 import { forTheChat, linksSource, typesNamed, type TypeFile } from './build-source'
@@ -278,8 +279,11 @@ async function build(pressed = false): Promise<void> {
     showProblems([parsed.problem])
     return
   }
-  // A build asks YouTube or Vimeo whether a video is there, and the player plays one from its host:
-  // not before the person, told what the host learns, presses Build.
+  // A build asks YouTube or Vimeo whether a video is there, and the player plays one from its host: not before
+  // the person, told what the host learns, presses Build, or chose on the play page to always load that host.
+  const kept = keptHosts() ?? []
+  for (const host of kept) hostsLet.add(host)
+  const keptHere = videoHosts(parsed.source, frameRead).filter((host) => kept.includes(host))
   const hosts = videoHosts(parsed.source, frameRead).filter((host) => !hostsLet.has(host))
   if (hosts.length) {
     const said = beforeHosts(hosts)
@@ -313,7 +317,8 @@ async function build(pressed = false): Promise<void> {
     downloadSource.href = sourceUrl
     downloadSource.download = sourceName
     downloadSource.textContent = `Download ${sourceName}`
-    showNotes([...result.notes, ...translationNotes(String(result.manifest.language ?? ''), result.translations)])
+    const keptNote = keptHere.length ? [{ path: beforeHosts(keptHere).named, message: `${keptHere.length > 1 ? 'load' : 'loads'} without asking in this browser, as you chose on the play page. “Ask me again” under an activity there changes that.` }] : []
+    showNotes([...result.notes, ...translationNotes(String(result.manifest.language ?? ''), result.translations), ...keptNote])
     const media = result.media.length ? `, ${result.media.length} media file${result.media.length === 1 ? '' : 's'}` : ''
     setStatus(`Built “${title}”: ${String(result.manifest.mainLibrary)}, ${result.libraries.length} libraries${media}, ${sized(result.blob.size)}. Starting it below…`, 'building')
     playStep.hidden = false

@@ -619,6 +619,20 @@ and another site's were the same file, so a change to the card's protocol took t
   first and refused by the build after. Not asked for: a picture, a recording or a video file at
   a web address, a frame a package embeds from a site that is no video host, and a package the
   page cannot read (cubic's and CodeRabbit's, on #481).
+- **The press on "Load the video" may be kept, in the browser alone** (the owner's, 2026-12-22).
+  Asked on every card, and again at each visit of a chat, a chat with several films is a row of
+  questions. So the question has a tick, off until the person sets it: "Always load videos from
+  YouTube in this browser". With it the page keeps the hosts' names in `localStorage`
+  (`video-hosts`, a list of names and nothing else: `kept.ts`), reads them at each activity, and
+  plays with no question. Under the activity it then says so, with "Ask me again", which drops
+  those hosts for the next card and the next visit; the video that plays plays on. The build page
+  reads the same list, builds at once and notes the choice. Not kept in the activity's address:
+  a card writes that address anew from the source at each drawing, so nothing the page adds to it
+  lasts; the source is the model's, written before the person saw anything; and an address that
+  does last, a tab's or a copied link's, would carry one person's yes to everyone it is given to.
+  A browser keeps a framed page's storage apart for each site that frames it, so a yes in one
+  chat app is not one in another, nor in a tab: more questions, never fewer. Where a browser
+  gives the page no storage, the tick is not shown.
 - **A package's own scripts run in a tab alone, on the person's press** (the owner's, 2026-12-21).
   The page plays every package untrusted. One of the person's own that carries a library the pack
   lacks is refused by the player with `missingLibraries.carried`: the file's trouble, not the

@@ -286,11 +286,28 @@ export function videoHosts(value: unknown, read: (text: string) => string = (tex
   return [...hosts].sort()
 }
 
-/** What a person is told before anything is asked of those hosts: their names, a heading, and what a host learns. */
-export function beforeHosts(hosts: string[]): { named: string, heading: string, learns: string } {
+/** What a person is told of those hosts, by name: before anything is asked of them, and of the choice to always load them. */
+export function beforeHosts(hosts: string[]): { named: string, heading: string, learns: string, always: string, kept: string, asks: string } {
   const named = hosts.length > 1 ? `${hosts.slice(0, -1).join(', ')} and ${hosts.at(-1)}` : hosts[0] ?? ''
   const theirs = hosts.length > 1 ? 'their own sites' : 'its own site'
-  return { named, heading: `This activity plays video from ${named}`, learns: `${named} will see your IP address and may set cookies, as when you watch a video on ${theirs}.` }
+  return {
+    named,
+    heading: `This activity plays video from ${named}`,
+    learns: `${named} will see your IP address and may set cookies, as when you watch a video on ${theirs}.`,
+    always: `Always load videos from ${named} in this browser`,
+    kept: `Videos from ${named} load without asking in this browser.`,
+    asks: `You will be asked before the next video from ${named} loads.`
+  }
+}
+
+/** The hosts a browser kept as always loaded, from what it stored: names alone, and none from anything else. */
+export function hostsKept(stored: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(stored ?? '[]')
+    return Array.isArray(list) ? [...new Set(list.filter((each): each is string => typeof each === 'string' && each !== '' && each.length <= 300))].slice(0, 100) : []
+  } catch {
+    return []
+  }
 }
 
 /** A path's last part, which is what a file chosen from a computer is called. */
