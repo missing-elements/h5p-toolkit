@@ -6,6 +6,7 @@ import { earlier } from '@missing-elements/h5p-libraries/earlier'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { MADE_BEFORE, pinned, type Packs } from './libraries'
 import { MARK, applyChanges, checkChanges, findingsOf, markOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
+import { frameRead } from './frame'
 import { baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
@@ -260,15 +261,12 @@ function busy(text: string): void {
   show('building', text)
 }
 
-/** A frame's address as H5P.IFrameEmbed reads it: its character references made the characters they name. */
-const asRead = (text: string): string => new DOMParser().parseFromString(text, 'text/html').documentElement.textContent ?? ''
-
 /**
  * Whether the video hosts of an activity may be asked: one that names none, or whose every host the
  * person let. Else the person is told what a host learns, and `then` goes on at their press.
  */
 function hostsOk(from: unknown, then: () => void): boolean {
-  const hosts = videoHosts(from, asRead)
+  const hosts = videoHosts(from, frameRead)
   const said = beforeHosts(hosts)
   if (hosts.every((host) => hostsLet.has(host))) {
     videoFrom = said.named
@@ -292,7 +290,7 @@ const pastHosts: typeof fetch = (input, init) => {
   return host && !hostsLet.has(host) ? Promise.reject(new TypeError(`${host} is not asked before the person lets it`)) : fetch(input, init)
 }
 /** What a build of a source fetches with: its own way, but while a host the source names is not let. */
-const fetchOf = (from: unknown): { fetch?: typeof fetch } => (videoHosts(from, asRead).every((host) => hostsLet.has(host)) ? {} : { fetch: pastHosts })
+const fetchOf = (from: unknown): { fetch?: typeof fetch } => (videoHosts(from, frameRead).every((host) => hostsLet.has(host)) ? {} : { fetch: pastHosts })
 
 /** A problem, in a heading and a line, with the build page to fix it in where that helps, and
  * the chat to ask where the problems are the source's and the parent passes them on. */

@@ -1149,6 +1149,9 @@ describe('media', () => {
       expect(videoHost(tube)).toBe('YouTube')
     }
     expect(videoHost('https://vimeo.com/channels/staffpicks/76979871')).toBe('Vimeo')
+    // Its pattern's `[A-z]` takes an underscore in a channel's name, and no digit.
+    expect(videoHost('https://vimeo.com/channels/staff_picks/76979871')).toBe('Vimeo')
+    expect(videoHost('https://vimeo.com/channels/staff2/x')).toBeUndefined()
     // A Panopto or an Echo360 server may be a school's own: named by where it is.
     expect(videoHost('https://Video.School.example/Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto at video.school.example')
     expect(videoHost('https://echo360.org.uk/media/1/h5p')).toBe('Echo360 at echo360.org.uk')

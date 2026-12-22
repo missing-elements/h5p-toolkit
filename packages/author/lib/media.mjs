@@ -128,7 +128,8 @@ export const hostedVideo = (address) => YOUTUBE_SHORT.test(address) || HOSTED.so
  * @type {{ host: string, takes: RegExp, at?: number }[]}
  */
 const PLAYED = [
-  { host: 'Vimeo', takes: /^.*(vimeo\.com\/)((channels\/[A-z]+\/)|(groups\/[A-z]+\/videos\/))?([0-9]+)/ },
+  // Its `[A-z]`, written out: the six characters between Z and a are in it.
+  { host: 'Vimeo', takes: /^.*(vimeo\.com\/)((channels\/[A-Z[\\\]^_`a-z]+\/)|(groups\/[A-Z[\\\]^_`a-z]+\/videos\/))?([0-9]+)/ },
   { host: 'YouTube', takes: /(?:(?:youtube.com\/(?:attribution_link\?(?:\S+))?(?:v\/|embed\/|watch\/|(?:user\/(?:\S+)\/)?watch(?:\S+)v=))|(?:youtu.be\/|y2u.be\/))([A-Za-z0-9_-]{11})/i },
   { host: 'Panopto', takes: /^[^/]+:\/\/([^/]+)\/Panopto\/.+\?id=(.+)$/, at: 1 },
   { host: 'Echo360', takes: /^[^/]+:\/\/(echo360[^/]+)\/media\/([^/]+)\/h5p.*$/i, at: 1 }

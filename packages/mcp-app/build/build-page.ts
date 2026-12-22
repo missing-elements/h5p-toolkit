@@ -3,6 +3,7 @@ import { buildPackage, openPack, SourceError } from '@missing-elements/h5p-autho
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { runtime } from '@missing-elements/h5p-runtime'
+import { frameRead } from '../play/frame'
 import { baseName, beforeHosts, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
 import { formatSource, jsonProblem, place, type Target, wholeSource } from '../play/json-scan'
 import { forTheChat, linksSource, typesNamed, type TypeFile } from './build-source'
@@ -259,9 +260,6 @@ function translationNotes(language: string, translations: Awaited<ReturnType<typ
   return notes
 }
 
-/** A frame's address as H5P.IFrameEmbed reads it: its character references made the characters they name. */
-const asRead = (text: string): string => new DOMParser().parseFromString(text, 'text/html').documentElement.textContent ?? ''
-
 /** Builds the source and plays it. `pressed`: by the person's press on Build, not by a link's visit. */
 async function build(pressed = false): Promise<void> {
   const run = ++builds
@@ -282,7 +280,7 @@ async function build(pressed = false): Promise<void> {
   }
   // A build asks YouTube or Vimeo whether a video is there, and the player plays one from its host:
   // not before the person, told what the host learns, presses Build.
-  const hosts = videoHosts(parsed.source, asRead).filter((host) => !hostsLet.has(host))
+  const hosts = videoHosts(parsed.source, frameRead).filter((host) => !hostsLet.has(host))
   if (hosts.length) {
     const said = beforeHosts(hosts)
     if (!pressed || hostsTold !== said.named) {

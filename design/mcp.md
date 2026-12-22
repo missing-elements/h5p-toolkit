@@ -605,7 +605,7 @@ and another site's were the same file, so a change to the card's protocol took t
   first. So the page looks in the source, or in the content of a package of the person's own,
   for what loads from such a host: a file's address (`path`) that H5P.Video's handlers take, by
   their own patterns, `y2u.be` among them, and the address of a frame (H5P.IFrameEmbed's
-  `source`, its character references decoded as that type decodes them) on one (`videoHost`,
+  `source`, its character references decoded as that type decodes them, `frameRead`) on one (`videoHost`,
   h5p-author). A link, a text, a copyright's source and a page of a host that is no video load
   nothing and ask nothing. Where it finds one it builds nothing and starts no player: it names
   the host, says what the host learns, and goes on at the press on "Load the video" (state
