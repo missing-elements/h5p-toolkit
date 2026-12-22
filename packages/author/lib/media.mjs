@@ -123,14 +123,38 @@ const YOUTUBE_SHORT = /^https?:\/\/(?:[\w-]+\.)*youtube\.com\/(?:shorts|live)\/(
 export const hostedVideo = (address) => YOUTUBE_SHORT.test(address) || HOSTED.some(({ plays }) => plays.test(address))
 
 /**
- * The video host an http(s) address is on, by its name: YouTube, Vimeo, Panopto or Echo360. What
- * plays from one is the host's own player, so a page may ask its reader before it asks the host.
- * @param {string} address
+ * What H5P.Video 1.6's handlers take a video's address for, in its order and as its scripts write
+ * them: they take more than `plays`. `at`: the match's part that is a server a school may run.
+ * @type {{ host: string, takes: RegExp, at?: number }[]}
+ */
+const PLAYED = [
+  { host: 'Vimeo', takes: /^.*(vimeo\.com\/)((channels\/[A-z]+\/)|(groups\/[A-z]+\/videos\/))?([0-9]+)/ },
+  { host: 'YouTube', takes: /(?:(?:youtube.com\/(?:attribution_link\?(?:\S+))?(?:v\/|embed\/|watch\/|(?:user\/(?:\S+)\/)?watch(?:\S+)v=))|(?:youtu.be\/|y2u.be\/))([A-Za-z0-9_-]{11})/i },
+  { host: 'Panopto', takes: /^[^/]+:\/\/([^/]+)\/Panopto\/.+\?id=(.+)$/, at: 1 },
+  { host: 'Echo360', takes: /^[^/]+:\/\/(echo360[^/]+)\/media\/([^/]+)\/h5p.*$/i, at: 1 }
+]
+
+/**
+ * Who a browser asks for a video H5P.Video plays from a host: `YouTube`, `Vimeo`, or a Panopto or
+ * Echo360 server by name, as `Panopto at video.school.example`. Undefined for any other address.
+ * @param {string} address a video's, as a source or a saved package writes it
+ * @param {boolean} [anyPage] the address is a frame's or a request's, so any page on such a host counts
  * @returns {string | undefined}
  */
-export function videoHost(address) {
-  const url = /^https?:\/\//i.test(address) && URL.canParse(address) ? new URL(address) : null
-  return url ? HOSTED.find(({ on }) => on(url))?.host : undefined
+export function videoHost(address, anyPage = false) {
+  if (anyPage) {
+    const url = /^https?:\/\//i.test(address) && URL.canParse(address) ? new URL(address) : null
+    const hosted = url ? HOSTED.find(({ on }) => on(url)) : undefined
+    // YouTube and Vimeo run their own servers alone, and are the two a build asks.
+    return hosted && url ? (hosted.oembed ? hosted.host : `${hosted.host} at ${url.host}`) : undefined
+  }
+  if (YOUTUBE_SHORT.test(address)) return 'YouTube'
+  for (const { host, takes, at } of PLAYED) {
+    const taken = takes.exec(address)
+    // The server as a browser reads it, with no name or password written before it.
+    if (taken) return at ? `${host} at ${URL.canParse(address) ? new URL(address).host : taken[at].toLowerCase()}` : host
+  }
+  return undefined
 }
 
 /** The licences a file's copyright may name, as H5P lists them. */

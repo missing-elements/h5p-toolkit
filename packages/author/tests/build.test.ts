@@ -1143,18 +1143,28 @@ describe('media', () => {
     expect(stdout).toContain('The video lesson.mp4 is 30.03 s long: keep every time within it.')
   })
 
-  it('names the video host an address is on, its player\'s and its oEmbed\'s too, and none for any other text', () => {
-    expect(videoHost('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('YouTube')
-    expect(videoHost('https://youtu.be/dQw4w9WgXcQ')).toBe('YouTube')
-    // The player a frame embeds, and the address a build asks whether a video is there.
-    expect(videoHost('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')).toBe('YouTube')
-    expect(videoHost('https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ')).toBe('YouTube')
-    expect(videoHost('https://player.vimeo.com/video/76979871')).toBe('Vimeo')
-    expect(videoHost('https://school.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto')
-    expect(videoHost('https://echo360.org/media/1/h5p')).toBe('Echo360')
-    // Another site, a host's name in a sentence, a file, and what is no address.
-    for (const other of ['https://example.org/youtube.com/watch?v=dQw4w9WgXcQ', 'See https://www.youtube.com/watch?v=dQw4w9WgXcQ', '<a href="https://vimeo.com/1">a film</a>', 'clip.mp4', 'youtube.com', '']) {
+  it('names who a video\'s address has a browser ask, as H5P.Video\'s own handlers take it, and none for any other', () => {
+    // What a source writes, and what a package saved elsewhere may: every address a handler takes.
+    for (const tube of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ', 'https://y2u.be/dQw4w9WgXcQ', 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'https://www.youtube.com/shorts/dQw4w9WgXcQ']) {
+      expect(videoHost(tube)).toBe('YouTube')
+    }
+    expect(videoHost('https://vimeo.com/channels/staffpicks/76979871')).toBe('Vimeo')
+    // A Panopto or an Echo360 server may be a school's own: named by where it is.
+    expect(videoHost('https://Video.School.example/Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto at video.school.example')
+    expect(videoHost('https://echo360.org.uk/media/1/h5p')).toBe('Echo360 at echo360.org.uk')
+    // Named as a browser reads it: what is written before an @ is no server.
+    expect(videoHost('https://panopto.com@Other.example:8443/Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto at other.example:8443')
+    // A page of a host that is no video, which no handler plays, a file, and what is no address.
+    for (const other of ['https://www.youtube.com/playlist?list=PL1', 'https://www.youtube.com/@channel', 'https://vimeo.com/about', 'https://school.example/Panopto/Pages/Home.aspx', 'clip.mp4', '']) {
       expect(videoHost(other)).toBeUndefined()
+    }
+    // A frame's address, or a request's: any page on a host, its player's and its oEmbed's too.
+    expect(videoHost('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', true)).toBe('YouTube')
+    expect(videoHost('https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ', true)).toBe('YouTube')
+    expect(videoHost('https://player.vimeo.com/video/76979871', true)).toBe('Vimeo')
+    expect(videoHost('https://school.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=1', true)).toBe('Panopto at school.cloud.panopto.eu')
+    for (const other of ['https://example.org/youtube.com/watch?v=dQw4w9WgXcQ', 'See https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'youtube.com', '']) {
+      expect(videoHost(other, true)).toBeUndefined()
     }
   })
 

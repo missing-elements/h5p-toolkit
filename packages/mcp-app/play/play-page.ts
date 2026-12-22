@@ -260,12 +260,15 @@ function busy(text: string): void {
   show('building', text)
 }
 
+/** A frame's address as H5P.IFrameEmbed reads it: its character references made the characters they name. */
+const asRead = (text: string): string => new DOMParser().parseFromString(text, 'text/html').documentElement.textContent ?? ''
+
 /**
  * Whether the video hosts of an activity may be asked: one that names none, or whose every host the
  * person let. Else the person is told what a host learns, and `then` goes on at their press.
  */
 function hostsOk(from: unknown, then: () => void): boolean {
-  const hosts = videoHosts(from)
+  const hosts = videoHosts(from, asRead)
   const said = beforeHosts(hosts)
   if (hosts.every((host) => hostsLet.has(host))) {
     videoFrom = said.named
@@ -285,11 +288,11 @@ function hostsOk(from: unknown, then: () => void): boolean {
 
 /** A build's fetch while a host its source names is not let: that host is not asked, and the build goes on without its word. */
 const pastHosts: typeof fetch = (input, init) => {
-  const host = videoHost(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+  const host = videoHost(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, true)
   return host && !hostsLet.has(host) ? Promise.reject(new TypeError(`${host} is not asked before the person lets it`)) : fetch(input, init)
 }
 /** What a build of a source fetches with: its own way, but while a host the source names is not let. */
-const fetchOf = (from: unknown): { fetch?: typeof fetch } => (videoHosts(from).every((host) => hostsLet.has(host)) ? {} : { fetch: pastHosts })
+const fetchOf = (from: unknown): { fetch?: typeof fetch } => (videoHosts(from, asRead).every((host) => hostsLet.has(host)) ? {} : { fetch: pastHosts })
 
 /** A problem, in a heading and a line, with the build page to fix it in where that helps, and
  * the chat to ask where the problems are the source's and the parent passes them on. */
@@ -993,7 +996,8 @@ async function openPackage(file: File): Promise<void> {
     player.file = playing
   }
   // The content as it plays, changed or not, is looked in for a video's host: one that could not be read is not.
-  if (hostsOk((applied?.saved ?? saved)?.content, () => (busy('Starting the activity…'), begin()))) begin()
+  const plays = applied?.saved ?? saved
+  if (hostsOk(plays && { library: plays.manifest.mainLibrary, params: plays.content }, () => (busy('Starting the activity…'), begin()))) begin()
   if (saved) {
     const now = applied?.saved ?? saved
     about(now.manifest.title, now.manifest.mainLibrary, playing.size)

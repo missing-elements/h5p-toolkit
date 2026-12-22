@@ -261,19 +261,27 @@ export function namedFiles(source: unknown): string[] {
   return [...found]
 }
 
-/** The video hosts a source, or a package's content, plays from, by name: each text in it that is an
- * address on one. Walked with no call of its own, for content a file's maker nested deep. */
-export function videoHosts(value: unknown): string[] {
+/** A content type that shows a page in a frame, whose `source` is that frame's address. */
+const FRAMES = /^H5P\.IFrameEmbed(?:\s|$)/
+
+/**
+ * The hosts a source's or a package's videos play from, by name: each file's address H5P.Video plays
+ * from one and each frame on one, `read` as its type reads it. No call of its own: content nests deep.
+ */
+export function videoHosts(value: unknown, read: (text: string) => string = (text) => text): string[] {
   const hosts = new Set<string>()
+  const add = (host: string | undefined): void => { if (host) hosts.add(host) }
   const left: unknown[] = [value]
   while (left.length) {
     const next = left.pop()
-    if (typeof next === 'string') {
-      const host = videoHost(next.trim())
-      if (host) hosts.add(host)
-    } else if (next && typeof next === 'object') {
-      for (const each of Object.values(next)) left.push(each)
-    }
+    if (!next || typeof next !== 'object') continue
+    const { path, library, type, params } = next as Record<string, unknown>
+    if (typeof path === 'string') add(videoHost(path.trim()))
+    // A source names its own type by `type`, and each part's by `library`, as saved content does.
+    const frames = [library, type].some((name) => typeof name === 'string' && FRAMES.test(name))
+    const framed = frames ? (params as { source?: unknown } | null)?.source : undefined
+    if (typeof framed === 'string') add(videoHost(read(framed).trim(), true))
+    for (const each of Object.values(next)) left.push(each)
   }
   return [...hosts].sort()
 }

@@ -26,6 +26,9 @@ const FILM = { ...META, type: 'H5P.Column', title: 'One film', params: { content
 /** The script of YouTube's player, which H5P.Video loads from there. */
 const PLAYER_SCRIPT = 'https://www.youtube.com/iframe_api'
 const BEFORE_HOST = 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.'
+/** A frame on YouTube with a letter of its address written as a character reference, which H5P.IFrameEmbed reads as the letter. */
+const FRAME = { ...META, type: 'H5P.IFrameEmbed', title: 'A film in a frame', params: { source: 'https://www.youtu&#98;e.com/embed/aqz-KE-bpKQ', width: '640px', minWidth: '300px', height: '360px' } }
+const FRAMED = 'https://www.youtube.com/embed/aqz-KE-bpKQ'
 /** A picture of one pixel, which the build reads the size of. */
 /** A question 20 s into a video of 10 s, which only a build with the video in it can find. */
 const LATE = { ...META, type: 'H5P.InteractiveVideo', title: 'A question too late', params: { interactiveVideo: { video: { files: [{ path: 'clip.mp4' }] }, assets: { interactions: [{ duration: { from: 20, to: 30 }, pause: true, label: 'Question', action: { library: 'H5P.TrueFalse', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } } }] } } } }
@@ -665,6 +668,24 @@ describe('the play page', () => {
       expect(await page.isHidden('#feedback')).toBe(true)
     } finally {
       await page.close()
+    }
+  })
+
+  it('asks before a frame on a video\'s host as well, its address read as H5P.IFrameEmbed reads it', async () => {
+    const { context, hosts } = await hostsAnswered()
+    const page = await context.newPage()
+    try {
+      await page.goto(link(FRAME))
+      await page.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      expect(await page.textContent('#outside-title')).toBe('This activity plays video from YouTube')
+      expect(await page.isHidden('#player-box')).toBe(true)
+      await page.waitForTimeout(500)
+      expect(hosts).toEqual([])
+      await page.click('#outside-load')
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      await expect.poll(() => hosts.some((address) => address === FRAMED), { timeout: 30_000 }).toBe(true)
+    } finally {
+      await context.close()
     }
   })
 

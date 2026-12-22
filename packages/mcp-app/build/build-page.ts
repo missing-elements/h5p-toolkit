@@ -259,9 +259,14 @@ function translationNotes(language: string, translations: Awaited<ReturnType<typ
   return notes
 }
 
+/** A frame's address as H5P.IFrameEmbed reads it: its character references made the characters they name. */
+const asRead = (text: string): string => new DOMParser().parseFromString(text, 'text/html').documentElement.textContent ?? ''
+
 /** Builds the source and plays it. `pressed`: by the person's press on Build, not by a link's visit. */
 async function build(pressed = false): Promise<void> {
   const run = ++builds
+  // A build this one overtakes left the button off and will not turn it on again: a run that ends early must not leave it so.
+  buildButton.disabled = false
   showProblems([])
   showNotes([])
   // No source is not a source with a problem: there is nothing for a chat to fix, so nothing to copy.
@@ -275,9 +280,9 @@ async function build(pressed = false): Promise<void> {
     showProblems([parsed.problem])
     return
   }
-  // A build asks a video's host whether the video is there, and the player plays it from the host:
+  // A build asks YouTube or Vimeo whether a video is there, and the player plays one from its host:
   // not before the person, told what the host learns, presses Build.
-  const hosts = videoHosts(parsed.source).filter((host) => !hostsLet.has(host))
+  const hosts = videoHosts(parsed.source, asRead).filter((host) => !hostsLet.has(host))
   if (hosts.length) {
     const said = beforeHosts(hosts)
     if (!pressed || hostsTold !== said.named) {

@@ -68,20 +68,44 @@ describe('a link\'s source', () => {
 })
 
 describe('the video hosts an activity plays from', () => {
-  it('are named for each text that is an address on one, wherever it is written, once each', () => {
+  it('are named for each file\'s address H5P.Video plays from one and each frame on one, once each', () => {
     const film = { library: 'H5P.Video', params: { sources: [{ path: ' https://www.youtube.com/watch?v=aqz-KE-bpKQ ' }] } }
-    expect(videoHosts({ type: 'H5P.Column', params: { content: [{ content: film }, { content: film }, { content: { library: 'H5P.IFrameEmbed', params: { source: 'https://player.vimeo.com/video/76979871' } } }] } })).toEqual(['Vimeo', 'YouTube'])
-    // A link in a text, a file of the person's own and a picture's address are no video's host.
-    expect(videoHosts({ params: { text: '<p>See <a href="https://youtu.be/aqz-KE-bpKQ">the film</a></p>', file: { path: 'clip.mp4' }, image: { path: 'https://example.org/a.png' }, n: 3, none: null } })).toEqual([])
+    const frame = { library: 'H5P.IFrameEmbed 1.0', params: { source: 'https://player.vimeo.com/video/76979871' } }
+    expect(videoHosts({ type: 'H5P.Column', params: { content: [{ content: film }, { content: film }, { content: frame }] } })).toEqual(['Vimeo', 'YouTube'])
+    // An address a package saved elsewhere may hold, which the player takes too, and a school's own server.
+    expect(videoHosts({ sources: [{ path: 'https://y2u.be/aqz-KE-bpKQ' }], more: { path: 'https://video.school.example/Panopto/Pages/Viewer.aspx?id=1' } })).toEqual(['Panopto at video.school.example', 'YouTube'])
+    // A type that is itself a frame: a source's by `type`, a package's as its main library with its content.
+    expect(videoHosts({ type: 'H5P.IFrameEmbed', params: { source: 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ' } })).toEqual(['YouTube'])
+    // What loads nothing from a host: a link, a text, a copyright's source, a page of a host that is no video, a file.
+    expect(videoHosts({ params: {
+      link: { library: 'H5P.Link 1.3', params: { linkWidget: { protocol: 'https://', url: 'https://www.youtube.com/@channel' } } },
+      text: '<p>See <a href="https://youtu.be/aqz-KE-bpKQ">the film</a></p>',
+      image: { path: 'photo.png', copyright: { source: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' } },
+      list: { path: 'https://www.youtube.com/playlist?list=PL1' },
+      file: { path: 'clip.mp4' },
+      frame: { library: 'H5P.IFrameEmbed 1.0', params: { source: 'https://example.org/page' } },
+      n: 3,
+      none: null
+    } })).toEqual([])
     expect(videoHosts(undefined)).toEqual([])
     // Content nested deeper than a call stack is walked all the same.
-    let deep: unknown = 'https://vimeo.com/76979871'
+    let deep: unknown = { path: 'https://vimeo.com/76979871' }
     for (let level = 0; level < 20_000; level++) deep = [deep]
     expect(videoHosts(deep)).toEqual(['Vimeo'])
   })
 
+  it('read a frame\'s address as its content type does, character references decoded', () => {
+    const hidden = { library: 'H5P.IFrameEmbed 1.0', params: { source: 'https://www.youtu&#98;e.com/embed/aqz-KE-bpKQ' } }
+    expect(videoHosts(hidden)).toEqual([])
+    expect(videoHosts(hidden, (text) => text.replaceAll('&#98;', 'b'))).toEqual(['YouTube'])
+  })
+
   it('are said by name, with what one learns', () => {
     expect(beforeHosts(['YouTube'])).toEqual({ named: 'YouTube', heading: 'This activity plays video from YouTube', learns: 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.' })
-    expect(beforeHosts(['Panopto', 'Vimeo', 'YouTube'])).toMatchObject({ named: 'Panopto, Vimeo and YouTube', learns: 'Panopto, Vimeo and YouTube will see your IP address and may set cookies, as when you watch a video on their own sites.' })
+    expect(beforeHosts(['Panopto at video.school.example', 'Vimeo', 'YouTube'])).toEqual({
+      named: 'Panopto at video.school.example, Vimeo and YouTube',
+      heading: 'This activity plays video from Panopto at video.school.example, Vimeo and YouTube',
+      learns: 'Panopto at video.school.example, Vimeo and YouTube will see your IP address and may set cookies, as when you watch a video on their own sites.'
+    })
   })
 })
