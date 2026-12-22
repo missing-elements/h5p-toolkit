@@ -76,6 +76,12 @@ describe('the video hosts an activity plays from', () => {
     expect(videoHosts({ sources: [{ path: 'https://y2u.be/aqz-KE-bpKQ' }], more: { path: 'https://video.school.example/Panopto/Pages/Viewer.aspx?id=1' } })).toEqual(['Panopto at video.school.example', 'YouTube'])
     // A type that is itself a frame: a source's by `type`, a package's as its main library with its content.
     expect(videoHosts({ type: 'H5P.IFrameEmbed', params: { source: 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ' } })).toEqual(['YouTube'])
+    // A type's name as a build takes it, spaces around it, and as saved content may write its version, after a hyphen.
+    for (const name of [' H5P.IFrameEmbed', 'H5P.IFrameEmbed ', 'H5P.IFrameEmbed-1.0']) {
+      expect(videoHosts({ type: name, params: { source: 'https://www.youtube.com/embed/aqz-KE-bpKQ' } })).toEqual(['YouTube'])
+      expect(videoHosts({ library: name, params: { source: 'https://www.youtube.com./embed/aqz-KE-bpKQ' } })).toEqual(['YouTube'])
+    }
+    expect(videoHosts({ type: 'H5P.IFrameEmbedded', params: { source: 'https://www.youtube.com/embed/aqz-KE-bpKQ' } })).toEqual([])
     // What loads nothing from a host: a link, a text, a copyright's source, a page of a host that is no video, a file.
     expect(videoHosts({ params: {
       link: { library: 'H5P.Link 1.3', params: { linkWidget: { protocol: 'https://', url: 'https://www.youtube.com/@channel' } } },

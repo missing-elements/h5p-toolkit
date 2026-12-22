@@ -1171,6 +1171,54 @@ describe('media', () => {
     }
   })
 
+  it('names a frame\'s host written with its root\'s dot after it, and a server without that dot', () => {
+    expect(videoHost('https://www.youtube.com./embed/dQw4w9WgXcQ', true)).toBe('YouTube')
+    expect(videoHost('https://player.vimeo.com./video/76979871', true)).toBe('Vimeo')
+    expect(videoHost('https://school.cloud.panopto.eu.:8443/Panopto/Pages/Embed.aspx?id=1', true)).toBe('Panopto at school.cloud.panopto.eu:8443')
+    expect(videoHost('https://video.school.example./Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto at video.school.example')
+    expect(videoHost('https://www.youtube.com.evil.example/embed/dQw4w9WgXcQ', true)).toBeUndefined()
+  })
+
+  it('takes for YouTube and for Panopto what H5P.Video\'s own patterns take, and answers a long address at once', () => {
+    // The handlers' patterns as their scripts write them, which answer a long address in seconds, not at all.
+    const tube = /(?:(?:youtube.com\/(?:attribution_link\?(?:\S+))?(?:v\/|embed\/|watch\/|(?:user\/(?:\S+)\/)?watch(?:\S+)v=))|(?:youtu.be\/|y2u.be\/))([A-Za-z0-9_-]{11})/i
+    const panopto = /^[^/]+:\/\/([^/]+)\/Panopto\/.+\?id=(.+)$/
+    // A row of numbers that is the same at each run.
+    let seed = 20261222
+    const next = (below: number): number => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+      return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * below)
+    }
+    const made = (parts: string[]): string => Array.from({ length: 1 + next(9) }, () => parts[next(parts.length)]).join('')
+    const id = 'dQw4w9WgXcQ'
+    const tubeParts = ['youtube.com/', 'YouTube.com/', 'youtube com/', 'youtu.be/', 'y2u.be/', 'attribution_link?', 'user/', 'watch', '/watch', 'Watch', 'v=', 'V=', 'v/', 'embed/', 'watch/', id, id.slice(1), 'a', '/', '?', '&', ' ', '\n', '\t', 'x=1']
+    const panoptoParts = ['https://', 'http:', '//', '/', 'h.example', 'Panopto/', '/Panopto/', '/panopto/', '?id=', 'id=', '?', 'x', '1', '\n', '\r', String.fromCharCode(0x2028), ' ', ':']
+    const taken = { tube: 0, panopto: 0 }
+    for (let at = 0; at < 30_000; at++) {
+      const address = made(tubeParts)
+      const takes = tube.test(address)
+      if (takes) taken.tube++
+      expect(videoHost(address) === 'YouTube', JSON.stringify(address)).toBe(takes)
+    }
+    for (let at = 0; at < 30_000; at++) {
+      // Half of them start as a Panopto address does, so that both answers are met.
+      const address = (next(2) ? 'https://h.example/Panopto/' : '') + made(panoptoParts)
+      const takes = panopto.test(address)
+      if (takes) taken.panopto++
+      expect(videoHost(address)?.startsWith('Panopto at ') ?? false, JSON.stringify(address)).toBe(takes)
+    }
+    // Both answers were met often: the row is no row of one kind.
+    expect(taken.tube).toBeGreaterThan(1_000)
+    expect(taken.panopto).toBeGreaterThan(300)
+    const from = performance.now()
+    expect(videoHost(`youtube.com/attribution_link?${'user/a/watch'.repeat(20_000)}`)).toBeUndefined()
+    expect(videoHost('youtube.com/attribution_link?user/a/watch'.repeat(6_000))).toBeUndefined()
+    expect(videoHost(`https://h.example/Panopto/${'x?id=1'.repeat(40_000)}\n`)).toBeUndefined()
+    expect(performance.now() - from).toBeLessThan(2_000)
+  })
+
   it('says what a source places or times by numbers alone, which only a look at the preview checks (#260)', async () => {
     await writeFile(join(dir, 'delta.png'), png(40, 30))
     await writeFile(join(dir, 'spring.mp4'), mp4(true, { seconds: 30, tracks: [['vide', 'avc1'], ['soun', 'mp4a']] }))

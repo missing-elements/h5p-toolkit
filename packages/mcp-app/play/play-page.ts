@@ -212,8 +212,10 @@ let readTold: boolean | null = null
 let handing = 0
 /** The most characters of a source one message to the chat carries: no chat was seen to take more (not probed). */
 const HANDED_MOST = 60_000
-/** The video hosts the person let this page ask, by name: those they chose to always load here, and none more before their press. */
-const hostsLet = new Set<string>(keptHosts() ?? [])
+/** The video hosts the person let this page ask by a press here, by name: none before it. */
+const hostsLet = new Set<string>()
+/** Whether a host may be asked now: let here, or kept as always loaded, read as the browser keeps it now. */
+const isLet = (host: string): boolean => hostsLet.has(host) || (keptHosts() ?? []).includes(host)
 /** The hosts of the activity now here that the browser keeps as always loaded, which "Ask me again" drops. */
 let keptHere: string[] = []
 /** The hosts of the activity now here, as the loader names them once they are let; what goes on at the press. */
@@ -277,10 +279,7 @@ function busy(text: string): void {
 function hostsOk(from: unknown, then: () => void): boolean {
   const hosts = videoHosts(from, frameRead)
   const said = beforeHosts(hosts)
-  // Read again each time: another card may have kept a host, or dropped one, since this page opened.
-  const kept = keptHosts()
-  for (const host of kept ?? []) hostsLet.add(host)
-  if (hosts.every((host) => hostsLet.has(host))) {
+  if (hosts.every(isLet)) {
     videoFrom = said.named
     sayKept(hosts)
     return true
@@ -288,7 +287,7 @@ function hostsOk(from: unknown, then: () => void): boolean {
   outsideTitle.textContent = said.heading
   outsideText.textContent = said.learns
   outsideLoad.disabled = false
-  outsideAlwaysBox.hidden = kept === null
+  outsideAlwaysBox.hidden = keptHosts() === null
   outsideAlways.checked = false
   outsideAlwaysText.textContent = said.always
   onLet = () => {
@@ -314,10 +313,10 @@ function sayKept(hosts: string[]): void {
 /** A build's fetch while a host its source names is not let: that host is not asked, and the build goes on without its word. */
 const pastHosts: typeof fetch = (input, init) => {
   const host = videoHost(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, true)
-  return host && !hostsLet.has(host) ? Promise.reject(new TypeError(`${host} is not asked before the person lets it`)) : fetch(input, init)
+  return host && !isLet(host) ? Promise.reject(new TypeError(`${host} is not asked before the person lets it`)) : fetch(input, init)
 }
 /** What a build of a source fetches with: its own way, but while a host the source names is not let. */
-const fetchOf = (from: unknown): { fetch?: typeof fetch } => (videoHosts(from, frameRead).every((host) => hostsLet.has(host)) ? {} : { fetch: pastHosts })
+const fetchOf = (from: unknown): { fetch?: typeof fetch } => (videoHosts(from, frameRead).every(isLet) ? {} : { fetch: pastHosts })
 
 /** A problem, in a heading and a line, with the build page to fix it in where that helps, and
  * the chat to ask where the problems are the source's and the parent passes them on. */

@@ -35,7 +35,11 @@ const PLAYS = {
 const NOT_EVERYWHERE = /** @type {Record<string, string>} */ ({ hvc1: 'HEVC (H.265)', hev1: 'HEVC (H.265)' })
 
 /** Whether a host name is one of these domains or under one. @param {string} host @param {string[]} domains */
-const under = (host, domains) => domains.some((domain) => host === domain || host.endsWith(`.${domain}`))
+const under = (host, domains) => {
+  // A name may be written with its root's dot after it, and is the same host with it.
+  const name = host.replace(/\.$/, '')
+  return domains.some((domain) => name === domain || name.endsWith(`.${domain}`))
+}
 
 /**
  * Video a host plays itself, embedded by address: `plays` takes only what H5P.Video 1.6's pattern
@@ -122,18 +126,67 @@ const YOUTUBE_SHORT = /^https?:\/\/(?:[\w-]+\.)*youtube\.com\/(?:shorts|live)\/(
  */
 export const hostedVideo = (address) => YOUTUBE_SHORT.test(address) || HOSTED.some(({ plays }) => plays.test(address))
 
+/** Vimeo's pattern in H5P.Video 1.6, its `[A-z]` written out: the six characters between Z and a are in it. */
+const VIMEO_TAKES = /^.*(vimeo\.com\/)((channels\/[A-Z[\\\]^_`a-z]+\/)|(groups\/[A-Z[\\\]^_`a-z]+\/videos\/))?([0-9]+)/
+/** Echo360's, and the start of Panopto's, whose first part is a server a school may run. */
+const ECHO_TAKES = /^[^/]+:\/\/(echo360[^/]+)\/media\/([^/]+)\/h5p.*$/i
+const PANOPTO_STARTS = /^[^/]+:\/\/([^/]+)\/Panopto\//
+
+/** YouTube's forms that end at once: a short address's, and `v/`, `embed/` or `watch/`, each with the id. */
+const TUBE_AT_ONCE = /(?:youtu.be\/|y2u.be\/|youtube.com\/(?:v\/|embed\/|watch\/))[A-Za-z0-9_-]{11}/i
+/** Where its other forms start: each goes on, through text with no space in it, to `v=` and the id. */
+const TUBE_START = /youtube.com\/(watch|user\/|attribution_link\?)/gi
+const TUBE_V = /.v=[A-Za-z0-9_-]{11}/i
+const TUBE_LINKED = /.(?:v\/|embed\/|watch\/)[A-Za-z0-9_-]{11}/i
+const SPACE = /\s/g
+
+/** Whether `v=` and an id follow the first of a mark in a text, a character at least between them. */
+const vAfter = (/** @type {string} */ text, /** @type {RegExp} */ mark, /** @type {number} */ length) => {
+  const at = text.search(mark)
+  return at >= 0 && TUBE_V.test(text.slice(at + length))
+}
+
 /**
- * What H5P.Video 1.6's handlers take a video's address for, in its order and as its scripts write
- * them: they take more than `plays`. `at`: the match's part that is a server a school may run.
- * @type {{ host: string, takes: RegExp, at?: number }[]}
+ * Whether H5P.Video 1.6's YouTube handler takes an address: its pattern's own answer, found in one
+ * pass. The pattern tries its `\S+` parts against each other, for half a minute on 20,000 characters.
+ * @param {string} address
  */
-const PLAYED = [
-  // Its `[A-z]`, written out: the six characters between Z and a are in it.
-  { host: 'Vimeo', takes: /^.*(vimeo\.com\/)((channels\/[A-Z[\\\]^_`a-z]+\/)|(groups\/[A-Z[\\\]^_`a-z]+\/videos\/))?([0-9]+)/ },
-  { host: 'YouTube', takes: /(?:(?:youtube.com\/(?:attribution_link\?(?:\S+))?(?:v\/|embed\/|watch\/|(?:user\/(?:\S+)\/)?watch(?:\S+)v=))|(?:youtu.be\/|y2u.be\/))([A-Za-z0-9_-]{11})/i },
-  { host: 'Panopto', takes: /^[^/]+:\/\/([^/]+)\/Panopto\/.+\?id=(.+)$/, at: 1 },
-  { host: 'Echo360', takes: /^[^/]+:\/\/(echo360[^/]+)\/media\/([^/]+)\/h5p.*$/i, at: 1 }
-]
+function tubeTakes(address) {
+  if (TUBE_AT_ONCE.test(address)) return true
+  // Where each form was last sought in vain: one that starts in the same run of text is in vain too.
+  const vain = { w: -1, u: -1, a: -1 }
+  TUBE_START.lastIndex = 0
+  for (let found = TUBE_START.exec(address); found; found = TUBE_START.exec(address)) {
+    TUBE_START.lastIndex = found.index + 1
+    const form = /** @type {'w' | 'u' | 'a'} */ (found[1][0].toLowerCase())
+    const from = found.index + found[0].length
+    if (from <= vain[form]) continue
+    SPACE.lastIndex = from
+    const end = SPACE.exec(address)?.index ?? address.length
+    const rest = address.slice(from, end)
+    // `watch\S+v=`, `user/\S+/watch\S+v=`, and after a link's `\S+` either an id's form or `watch\S+v=`.
+    if (form === 'w' ? TUBE_V.test(rest) : form === 'u' ? vAfter(rest, /.\/watch/i, 7) : TUBE_LINKED.test(rest) || vAfter(rest, /.watch/i, 6)) return true
+    vain[form] = end
+  }
+  return false
+}
+
+/**
+ * The server of a Panopto address its handler takes, as `^…\/Panopto\/.+\?id=(.+)$` answers, in one
+ * pass: that pattern's last part is tried from each `?id=` when a line ends before the address does.
+ * @param {string} address
+ */
+function panoptoServer(address) {
+  const starts = PANOPTO_STARTS.exec(address)
+  if (!starts) return undefined
+  const rest = address.slice(starts[0].length)
+  const id = rest.indexOf('?id=', 1)
+  return id >= 1 && id + 4 < rest.length && !/[\n\r\u2028\u2029]/.test(rest) ? starts[1] : undefined
+}
+
+/** A server's name as a browser reads it: no name or password before it, and no root's dot after it. */
+const serverOf = (/** @type {string} */ address, /** @type {string} */ written) =>
+  (URL.canParse(address) ? new URL(address).host : written.toLowerCase()).replace(/\.(?=:\d+$|$)/, '')
 
 /**
  * Who a browser asks for a video H5P.Video plays from a host: `YouTube`, `Vimeo`, or a Panopto or
@@ -147,15 +200,15 @@ export function videoHost(address, anyPage = false) {
     const url = /^https?:\/\//i.test(address) && URL.canParse(address) ? new URL(address) : null
     const hosted = url ? HOSTED.find(({ on }) => on(url)) : undefined
     // YouTube and Vimeo run their own servers alone, and are the two a build asks.
-    return hosted && url ? (hosted.oembed ? hosted.host : `${hosted.host} at ${url.host}`) : undefined
+    return hosted && url ? (hosted.oembed ? hosted.host : `${hosted.host} at ${serverOf(address, url.host)}`) : undefined
   }
-  if (YOUTUBE_SHORT.test(address)) return 'YouTube'
-  for (const { host, takes, at } of PLAYED) {
-    const taken = takes.exec(address)
-    // The server as a browser reads it, with no name or password written before it.
-    if (taken) return at ? `${host} at ${URL.canParse(address) ? new URL(address).host : taken[at].toLowerCase()}` : host
-  }
-  return undefined
+  // In the order H5P.Video tries its handlers, after the short form a build makes a watch address of.
+  if (YOUTUBE_SHORT.test(address) || (!VIMEO_TAKES.test(address) && tubeTakes(address))) return 'YouTube'
+  if (VIMEO_TAKES.test(address)) return 'Vimeo'
+  const panopto = panoptoServer(address)
+  if (panopto !== undefined) return `Panopto at ${serverOf(address, panopto)}`
+  const echo = ECHO_TAKES.exec(address)
+  return echo ? `Echo360 at ${serverOf(address, echo[1])}` : undefined
 }
 
 /** The licences a file's copyright may name, as H5P lists them. */

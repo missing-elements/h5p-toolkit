@@ -705,6 +705,31 @@ describe('the play page', () => {
     }
   })
 
+  it('reads the kept choice as the browser keeps it when an activity starts: one dropped in another tab is asked for again', async () => {
+    const { context, hosts } = await hostsAnswered()
+    const tab = await context.newPage()
+    const other = await context.newPage()
+    const keep = (value: string | null): Promise<void> => other.evaluate((kept) => {
+      const { localStorage } = globalThis as unknown as { localStorage: { setItem: (key: string, value: string) => void, removeItem: (key: string) => void } }
+      if (kept === null) localStorage.removeItem('video-hosts')
+      else localStorage.setItem('video-hosts', kept)
+    }, value)
+    try {
+      await other.goto(`${origin}/h5p/play/#package`)
+      await keep('["YouTube"]')
+      // Opened while the choice is kept, and waiting for a file when it is dropped elsewhere.
+      await tab.goto(`${origin}/h5p/play/#package`)
+      await tab.waitForSelector('main[data-state="asking"]')
+      await keep(null)
+      await tab.setInputFiles('#files', { name: 'film.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['film.h5p']!) })
+      await tab.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      await tab.waitForTimeout(500)
+      expect(hosts).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
   it('offers no choice to keep where the browser gives the page no storage, and asks as before', async () => {
     const { context } = await hostsAnswered()
     // The page alone: the player in its frame keeps what it needs to start.
@@ -1288,6 +1313,36 @@ describe('the build page', () => {
       await page.click('#build')
       await page.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
       expect(hosts.some((address) => address.startsWith('https://www.youtube.com/oembed?'))).toBe(true)
+      await expect.poll(() => hosts.some((address) => address === PLAYER_SCRIPT), { timeout: 30_000 }).toBe(true)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('takes a press on Build for a yes only to what the run before it told: a notice a build has replaced is told again', async () => {
+    const { context, hosts } = await hostsAnswered()
+    const page = await context.newPage()
+    const write = (source: unknown): Promise<void> => page.evaluate((text) => {
+      (globalThis as unknown as { document: { getElementById: (id: string) => { value: string } } }).document.getElementById('source').value = text
+    }, JSON.stringify(source))
+    const notice = `This activity plays video from YouTube. ${BEFORE_HOST} Nothing is asked of it yet: press Build to go on.`
+    try {
+      await page.goto(`${origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify(FILM))}`)
+      await page.waitForSelector('#status[data-state="idle"]', { timeout: 90_000 })
+      expect(await page.textContent('#status')).toBe(notice)
+      // A source with no video is built at a press, and its status takes the notice's place.
+      await write(QUIZ)
+      await page.click('#build')
+      await page.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
+      // The film's source again: the press before this one answered no notice, so this one is told, and asks nobody.
+      await write(FILM)
+      await page.click('#build')
+      await page.waitForSelector('#status[data-state="idle"]', { timeout: 90_000 })
+      expect(await page.textContent('#status')).toBe(notice)
+      await page.waitForTimeout(500)
+      expect(hosts).toEqual([])
+      await page.click('#build')
+      await page.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
       await expect.poll(() => hosts.some((address) => address === PLAYER_SCRIPT), { timeout: 30_000 }).toBe(true)
     } finally {
       await context.close()

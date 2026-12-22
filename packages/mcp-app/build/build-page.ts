@@ -264,6 +264,9 @@ function translationNotes(language: string, translations: Awaited<ReturnType<typ
 /** Builds the source and plays it. `pressed`: by the person's press on Build, not by a link's visit. */
 async function build(pressed = false): Promise<void> {
   const run = ++builds
+  // A press takes up only what the run before it told and left on the page.
+  const told = hostsTold
+  hostsTold = ''
   // A build this one overtakes left the button off and will not turn it on again: a run that ends early must not leave it so.
   buildButton.disabled = false
   showProblems([])
@@ -282,12 +285,12 @@ async function build(pressed = false): Promise<void> {
   // A build asks YouTube or Vimeo whether a video is there, and the player plays one from its host: not before
   // the person, told what the host learns, presses Build, or chose on the play page to always load that host.
   const kept = keptHosts() ?? []
-  for (const host of kept) hostsLet.add(host)
-  const keptHere = videoHosts(parsed.source, frameRead).filter((host) => kept.includes(host))
-  const hosts = videoHosts(parsed.source, frameRead).filter((host) => !hostsLet.has(host))
+  const named = videoHosts(parsed.source, frameRead)
+  const keptHere = named.filter((host) => kept.includes(host))
+  const hosts = named.filter((host) => !hostsLet.has(host) && !kept.includes(host))
   if (hosts.length) {
     const said = beforeHosts(hosts)
-    if (!pressed || hostsTold !== said.named) {
+    if (!pressed || told !== said.named) {
       hostsTold = said.named
       setStatus(`${said.heading}. ${said.learns} Nothing is asked of ${hosts.length > 1 ? 'them' : 'it'} yet: press Build to go on.`, 'idle')
       return

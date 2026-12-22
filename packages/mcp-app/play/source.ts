@@ -261,8 +261,9 @@ export function namedFiles(source: unknown): string[] {
   return [...found]
 }
 
-/** A content type that shows a page in a frame, whose `source` is that frame's address. */
-const FRAMES = /^H5P\.IFrameEmbed(?:\s|$)/
+/** A content type that shows a page in a frame, whose `source` is that frame's address: its name as a build
+ * takes one, spaces around it, and as saved content writes one, its version after a space or a hyphen. */
+const FRAMES = /^\s*H5P\.IFrameEmbed(?:[\s-]|$)/
 
 /**
  * The hosts a source's or a package's videos play from, by name: each file's address H5P.Video plays
