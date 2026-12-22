@@ -1,6 +1,7 @@
 // What the play page does with a source before h5p-author sees it, with no DOM: the source a link
 // carries, the files it names, and a link back (design/mcp.md, *The play page*).
 
+import { videoHost } from '@missing-elements/h5p-author/core'
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { jsonProblem, unfence } from './json-scan'
 import { FOLDER, MOST_FOLDERS } from './libraries'
@@ -258,6 +259,30 @@ export function namedFiles(source: unknown): string[] {
   }
   walk(source)
   return [...found]
+}
+
+/** The video hosts a source, or a package's content, plays from, by name: each text in it that is an
+ * address on one. Walked with no call of its own, for content a file's maker nested deep. */
+export function videoHosts(value: unknown): string[] {
+  const hosts = new Set<string>()
+  const left: unknown[] = [value]
+  while (left.length) {
+    const next = left.pop()
+    if (typeof next === 'string') {
+      const host = videoHost(next.trim())
+      if (host) hosts.add(host)
+    } else if (next && typeof next === 'object') {
+      for (const each of Object.values(next)) left.push(each)
+    }
+  }
+  return [...hosts].sort()
+}
+
+/** What a person is told before anything is asked of those hosts: their names, a heading, and what a host learns. */
+export function beforeHosts(hosts: string[]): { named: string, heading: string, learns: string } {
+  const named = hosts.length > 1 ? `${hosts.slice(0, -1).join(', ')} and ${hosts.at(-1)}` : hosts[0] ?? ''
+  const theirs = hosts.length > 1 ? 'their own sites' : 'its own site'
+  return { named, heading: `This activity plays video from ${named}`, learns: `${named} will see your IP address and may set cookies, as when you watch a video on ${theirs}.` }
 }
 
 /** A path's last part, which is what a file chosen from a computer is called. */

@@ -8,7 +8,7 @@ import { buildPackage } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
 import { markOf, viewOf } from '../lib/changes.mjs'
 import * as verify from '@missing-elements/h5p-verify'
-import type { Browser, Frame } from 'playwright-core'
+import type { Browser, BrowserContext, Frame } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mp4 } from '../../author/tests/helpers/mp4'
 import { exportedAs, packageOf } from '../../author/tests/helpers/repack'
@@ -21,6 +21,9 @@ const META = { language: 'en', license: 'U', authors: [{ name: 'Unknown', role: 
 const QUIZ = { ...META, type: 'H5P.TrueFalse', title: 'Boiling point', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } }
 const PICTURE = { ...META, type: 'H5P.Column', title: 'One picture', params: { content: [{ content: { library: 'H5P.Image', params: { file: { path: 'photo.png' }, alt: 'A dot' } } }] } }
 const VIDEO = { ...META, type: 'H5P.Column', title: 'One clip', params: { content: [{ content: { library: 'H5P.Video', params: { sources: { path: 'clip.mp4' } } } }] } }
+/** A film on YouTube, which its player plays from there. */
+const FILM = { ...META, type: 'H5P.Column', title: 'One film', params: { content: [{ content: { library: 'H5P.Video', params: { sources: { path: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' } } } }] } }
+const BEFORE_HOST = 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.'
 /** A picture of one pixel, which the build reads the size of. */
 /** A question 20 s into a video of 10 s, which only a build with the video in it can find. */
 const LATE = { ...META, type: 'H5P.InteractiveVideo', title: 'A question too late', params: { interactiveVideo: { video: { files: [{ path: 'clip.mp4' }] }, assets: { interactions: [{ duration: { from: 20, to: 30 }, pause: true, label: 'Question', action: { library: 'H5P.TrueFalse', params: { question: '<p>Water boils at 100 °C at sea level.</p>', correct: 'true' } } }] } } } }
@@ -82,6 +85,20 @@ const givingCard = (address: string) => `<!doctype html><iframe src="${address}"
   window.say = (libraries) => document.querySelector('iframe').contentWindow.postMessage({ source: 'h5p-play-host', type: 'libraries', libraries }, '*')
 </script>`
 
+/** Pages whose every request beyond this machine is answered here, never by its host, and listed: a
+ * video's host is asked whether the video is there, and for its player's script. */
+const hostsAnswered = async (): Promise<{ context: BrowserContext, hosts: string[] }> => {
+  const context = await browser.newContext()
+  const hosts: string[] = []
+  await context.route((url) => /^https?:$/.test(url.protocol) && !['127.0.0.1', 'localhost'].includes(url.hostname), (route) => {
+    const address = route.request().url()
+    hosts.push(address)
+    if (address.startsWith('https://www.youtube.com/oembed?')) return route.fulfill({ json: { type: 'video', provider_name: 'YouTube' }, headers: { 'access-control-allow-origin': '*' } })
+    return route.fulfill({ status: 200, contentType: address.endsWith('/iframe_api') ? 'text/javascript' : 'text/plain', body: '' })
+  })
+  return { context, hosts }
+}
+
 beforeAll(async () => {
   command = spawn(process.execPath, [COMMAND, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
   let written = ''
@@ -125,6 +142,9 @@ beforeAll(async () => {
     HELD['nowhere.h5p'] = await exportedAs(HELD['rivers.h5p'], (manifest) => {
       manifest.mainLibrary = 'H5P.Nowhere'
     })
+    // One with a film on YouTube, built with no word from there.
+    await buildPackage(FILM, join(dir, 'film.h5p'), { base: dir, fetch: async () => Response.json({ type: 'video' }) })
+    HELD['film.h5p'] = await readFile(join(dir, 'film.h5p'))
     // One that plays only with the library it carries, and the same without it, which nothing has.
     HELD['own.h5p'] = await packageOf(OWN)
     HELD['lacking.h5p'] = await packageOf(Object.fromEntries(Object.entries(OWN).filter(([name]) => !name.startsWith('H5P.Own-1.0/'))))
@@ -504,6 +524,27 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
     }
   })
 
+  it('asks before a package of the person\'s own plays video from its host, and asks the host nothing before their press', async () => {
+    const { context, hosts } = await hostsAnswered()
+    const tab = await context.newPage()
+    try {
+      await tab.goto(`${origin}/h5p/play/#package`)
+      await tab.waitForSelector('main[data-state="asking"]')
+      await tab.setInputFiles('#files', { name: 'film.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['film.h5p']!) })
+      await tab.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      expect(await tab.textContent('#outside-title')).toBe('This activity plays video from YouTube')
+      expect(await tab.textContent('#outside-text')).toBe(BEFORE_HOST)
+      expect(await tab.isHidden('#player-box')).toBe(true)
+      await tab.waitForTimeout(500)
+      expect(hosts).toEqual([])
+      await tab.click('#outside-load')
+      await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+    } finally {
+      await context.close()
+    }
+  })
+
   it('says a library that neither the file nor the pack has as the file\'s trouble, in a chat\'s reply too, and asks for another', async () => {
     const page = await browser.newPage()
     try {
@@ -622,6 +663,43 @@ describe('the play page', () => {
       expect(await page.isHidden('#feedback')).toBe(true)
     } finally {
       await page.close()
+    }
+  })
+
+  it('asks before a video\'s host is asked anything: the build and the player wait for the press, and a tab that only saves asks no host', async () => {
+    const { context, hosts } = await hostsAnswered()
+    const page = await context.newPage()
+    const tab = await context.newPage()
+    try {
+      await page.goto(link(FILM))
+      await page.waitForSelector('main[data-state="outside"]', { timeout: 90_000 })
+      expect(await page.textContent('#outside-title')).toBe('This activity plays video from YouTube')
+      expect(await page.textContent('#outside-text')).toBe(BEFORE_HOST)
+      expect(await page.textContent('#status')).toBe(`This activity plays video from YouTube. ${BEFORE_HOST} Nothing is loaded from there before you press “Load the video”.`)
+      // Nothing is built, so no host was asked whether the video is there, and no player is drawn.
+      expect(await page.isHidden('#download')).toBe(true)
+      expect(await page.isHidden('#player-box')).toBe(true)
+      await page.waitForTimeout(500)
+      expect(hosts).toEqual([])
+      // On the press the build asks the host, and the player loads the host's own.
+      await page.click('#outside-load')
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      expect(hosts.some((address) => address.startsWith('https://www.youtube.com/oembed?'))).toBe(true)
+      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+      // A tab that only saves builds without the host's word and asks nobody; to play it there, the person is asked.
+      hosts.length = 0
+      await tab.goto(`${cardLink(FILM)}&save=1`)
+      await tab.waitForSelector('main[data-state="saved"]', { timeout: 90_000 })
+      await tab.click('#saved-stay')
+      expect(hosts).toEqual([])
+      await tab.click('#saved-play')
+      await tab.waitForSelector('main[data-state="outside"]')
+      expect(hosts).toEqual([])
+      await tab.click('#outside-load')
+      await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+    } finally {
+      await context.close()
     }
   })
 
@@ -1101,6 +1179,24 @@ describe('the build page', () => {
       expect(await page.textContent('#copy-types')).toContain('H5P.TrueFalse')
     } finally {
       await page.close()
+    }
+  })
+
+  it('tells of a video\'s host before it builds, and asks the host nothing until Build is pressed after that', async () => {
+    const { context, hosts } = await hostsAnswered()
+    const page = await context.newPage()
+    try {
+      await page.goto(`${origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify(FILM))}`)
+      await page.waitForSelector('#status[data-state="idle"]', { timeout: 90_000 })
+      expect(await page.textContent('#status')).toBe(`This activity plays video from YouTube. ${BEFORE_HOST} Nothing is asked of it yet: press Build to go on.`)
+      await page.waitForTimeout(500)
+      expect(hosts).toEqual([])
+      await page.click('#build')
+      await page.waitForSelector('#status[data-state="ready"]', { timeout: 90_000 })
+      expect(hosts.some((address) => address.startsWith('https://www.youtube.com/oembed?'))).toBe(true)
+      await expect.poll(() => hosts.includes('https://www.youtube.com/iframe_api'), { timeout: 30_000 }).toBe(true)
+    } finally {
+      await context.close()
     }
   })
 

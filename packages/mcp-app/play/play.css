@@ -150,7 +150,7 @@ html[data-standalone] .play { padding: 1rem; }
 .play[data-drop] .play-stage { border-color: var(--accent); }
 .play[data-drop] .play-panel { background: var(--tint); }
 
-.play-loader, .play-ask, .play-error, .play-saved, .play-elsewhere, .play-own { display: grid; justify-items: center; gap: 0.75rem; width: 100%; min-width: 0; max-width: 26rem; }
+.play-loader, .play-ask, .play-error, .play-saved, .play-elsewhere, .play-own, .play-outside { display: grid; justify-items: center; gap: 0.75rem; width: 100%; min-width: 0; max-width: 26rem; }
 .play-panel .button { white-space: normal; }
 .play-label, .play-text, .play-note, .play-heading { margin: 0; }
 .play-label { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }

@@ -86,6 +86,12 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   `type=H5P.InteractiveVideo`: nothing else of the activity. Answer 2xx once you have it, with
   `{ "more": "/feedback/more/" }` to have the page link where more can be said, and anything else,
   never a redirect, where you do not.
+- **A video that plays from its host waits for a press.** Where an activity names a video on
+  YouTube, Vimeo, Panopto or Echo360, the play page asks that host nothing, neither whether the
+  video is there nor for its player, until the person presses "Load the video". Before that it
+  names the host and says that the host will see their IP address and may set cookies. The press
+  holds for that page alone. A package of the person's own is looked in the same way, and the
+  build page says it in its status and builds at the next press on Build.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
   opens it with the same source. What the person changes there reaches the chat only in the `.h5p`

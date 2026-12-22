@@ -10,7 +10,7 @@ import { BlobReader, TextWriter, Uint8ArrayWriter, ZipReader } from '@zip.js/zip
 import { pack } from '@missing-elements/h5p-libraries'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { toJSONSchema } from 'zod/mini'
-import { buildPackage, coreApiLine, coreApiOf, describeMedia, lengthLine, librariesIn, mediaLine, missingForInstall, SourceError, sourceSchema } from '../lib/author.mjs'
+import { buildPackage, coreApiLine, coreApiOf, describeMedia, lengthLine, librariesIn, mediaLine, missingForInstall, SourceError, sourceSchema, videoHost } from '../lib/author.mjs'
 import { readSource } from '../lib/build.mjs'
 import { LICENSES } from '../lib/metadata.mjs'
 import { MediaStore } from '../lib/media.mjs'
@@ -1141,6 +1141,21 @@ describe('media', () => {
     await writeFile(join(dir, 'lesson.json'), JSON.stringify(source('lesson.mp4', [text(5, 10)])))
     const { stdout } = await exec(process.execPath, [bin, 'build', '--check', join(dir, 'lesson.json')])
     expect(stdout).toContain('The video lesson.mp4 is 30.03 s long: keep every time within it.')
+  })
+
+  it('names the video host an address is on, its player\'s and its oEmbed\'s too, and none for any other text', () => {
+    expect(videoHost('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('YouTube')
+    expect(videoHost('https://youtu.be/dQw4w9WgXcQ')).toBe('YouTube')
+    // The player a frame embeds, and the address a build asks whether a video is there.
+    expect(videoHost('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')).toBe('YouTube')
+    expect(videoHost('https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ')).toBe('YouTube')
+    expect(videoHost('https://player.vimeo.com/video/76979871')).toBe('Vimeo')
+    expect(videoHost('https://school.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto')
+    expect(videoHost('https://echo360.org/media/1/h5p')).toBe('Echo360')
+    // Another site, a host's name in a sentence, a file, and what is no address.
+    for (const other of ['https://example.org/youtube.com/watch?v=dQw4w9WgXcQ', 'See https://www.youtube.com/watch?v=dQw4w9WgXcQ', '<a href="https://vimeo.com/1">a film</a>', 'clip.mp4', 'youtube.com', '']) {
+      expect(videoHost(other)).toBeUndefined()
+    }
   })
 
   it('says what a source places or times by numbers alone, which only a look at the preview checks (#260)', async () => {

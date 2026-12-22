@@ -1,6 +1,6 @@
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { describe, expect, it } from 'vitest'
-import { fragmentFromSource, sourceFromFragment } from '../play/source'
+import { beforeHosts, fragmentFromSource, sourceFromFragment, videoHosts } from '../play/source'
 
 /**
  * A link's `#source=`, read with no browser: what the play page and the build page take from it,
@@ -64,5 +64,24 @@ describe('a link\'s source', () => {
     await expect(sourceFromFragment(`#source=${over}`)).rejects.toThrow(refused)
     await expect(sourceFromFragment(`#source=${encodeURIComponent(over)}`)).rejects.toThrow(refused)
     await expect(sourceFromFragment(`#source=${base64url(over)}`)).rejects.toThrow(refused)
+  })
+})
+
+describe('the video hosts an activity plays from', () => {
+  it('are named for each text that is an address on one, wherever it is written, once each', () => {
+    const film = { library: 'H5P.Video', params: { sources: [{ path: ' https://www.youtube.com/watch?v=aqz-KE-bpKQ ' }] } }
+    expect(videoHosts({ type: 'H5P.Column', params: { content: [{ content: film }, { content: film }, { content: { library: 'H5P.IFrameEmbed', params: { source: 'https://player.vimeo.com/video/76979871' } } }] } })).toEqual(['Vimeo', 'YouTube'])
+    // A link in a text, a file of the person's own and a picture's address are no video's host.
+    expect(videoHosts({ params: { text: '<p>See <a href="https://youtu.be/aqz-KE-bpKQ">the film</a></p>', file: { path: 'clip.mp4' }, image: { path: 'https://example.org/a.png' }, n: 3, none: null } })).toEqual([])
+    expect(videoHosts(undefined)).toEqual([])
+    // Content nested deeper than a call stack is walked all the same.
+    let deep: unknown = 'https://vimeo.com/76979871'
+    for (let level = 0; level < 20_000; level++) deep = [deep]
+    expect(videoHosts(deep)).toEqual(['Vimeo'])
+  })
+
+  it('are said by name, with what one learns', () => {
+    expect(beforeHosts(['YouTube'])).toEqual({ named: 'YouTube', heading: 'This activity plays video from YouTube', learns: 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.' })
+    expect(beforeHosts(['Panopto', 'Vimeo', 'YouTube'])).toMatchObject({ named: 'Panopto, Vimeo and YouTube', learns: 'Panopto, Vimeo and YouTube will see your IP address and may set cookies, as when you watch a video on their own sites.' })
   })
 })

@@ -75,6 +75,15 @@
           <button type="button" class="button button-large" id="own-open">Open with its own scripts</button>
           <p class="play-note">If you are not sure, close this tab: none of them has run.</p>
         </div>
+        <!-- An activity whose video plays from its host, as YouTube: the host is asked nothing, by the
+            build or by the player, before the person's press. -->
+        <div class="play-outside" id="outside" hidden>
+          <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+          <h1 class="play-heading" id="outside-title"></h1>
+          <p class="play-text" id="outside-text"></p>
+          <button type="button" class="button button-solid button-large" id="outside-load">Load the video</button>
+          <p class="play-note">Nothing is loaded from there before you press.</p>
+        </div>
         <!-- In a tab a link asked to save the package (&save=1): it is saved, and the tab closes itself. -->
         <div class="play-saved" id="saved" hidden>
           <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>

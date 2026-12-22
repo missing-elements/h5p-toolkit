@@ -3,7 +3,7 @@ import { buildPackage, openPack, SourceError } from '@missing-elements/h5p-autho
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { runtime } from '@missing-elements/h5p-runtime'
-import { baseName, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from '../play/source'
+import { baseName, beforeHosts, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
 import { formatSource, jsonProblem, place, type Target, wholeSource } from '../play/json-scan'
 import { forTheChat, linksSource, typesNamed, type TypeFile } from './build-source'
 import type { SourceEditor } from './editor'
@@ -86,6 +86,9 @@ let packageUrl: string | null = null
 let sourceUrl: string | null = null
 /** Counts builds, so that one overtaken by a newer one shows nothing. */
 let builds = 0
+/** The video hosts the person let this page ask, by name, and those it last told them of: a press on Build after that lets them. */
+const hostsLet = new Set<string>()
+let hostsTold = ''
 /** Whether the address carries a source, which it then keeps in step with the source as it changes. */
 let linked = false
 /** The source the address carries, as `compactSource` has it: `''` for none, or none that can be read. */
@@ -256,7 +259,8 @@ function translationNotes(language: string, translations: Awaited<ReturnType<typ
   return notes
 }
 
-async function build(): Promise<void> {
+/** Builds the source and plays it. `pressed`: by the person's press on Build, not by a link's visit. */
+async function build(pressed = false): Promise<void> {
   const run = ++builds
   showProblems([])
   showNotes([])
@@ -270,6 +274,18 @@ async function build(): Promise<void> {
     setStatus('The source cannot be read.', 'error')
     showProblems([parsed.problem])
     return
+  }
+  // A build asks a video's host whether the video is there, and the player plays it from the host:
+  // not before the person, told what the host learns, presses Build.
+  const hosts = videoHosts(parsed.source).filter((host) => !hostsLet.has(host))
+  if (hosts.length) {
+    const said = beforeHosts(hosts)
+    if (!pressed || hostsTold !== said.named) {
+      hostsTold = said.named
+      setStatus(`${said.heading}. ${said.learns} Nothing is asked of ${hosts.length > 1 ? 'them' : 'it'} yet: press Build to go on.`, 'idle')
+      return
+    }
+    for (const host of hosts) hostsLet.add(host)
   }
   const { files } = matchFiles(updateFiles(), [...chosen.values()])
   setStatus('Building…', 'building')
@@ -439,7 +455,7 @@ filesInput.addEventListener('change', () => {
   updateFiles()
 })
 
-buildButton.addEventListener('click', () => void build())
+buildButton.addEventListener('click', () => void build(true))
 
 copyProblems.addEventListener('click', async () => {
   try {

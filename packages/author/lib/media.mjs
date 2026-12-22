@@ -122,6 +122,17 @@ const YOUTUBE_SHORT = /^https?:\/\/(?:[\w-]+\.)*youtube\.com\/(?:shorts|live)\/(
  */
 export const hostedVideo = (address) => YOUTUBE_SHORT.test(address) || HOSTED.some(({ plays }) => plays.test(address))
 
+/**
+ * The video host an http(s) address is on, by its name: YouTube, Vimeo, Panopto or Echo360. What
+ * plays from one is the host's own player, so a page may ask its reader before it asks the host.
+ * @param {string} address
+ * @returns {string | undefined}
+ */
+export function videoHost(address) {
+  const url = /^https?:\/\//i.test(address) && URL.canParse(address) ? new URL(address) : null
+  return url ? HOSTED.find(({ on }) => on(url))?.host : undefined
+}
+
 /** The licences a file's copyright may name, as H5P lists them. */
 const COPYRIGHT_LICENSES = ['U', 'CC BY', 'CC BY-SA', 'CC BY-ND', 'CC BY-NC', 'CC BY-NC-SA', 'CC BY-NC-ND', 'GNU GPL', 'PD', 'C']
 
