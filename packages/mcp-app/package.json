@@ -49,7 +49,7 @@
   "dependencies": {
     "@missing-elements/h5p-author": "workspace:^",
     "@missing-elements/h5p-mcp": "workspace:^",
-    "@modelcontextprotocol/server": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
