@@ -100,6 +100,12 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   storage, nothing is sent anywhere, and activities with that host's video play with no question,
   on the build page too. "Ask me again" under such an activity drops the choice. A browser keeps
   it apart for each chat app, and where it gives the page no storage the tick is not shown.
+- **Download can leave the libraries out.** Under an activity built here a tick, "Without
+  libraries", makes Download save `h5p.json` and `content/` alone: 1 kB in place of 900 kB for a
+  quiz, 2 kB in place of 4.9 MB for a Course Presentation. A site that already has the content
+  type takes that file, as it takes a teacher's upload; a site without it refuses it, so the
+  package with its libraries stays what Download saves until the person ticks. The build page
+  offers the same file as a third link.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
   opens it with the same source. What the person changes there reaches the chat only in the `.h5p`

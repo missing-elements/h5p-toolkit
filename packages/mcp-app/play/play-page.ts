@@ -1,5 +1,5 @@
 import '@missing-elements/h5p-offline-player'
-import { buildPackage, changedPackage, openPack, packageFiles, readPackage, readSaved, SourceError, videoHost } from '@missing-elements/h5p-author/browser'
+import { buildPackage, changedPackage, openPack, packageFiles, readPackage, readSaved, SourceError, videoHost, withoutLibraries } from '@missing-elements/h5p-author/browser'
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { earlier } from '@missing-elements/h5p-libraries/earlier'
@@ -8,7 +8,7 @@ import { MADE_BEFORE, pinned, type Packs } from './libraries'
 import { MARK, applyChanges, checkChanges, findingsOf, markOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
 import { frameRead } from './frame'
 import { keepHosts, keptHosts } from './kept'
-import { baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from './source'
+import { bareName, baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
 // frame. Its rules and the reasons are in design/mcp.md, *The play page*.
@@ -62,6 +62,8 @@ const title = $('title')
 const meta = $('meta')
 const download = $<HTMLAnchorElement>('download')
 const downloadLabel = $('download-label')
+const bareBox = $('bare-box')
+const bareInput = $<HTMLInputElement>('bare')
 const keepBox = $('keep')
 const keepLabel = $('keep-label')
 const keepProgress = $('keep-progress')
@@ -121,8 +123,14 @@ let bringing = false
 let packing = false
 /** Whether the package that plays has its files in it. Files that come after that change nothing. */
 let whole = false
-/** That package, as a file, for a parent that saves it. */
+/** That package, as a file, for a parent that saves it: without its libraries where the person chose so. */
 let kept: File | null = null
+/** The package as built, with its libraries, and the one without them, made once of each. */
+let full: File | null = null
+let bared: { of: File, made: Promise<File> } | null = null
+/** How many of those are being made, while Download takes no press, and the last choice done: a save with no press waits for it. */
+let baring = 0
+let bareDone: Promise<void> = Promise.resolve()
 /** The most bytes the parent saves of a file it is handed, where it saves files itself; null where this page does. */
 let hostSaves: number | null = null
 /** Whether a file was handed to the parent to save, and it has not said how that went. */
@@ -172,6 +180,9 @@ let failedMeanwhile = false
 
 /** Whether the link names no activity but a package of the person's own to open (`#package`), played and handed to the chat to change. */
 const opening = /^#package(?:[=&]|$)/.test(location.hash)
+/** Whether Download saves the package without its libraries: the person's tick, or the word of the link that opened this tab to save. */
+let bare = carried.bare && !opening
+bareInput.checked = bare
 /** That package, once here; its two files as the chat sees them, as text, once read; and why it could not be read. */
 let packaged: File | null = null
 /** What the player was given of it, the file as it came or the changed one: played again with its own scripts, on a press. */
@@ -680,10 +691,10 @@ function saying(text: string, { busy = false } = {}): void {
 }
 
 /** What the package to keep will weigh, about, where the parent said each file's size; `null` where
- * not, or where a file is here and not at an address a tab could fetch. */
+ * not, or where a file is here and not at an address a tab could fetch. Without its libraries, its files alone. */
 function previewSize(): number | null {
   if (previewed.length !== wanted.length) return null
-  let total = previewWeighs
+  let total = bare ? 0 : previewWeighs
   for (const path of previewed) {
     const size = sizeAt.get(shownFrom[path] ?? '')
     if (size === undefined) return null
@@ -693,7 +704,7 @@ function previewSize(): number | null {
 }
 
 /** A link to this page, in a tab of its own, that fetches what the preview plays from its addresses and saves the package. */
-const savingLink = (): string => `${location.origin}${location.pathname}${fragmentWithLinks(ownLink(), Object.fromEntries(links))}`
+const savingLink = (): string => `${location.origin}${location.pathname}${fragmentWithLinks(ownLink(), Object.fromEntries(links), true, bare)}`
 
 /**
  * The way to the package where the parent does not save it and its frame may let this page save
@@ -1048,13 +1059,56 @@ async function openPackage(file: File): Promise<void> {
 /** A package the page made, which Download saves: the link is of its zip, never of the person's own file. */
 function keepChanged({ blob, name }: Made): void {
   whole = true
-  kept = new File([blob], name, { type: 'application/zip' })
   handed = false
-  if (packageUrl) URL.revokeObjectURL(packageUrl)
-  packageUrl = URL.createObjectURL(blob)
-  download.href = packageUrl
-  download.download = name
+  void keepWhole(new File([blob], name, { type: 'application/zip' }))
   download.hidden = false
+}
+
+/** Download's link, and the file a parent is handed: this one, under its name. */
+function linkTo(file: File): void {
+  kept = file
+  if (packageUrl) URL.revokeObjectURL(packageUrl)
+  packageUrl = URL.createObjectURL(file)
+  download.href = packageUrl
+  download.download = file.name
+}
+
+/** The package Download saves from now on, as built: where the tick says so, the one without its libraries takes its place. */
+function keepWhole(file: File): Promise<void> {
+  full = file
+  linkTo(file)
+  return (bareDone = bareOrWhole())
+}
+
+/** The package without its libraries, made once of each package built. */
+function bareOf(file: File): Promise<File> {
+  if (bared?.of !== file) bared = { of: file, made: withoutLibraries(file).then((blob) => new File([blob], bareName(file.name), { type: 'application/zip' })) }
+  return bared.made
+}
+
+/**
+ * What the tick says, done to the package that is here: Download saves the one without its libraries, or the
+ * package as built, and its size is said. One built meanwhile is left to its own call; a preview has its link.
+ */
+async function bareOrWhole(): Promise<void> {
+  const file = full
+  // No package yet, of a preview: Download's link opens a tab that saves it, and says which.
+  if (!file) return void (previewed.length && (download.href = savingLink()))
+  let saved = file
+  if (bare) {
+    baring++
+    try {
+      saved = await bareOf(file)
+    } catch {
+      // Not made, which no package built here was seen to do: the package as built stays, and the tick says so.
+      if (full === file) bareInput.checked = bare = false
+    } finally {
+      baring--
+    }
+  }
+  if (full !== file || (bare ? saved === file : saved !== file) || kept === saved) return
+  linkTo(saved)
+  about(undefined, typeNamed, saved === file ? file.size : `${sized(saved.size)} without libraries`)
 }
 
 /**
@@ -1347,29 +1401,27 @@ async function keep(): Promise<void> {
   if (keeping) preparing(`Building the .h5p with your ${previewedAs()} in it…`, false)
   try {
     const result = await buildPackage(source, { libraries: await openedPack(builtWith ?? packsFor()), files, ...fetchOf(source) })
-    const name = packageName(String(result.manifest.title ?? ''))
-    if (packageUrl) URL.revokeObjectURL(packageUrl)
-    packageUrl = URL.createObjectURL(result.blob)
-    kept = new File([result.blob], name, { type: 'application/zip' })
+    const file = new File([result.blob], packageName(String(result.manifest.title ?? '')), { type: 'application/zip' })
     // Download may have been pressed while this was built.
     const asked = keeping
     previewed = []
     keeping = false
     whole = true
+    about(result.manifest.title, result.builtWith, result.blob.size)
+    toParent({ type: 'built', file, title: result.manifest.title, size: sized(result.blob.size) })
+    // Without its libraries where the tick says so, made before anything is saved.
+    await keepWhole(file)
+    const saved = kept ?? file
     keepBox.hidden = true
-    download.href = packageUrl
-    download.download = name
     download.removeAttribute('aria-disabled')
     downloadLabel.textContent = 'Download .h5p'
-    about(result.manifest.title, result.builtWith, result.blob.size)
-    toParent({ type: 'built', file: kept, title: result.manifest.title, size: sized(result.blob.size) })
     if (!asked) return
     // The download the person asked for: made by a parent that saves files, where it takes this one, or by this page.
-    if (hostSaves !== null && kept.size <= hostSaves) return handOver(kept)
+    if (hostSaves !== null && saved.size <= hostSaves) return handOver(saved)
     download.click()
     // A save the link asked for, with no press: said where it shows, with the way on where the browser saved nothing.
-    if (unasked) saying(`Your .h5p is saved to your downloads, ${sized(result.blob.size)}. You can close this tab. If nothing was saved, press Download.`)
-    else announce(`The .h5p is ready, ${sized(result.blob.size)}: downloading.`)
+    if (unasked) saying(`Your .h5p is saved to your downloads, ${sized(saved.size)}. You can close this tab. If nothing was saved, press Download.`)
+    else announce(`The .h5p is ready, ${sized(saved.size)}: downloading.`)
   } catch (error) {
     // Unasked, nothing is said: the preview plays on, and Download builds from the same files.
     if (!keeping) return
@@ -1408,17 +1460,18 @@ async function play(refused?: SourceError): Promise<void> {
   try {
     const result = await buildPackage(source, { libraries: await openedPack(packs), files: found.files, linked, ...fetchOf(source) })
     if (build !== builds) return
-    const name = packageName(String(result.manifest.title ?? ''))
-    if (packageUrl) URL.revokeObjectURL(packageUrl)
-    const file = new File([result.blob], name, { type: 'application/zip' })
+    const file = new File([result.blob], packageName(String(result.manifest.title ?? '')), { type: 'application/zip' })
     previewed = result.linked
     shownFrom = linked
     previewWeighs = result.blob.size
     download.hidden = false
+    bareBox.hidden = false
     if (previewed.length) {
       // A preview's addresses expire, so Download fetches the bytes first. Its link opens a tab that
       // saves the package; a press here is taken below.
+      if (packageUrl) URL.revokeObjectURL(packageUrl)
       packageUrl = null
+      full = null
       download.href = savingLink()
       download.removeAttribute('download')
       about(result.manifest.title, result.builtWith, `${previewedAs() === 'files' ? 'its files play' : `its ${previewedAs()} plays`} from the chat`)
@@ -1426,15 +1479,15 @@ async function play(refused?: SourceError): Promise<void> {
       whole = true
       // A file still on its way for it is not needed.
       fetchStop?.abort()
-      kept = file
-      packageUrl = URL.createObjectURL(result.blob)
-      download.href = packageUrl
-      download.download = name
       about(result.manifest.title, result.builtWith, result.blob.size)
       toParent({ type: 'built', file, title: result.manifest.title, size: sized(result.blob.size) })
+      // Without its libraries where the tick or the link says so: the player does not wait for that, a tab that only saves does.
+      const made = keepWhole(file)
+      if (savingOnly) await made
+      if (build !== builds) return
     }
     // A tab that only saves has what it came for: no player is drawn.
-    if (savingOnly && whole) return savedHere(file)
+    if (savingOnly && whole) return savedHere(kept ?? file)
     // A tab that was to save, and plays a preview instead: the player asks the host, so the person is asked.
     if (!hostsOk(source, () => void play(refused))) return
     busy('Starting the activity…')
@@ -1505,7 +1558,7 @@ player.addEventListener('ready', () => {
   saveUnasked = false
   unasked = true
   if (previewed.length) fetchToKeep()
-  else download.click()
+  else void bareDone.then(() => download.click())
 })
 player.addEventListener('error', (event) => {
   if (player.state === 'ready') return
@@ -1548,7 +1601,7 @@ ownOpen.addEventListener('click', () => {
 })
 // The package that was saved, played in the tab that was kept open.
 savedPlay.addEventListener('click', () => {
-  const file = kept
+  const file = full ?? kept
   if (!file) return
   savingOnly = false
   const begin = (): void => {
@@ -1585,9 +1638,23 @@ chatAsk.addEventListener('click', askChat)
 hand.addEventListener('click', handSource)
 keepAsk.addEventListener('click', () => report ? askFindings() : askChat())
 rebuild.addEventListener('click', () => void rebuildChanged())
+// The person's tick: Download saves the activity without its libraries, or with them again. A save
+// of the other one, still on its way, is no word on this one.
+bareInput.addEventListener('change', () => {
+  bare = bareInput.checked
+  handed = false
+  const chosen = bare
+  bareDone = bareOrWhole().then(() => {
+    if (bare !== chosen) return
+    const size = kept && full && (kept === full) !== bare ? `, ${sized(kept.size)}` : ''
+    announce(`Download saves the activity ${bare ? 'without' : 'with'} its libraries${size}.`)
+  })
+})
 // Download: of a preview, fetches the files first; of a package, a link, or the package handed to
 // a parent that saves files, where it is within what that parent saves.
 download.addEventListener('click', (event) => {
+  // The one without its libraries is being made, a moment: the press is not taken for the other.
+  if (baring) return event.preventDefault()
   if (previewed.length) {
     event.preventDefault()
     // Heavier than the parent saves: the parent opens a tab of this page at once, which saves it, and

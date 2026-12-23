@@ -635,6 +635,27 @@ and another site's were the same file, so a change to the card's protocol took t
   A browser keeps a framed page's storage apart for each site that frames it, so a yes in one
   chat app is not one in another, nor in a tab: more questions, never fewer. Where a browser
   gives the page no storage, the tick is not shown.
+- **Download may leave the libraries out** (the owner's, 2026-12-23). A package built here
+  carries its libraries, for an administrator's upload to a site that lacks them (*A package
+  installs on an H5P site*, author.md). For anyone else they are weight: as built on that day a
+  True/False is 882 kB with them and 1 kB without, a Question Set 1.3 MB and 2 kB, a Course
+  Presentation 4.9 MB and 2 kB, and WordPress's default upload limit is 2 MB. So under the bar a
+  tick, off until the person sets it: "Without libraries: a much smaller file, for a site that
+  already has this content type". With it Download saves `h5p.json` and `content/` alone, each
+  entry copied as stored and in its order (`withoutLibraries` of the author package, zip.js
+  `appendZip`), under a name that tells the two apart, `…-without-libraries.h5p`, and the size
+  under the title is that file's. It is made of the package that plays, once, when first asked
+  for, and Download takes no press while it is made. Every way a file is saved here saves the
+  one the tick names: the browser's link, a chat that saves files, and a tab that saves, whose
+  link says which (`&bare=1` beside `&save=1`, out of the address once read); a preview's build
+  makes it before anything is saved. The chat is told of the package as built. A site takes the
+  file where it has each library `h5p.json` names at that major.minor, or a newer version of the
+  main one, as it takes a teacher's upload of the whole package, whose library folders its check
+  does not read (author.md, as read in H5P core's source); any other refuses it and names the
+  libraries. Not tried on a site: Docker did not start one on 2026-12-23. Not offered for a
+  package of the person's own, which is saved as it came, with the libraries it had or none.
+  The build page has it as a third link, "Without libraries" with its size. The choice is kept
+  nowhere: a tick is for the download at hand.
 - **A package's own scripts run in a tab alone, on the person's press** (the owner's, 2026-12-21).
   The page plays every package untrusted. One of the person's own that carries a library the pack
   lacks is refused by the player with `missingLibraries.carried`: the file's trouble, not the
