@@ -65,11 +65,11 @@
     "@missing-elements/h5p-offline-player": "workspace:^",
     "@missing-elements/h5p-runtime": "workspace:^",
     "@missing-elements/h5p-verify": "workspace:^",
-    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
     "playwright-core": "^1.66.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
   "engines": {
