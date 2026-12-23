@@ -648,7 +648,9 @@ and another site's were the same file, so a change to the card's protocol took t
   for, and Download takes no press while it is made. Every way a file is saved here saves the
   one the tick names: the browser's link, a chat that saves files, and a tab that saves, whose
   link says which (`&bare=1` beside `&save=1`, out of the address once read); a preview's build
-  makes it before anything is saved. The chat is told of the package as built. A site takes the
+  makes it before anything is saved, and a preview is weighed without its libraries as it is
+  built, manifest and content with the files' sizes, for the choice between a tab and the
+  chat's own save. The chat is told of the package as built. A site takes the
   file where it has each library `h5p.json` names at that major.minor, or a newer version of the
   main one, as it takes a teacher's upload of the whole package, whose library folders its check
   does not read (author.md, as read in H5P core's source); any other refuses it and names the

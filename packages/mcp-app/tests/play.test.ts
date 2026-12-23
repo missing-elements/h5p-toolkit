@@ -956,6 +956,60 @@ describe('the play page', () => {
     }
   })
 
+  it('framed, weighs the one without its libraries by all it will hold, and opens a tab for it only where the chat could not save it', async () => {
+    const page = await browser.newPage()
+    try {
+      const clip = HELD['clip.mp4']!.length
+      type Heard = { type: string, name?: string, size?: number, href?: string }
+      const heard = async () => await page.evaluate('window.heard') as Heard[]
+      const framed = async (max: number) => {
+        chatPage = `<!doctype html><iframe src="${link(VIDEO)}" style="width:800px;height:600px"></iframe><script>
+            window.heard = []
+            addEventListener('message', (event) => {
+              if (event.data?.source !== 'h5p-play') return
+              const { type, state, id, file, href } = event.data
+              window.heard.push({ type, state, name: file?.name, size: file?.size, href })
+              const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
+              if (state === 'ready') { tell({ type: 'saves', max: ${max} }); tell({ type: 'opens' }) }
+              if (type === 'save') tell({ type: 'saved', id, ok: true })
+              // The size comes with the first address alone: with a later one it would be an earlier card's report.
+              const links = { type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4' }, types: { 'clip.mp4': 'video/mp4' } }
+              if (type === 'needs-files') tell({ ...links, sizes: { 'clip.mp4': ${clip} } })
+              if (type === 'needs-bytes') tell(links)
+            })
+          </script>`
+        await page.goto(CHAT)
+        await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+        return page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      }
+      // The chat saves the video's weight and a little: the manifest and the content go over it, so
+      // a tab saves the file, and nothing is fetched here for a save that could not be made.
+      const tight = await framed(clip + 300)
+      await tight.check('#bare')
+      await tight.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "open")')
+      expect((await heard()).find((message) => message.type === 'open')!.href).toMatch(/&save=1&bare=1$/)
+      expect(await tight.textContent('#keep-label')).toMatch(/^This \.h5p is about \d+ kB, more than the chat saves\. A new tab gets your video and saves it there\.$/)
+      expect((await heard()).some((message) => message.type === 'needs-bytes' || message.type === 'built')).toBe(false)
+      // The chat saves more than that, and less than the package with its libraries: a tab for that
+      // one, and with the tick the file is built here and handed to the chat.
+      const roomy = await framed(clip + 50_000)
+      await roomy.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "open")')
+      expect((await heard()).find((message) => message.type === 'open')!.href).toMatch(/&save=1$/)
+      await roomy.check('#bare')
+      await roomy.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "save")', undefined, { timeout: 90_000 })
+      const handed = (await heard()).find((message) => message.type === 'save')!
+      expect(handed.name).toBe('one-clip-without-libraries.h5p')
+      expect(handed.size).toBeGreaterThan(clip + 300)
+      expect(handed.size).toBeLessThan(clip + 50_000)
+      expect((await heard()).filter((message) => message.type === 'open')).toHaveLength(1)
+    } finally {
+      await page.close()
+    }
+  })
+
   it('links the feedback page its host names beside it, and none on another site', async () => {
     for (const [named, linked] of [['/feedback/', `${origin}/feedback/`], ['../feedback/?from=play', `${origin}/feedback/?from=play`], ['https://forms.example/1', null], ['javascript:alert(1)', null], [' ', null], [7, null]] as const) {
       const page = await browser.newPage()

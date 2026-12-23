@@ -154,6 +154,8 @@ let shownFrom: Record<string, string> = {}
 const sizeAt = new Map<string, number>()
 /** What the preview's package weighs without those files: its libraries and its content. */
 let previewWeighs = 0
+/** The same without its libraries: its manifest and its content, as the tick has Download save them. */
+let previewBare = 0
 /** What the link carried beside its source: addresses, and the wish to save with no press. Read once, and taken out of the address bar. */
 const carried = linksFromFragment(location.hash)
 if (carried.rest !== location.hash) history.replaceState(null, '', `${location.pathname}${location.search}${carried.rest}`)
@@ -691,10 +693,10 @@ function saying(text: string, { busy = false } = {}): void {
 }
 
 /** What the package to keep will weigh, about, where the parent said each file's size; `null` where
- * not, or where a file is here and not at an address a tab could fetch. Without its libraries, its files alone. */
+ * not, or where a file is here and not at an address a tab could fetch. Without its libraries where the tick says so. */
 function previewSize(): number | null {
   if (previewed.length !== wanted.length) return null
-  let total = bare ? 0 : previewWeighs
+  let total = bare ? previewBare : previewWeighs
   for (const path of previewed) {
     const size = sizeAt.get(shownFrom[path] ?? '')
     if (size === undefined) return null
@@ -1460,10 +1462,15 @@ async function play(refused?: SourceError): Promise<void> {
   try {
     const result = await buildPackage(source, { libraries: await openedPack(packs), files: found.files, linked, ...fetchOf(source) })
     if (build !== builds) return
+    // A preview is weighed without its libraries too, for what Download saves with the tick: a
+    // moment, before it plays. With them where that fails, so a tab is opened sooner, never later.
+    const light = result.linked.length ? await withoutLibraries(result.blob).then((made) => made.size, () => result.blob.size) : 0
+    if (build !== builds) return
     const file = new File([result.blob], packageName(String(result.manifest.title ?? '')), { type: 'application/zip' })
     previewed = result.linked
     shownFrom = linked
     previewWeighs = result.blob.size
+    previewBare = light
     download.hidden = false
     bareBox.hidden = false
     if (previewed.length) {
