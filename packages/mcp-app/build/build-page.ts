@@ -3,7 +3,9 @@ import { buildPackage, openPack, SourceError } from '@missing-elements/h5p-autho
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { runtime } from '@missing-elements/h5p-runtime'
-import { baseName, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from '../play/source'
+import { frameRead } from '../play/frame'
+import { keptHosts } from '../play/kept'
+import { baseName, beforeHosts, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
 import { formatSource, jsonProblem, place, type Target, wholeSource } from '../play/json-scan'
 import { forTheChat, linksSource, typesNamed, type TypeFile } from './build-source'
 import type { SourceEditor } from './editor'
@@ -86,6 +88,9 @@ let packageUrl: string | null = null
 let sourceUrl: string | null = null
 /** Counts builds, so that one overtaken by a newer one shows nothing. */
 let builds = 0
+/** The video hosts the person let this page ask, by name, and those it last told them of: a press on Build after that lets them. */
+const hostsLet = new Set<string>()
+let hostsTold = ''
 /** Whether the address carries a source, which it then keeps in step with the source as it changes. */
 let linked = false
 /** The source the address carries, as `compactSource` has it: `''` for none, or none that can be read. */
@@ -256,8 +261,14 @@ function translationNotes(language: string, translations: Awaited<ReturnType<typ
   return notes
 }
 
-async function build(): Promise<void> {
+/** Builds the source and plays it. `pressed`: by the person's press on Build, not by a link's visit. */
+async function build(pressed = false): Promise<void> {
   const run = ++builds
+  // A press takes up only what the run before it told and left on the page.
+  const told = hostsTold
+  hostsTold = ''
+  // A build this one overtakes left the button off and will not turn it on again: a run that ends early must not leave it so.
+  buildButton.disabled = false
   showProblems([])
   showNotes([])
   // No source is not a source with a problem: there is nothing for a chat to fix, so nothing to copy.
@@ -270,6 +281,21 @@ async function build(): Promise<void> {
     setStatus('The source cannot be read.', 'error')
     showProblems([parsed.problem])
     return
+  }
+  // A build asks YouTube or Vimeo whether a video is there, and the player plays one from its host: not before
+  // the person, told what the host learns, presses Build, or chose on the play page to always load that host.
+  const kept = keptHosts() ?? []
+  const named = videoHosts(parsed.source, frameRead)
+  const keptHere = named.filter((host) => kept.includes(host))
+  const hosts = named.filter((host) => !hostsLet.has(host) && !kept.includes(host))
+  if (hosts.length) {
+    const said = beforeHosts(hosts)
+    if (!pressed || told !== said.named) {
+      hostsTold = said.named
+      setStatus(`${said.heading}. ${said.learns} Nothing is asked of ${hosts.length > 1 ? 'them' : 'it'} yet: press Build to go on.`, 'idle')
+      return
+    }
+    for (const host of hosts) hostsLet.add(host)
   }
   const { files } = matchFiles(updateFiles(), [...chosen.values()])
   setStatus('Building…', 'building')
@@ -294,7 +320,8 @@ async function build(): Promise<void> {
     downloadSource.href = sourceUrl
     downloadSource.download = sourceName
     downloadSource.textContent = `Download ${sourceName}`
-    showNotes([...result.notes, ...translationNotes(String(result.manifest.language ?? ''), result.translations)])
+    const keptNote = keptHere.length ? [{ path: beforeHosts(keptHere).named, message: `${keptHere.length > 1 ? 'load' : 'loads'} without asking in this browser, as you chose on the play page. “Ask me again” under an activity there changes that.` }] : []
+    showNotes([...result.notes, ...translationNotes(String(result.manifest.language ?? ''), result.translations), ...keptNote])
     const media = result.media.length ? `, ${result.media.length} media file${result.media.length === 1 ? '' : 's'}` : ''
     setStatus(`Built “${title}”: ${String(result.manifest.mainLibrary)}, ${result.libraries.length} libraries${media}, ${sized(result.blob.size)}. Starting it below…`, 'building')
     playStep.hidden = false
@@ -439,7 +466,7 @@ filesInput.addEventListener('change', () => {
   updateFiles()
 })
 
-buildButton.addEventListener('click', () => void build())
+buildButton.addEventListener('click', () => void build(true))
 
 copyProblems.addEventListener('click', async () => {
   try {

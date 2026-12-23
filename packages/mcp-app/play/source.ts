@@ -1,6 +1,7 @@
 // What the play page does with a source before h5p-author sees it, with no DOM: the source a link
 // carries, the files it names, and a link back (design/mcp.md, *The play page*).
 
+import { videoHost } from '@missing-elements/h5p-author/core'
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { jsonProblem, unfence } from './json-scan'
 import { FOLDER, MOST_FOLDERS } from './libraries'
@@ -258,6 +259,56 @@ export function namedFiles(source: unknown): string[] {
   }
   walk(source)
   return [...found]
+}
+
+/** A content type that shows a page in a frame, whose `source` is that frame's address: its name as a build
+ * takes one, spaces around it, and as saved content writes one, its version after a space or a hyphen. */
+const FRAMES = /^\s*H5P\.IFrameEmbed(?:[\s-]|$)/
+
+/**
+ * The hosts a source's or a package's videos play from, by name: each file's address H5P.Video plays
+ * from one and each frame on one, `read` as its type reads it. No call of its own: content nests deep.
+ */
+export function videoHosts(value: unknown, read: (text: string) => string = (text) => text): string[] {
+  const hosts = new Set<string>()
+  const add = (host: string | undefined): void => { if (host) hosts.add(host) }
+  const left: unknown[] = [value]
+  while (left.length) {
+    const next = left.pop()
+    if (!next || typeof next !== 'object') continue
+    const { path, library, type, params } = next as Record<string, unknown>
+    if (typeof path === 'string') add(videoHost(path.trim()))
+    // A source names its own type by `type`, and each part's by `library`, as saved content does.
+    const frames = [library, type].some((name) => typeof name === 'string' && FRAMES.test(name))
+    const framed = frames ? (params as { source?: unknown } | null)?.source : undefined
+    if (typeof framed === 'string') add(videoHost(read(framed).trim(), true))
+    for (const each of Object.values(next)) left.push(each)
+  }
+  return [...hosts].sort()
+}
+
+/** What a person is told of those hosts, by name: before anything is asked of them, and of the choice to always load them. */
+export function beforeHosts(hosts: string[]): { named: string, heading: string, learns: string, always: string, kept: string, asks: string } {
+  const named = hosts.length > 1 ? `${hosts.slice(0, -1).join(', ')} and ${hosts.at(-1)}` : hosts[0] ?? ''
+  const theirs = hosts.length > 1 ? 'their own sites' : 'its own site'
+  return {
+    named,
+    heading: `This activity plays video from ${named}`,
+    learns: `${named} will see your IP address and may set cookies, as when you watch a video on ${theirs}.`,
+    always: `Always load videos from ${named} in this browser`,
+    kept: `Videos from ${named} load without asking in this browser.`,
+    asks: `You will be asked before the next video from ${named} loads.`
+  }
+}
+
+/** The hosts a browser kept as always loaded, from what it stored: names alone, and none from anything else. */
+export function hostsKept(stored: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(stored ?? '[]')
+    return Array.isArray(list) ? [...new Set(list.filter((each): each is string => typeof each === 'string' && each !== '' && each.length <= 300))].slice(0, 100) : []
+  } catch {
+    return []
+  }
 }
 
 /** A path's last part, which is what a file chosen from a computer is called. */

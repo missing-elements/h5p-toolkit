@@ -1,6 +1,6 @@
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { describe, expect, it } from 'vitest'
-import { fragmentFromSource, sourceFromFragment } from '../play/source'
+import { beforeHosts, fragmentFromSource, hostsKept, sourceFromFragment, videoHosts } from '../play/source'
 
 /**
  * A link's `#source=`, read with no browser: what the play page and the build page take from it,
@@ -64,5 +64,71 @@ describe('a link\'s source', () => {
     await expect(sourceFromFragment(`#source=${over}`)).rejects.toThrow(refused)
     await expect(sourceFromFragment(`#source=${encodeURIComponent(over)}`)).rejects.toThrow(refused)
     await expect(sourceFromFragment(`#source=${base64url(over)}`)).rejects.toThrow(refused)
+  })
+})
+
+describe('the video hosts an activity plays from', () => {
+  it('are named for each file\'s address H5P.Video plays from one and each frame on one, once each', () => {
+    const film = { library: 'H5P.Video', params: { sources: [{ path: ' https://www.youtube.com/watch?v=aqz-KE-bpKQ ' }] } }
+    const frame = { library: 'H5P.IFrameEmbed 1.0', params: { source: 'https://player.vimeo.com/video/76979871' } }
+    expect(videoHosts({ type: 'H5P.Column', params: { content: [{ content: film }, { content: film }, { content: frame }] } })).toEqual(['Vimeo', 'YouTube'])
+    // An address a package saved elsewhere may hold, which the player takes too, and a school's own server.
+    expect(videoHosts({ sources: [{ path: 'https://y2u.be/aqz-KE-bpKQ' }], more: { path: 'https://video.school.example/Panopto/Pages/Viewer.aspx?id=1' } })).toEqual(['Panopto at video.school.example', 'YouTube'])
+    // A type that is itself a frame: a source's by `type`, a package's as its main library with its content.
+    expect(videoHosts({ type: 'H5P.IFrameEmbed', params: { source: 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ' } })).toEqual(['YouTube'])
+    // A type's name as a build takes it, spaces around it, and as saved content may write its version, after a hyphen.
+    for (const name of [' H5P.IFrameEmbed', 'H5P.IFrameEmbed ', 'H5P.IFrameEmbed-1.0']) {
+      expect(videoHosts({ type: name, params: { source: 'https://www.youtube.com/embed/aqz-KE-bpKQ' } })).toEqual(['YouTube'])
+      expect(videoHosts({ library: name, params: { source: 'https://www.youtube.com./embed/aqz-KE-bpKQ' } })).toEqual(['YouTube'])
+    }
+    expect(videoHosts({ type: 'H5P.IFrameEmbedded', params: { source: 'https://www.youtube.com/embed/aqz-KE-bpKQ' } })).toEqual([])
+    // What loads nothing from a host: a link, a text, a copyright's source, a page of a host that is no video, a file.
+    expect(videoHosts({ params: {
+      link: { library: 'H5P.Link 1.3', params: { linkWidget: { protocol: 'https://', url: 'https://www.youtube.com/@channel' } } },
+      text: '<p>See <a href="https://youtu.be/aqz-KE-bpKQ">the film</a></p>',
+      image: { path: 'photo.png', copyright: { source: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' } },
+      list: { path: 'https://www.youtube.com/playlist?list=PL1' },
+      file: { path: 'clip.mp4' },
+      frame: { library: 'H5P.IFrameEmbed 1.0', params: { source: 'https://example.org/page' } },
+      n: 3,
+      none: null
+    } })).toEqual([])
+    expect(videoHosts(undefined)).toEqual([])
+    // Content nested deeper than a call stack is walked all the same.
+    let deep: unknown = { path: 'https://vimeo.com/76979871' }
+    for (let level = 0; level < 20_000; level++) deep = [deep]
+    expect(videoHosts(deep)).toEqual(['Vimeo'])
+  })
+
+  it('read a frame\'s address as its content type does, character references decoded', () => {
+    const hidden = { library: 'H5P.IFrameEmbed 1.0', params: { source: 'https://www.youtu&#98;e.com/embed/aqz-KE-bpKQ' } }
+    expect(videoHosts(hidden)).toEqual([])
+    expect(videoHosts(hidden, (text) => text.replaceAll('&#98;', 'b'))).toEqual(['YouTube'])
+  })
+
+  it('are said by name, with what one learns and the words of the choice to always load them', () => {
+    expect(beforeHosts(['YouTube'])).toEqual({
+      named: 'YouTube',
+      heading: 'This activity plays video from YouTube',
+      learns: 'YouTube will see your IP address and may set cookies, as when you watch a video on its own site.',
+      always: 'Always load videos from YouTube in this browser',
+      kept: 'Videos from YouTube load without asking in this browser.',
+      asks: 'You will be asked before the next video from YouTube loads.'
+    })
+    expect(beforeHosts(['Panopto at video.school.example', 'Vimeo', 'YouTube'])).toEqual({
+      named: 'Panopto at video.school.example, Vimeo and YouTube',
+      heading: 'This activity plays video from Panopto at video.school.example, Vimeo and YouTube',
+      learns: 'Panopto at video.school.example, Vimeo and YouTube will see your IP address and may set cookies, as when you watch a video on their own sites.',
+      always: 'Always load videos from Panopto at video.school.example, Vimeo and YouTube in this browser',
+      kept: 'Videos from Panopto at video.school.example, Vimeo and YouTube load without asking in this browser.',
+      asks: 'You will be asked before the next video from Panopto at video.school.example, Vimeo and YouTube loads.'
+    })
+  })
+
+  it('are read from what a browser kept as names alone, once each, and as none from anything else', () => {
+    expect(hostsKept('["YouTube","Vimeo","YouTube"]')).toEqual(['YouTube', 'Vimeo'])
+    expect(hostsKept(JSON.stringify(['YouTube', 3, null, '', { host: 'Vimeo' }, 'x'.repeat(301)]))).toEqual(['YouTube'])
+    for (const other of [null, '', 'YouTube', '{"YouTube":true}', '"YouTube"', '[']) expect(hostsKept(other)).toEqual([])
+    expect(hostsKept(JSON.stringify(Array.from({ length: 150 }, (_, at) => `Panopto at ${at}.example`)))).toHaveLength(100)
   })
 })

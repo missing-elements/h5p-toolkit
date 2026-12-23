@@ -46,7 +46,7 @@ of its own code, which is what could read them.
 | Library bundle | The `.h5p` URL in `libraries` | A package without its own libraries, once per bundle |
 | MathJax | `cdn.jsdelivr.net` or `cdnjs.cloudflare.com` | Only a package played `trusted` that carries an old `H5P.MathDisplay` loading MathJax from a CDN. The pack's MathDisplay renders from its own folder, and sends nothing |
 | Web fonts | `ajax.googleapis.com`, `fonts.googleapis.com`, `fonts.gstatic.com` (Google) | Only content types that load Google Fonts. Google's WebFont loader, on `ajax.googleapis.com`, loads only for a package played `trusted` |
-| Video players | YouTube, Vimeo, Panopto, Echo360 | Only content that embeds them. These set their own cookies |
+| Video players | YouTube, Vimeo, Panopto, Echo360 | Only content that embeds them, as it starts. These set their own cookies. A page that wants a press first asks before it gives the player the package, as h5p-mcp-app's play page does (`videoHost`, h5p-author). That page keeps a reader's yes only where they tick "Always load": the hosts' names, in `localStorage` under `video-hosts`, until they press "Ask me again" |
 | Timeline media | `*.wikipedia.org`, `vimeo.com`, `soundcloud.com`, `api.flickr.com` | Only Timeline content with a slide that names media from them |
 | Speech recognition | The browser's own service (Google, in Chrome) | Only content types that use speech input |
 

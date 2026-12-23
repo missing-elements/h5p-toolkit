@@ -32,6 +32,7 @@ try {
 | `publicFetch` | A `fetch` that refuses an address on a local network, redirects included |
 | `inside(path, folders)` | Whether a path, links followed, is in one of the folders: the check `within` applies |
 | `coreApiLine(coreApi)`, `lengthLine(length)`, `mediaLine(facts)` | One line each, as the command line says them |
+| `videoHost(address, anyPage)` | Who a reader's browser asks for a video at an address H5P.Video plays from a host: `YouTube` or `Vimeo`, or a Panopto or Echo360 server by its name, as `Panopto at video.school.example`. `undefined` for any other address. With `anyPage`, for a frame's address or a request's: any page on such a host. For a page that asks its reader before anything is asked of the host |
 | `missingForInstall(libraries)` | What a site with no library installed would refuse a package for, from its `library.json` files |
 | `contentTypes(pack)`, `bundleLibraries(pack, type)` | The pack's content types, and a bundle's parts |
 

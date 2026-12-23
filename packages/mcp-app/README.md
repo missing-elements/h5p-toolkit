@@ -86,6 +86,20 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   `type=H5P.InteractiveVideo`: nothing else of the activity. Answer 2xx once you have it, with
   `{ "more": "/feedback/more/" }` to have the page link where more can be said, and anything else,
   never a redirect, where you do not.
+- **A video that plays from its host waits for a press.** Where an activity plays a video from
+  YouTube, Vimeo, Panopto or Echo360, or frames a page of one, the play page asks that host
+  nothing, neither whether the video is there nor for its player, until the person presses "Load
+  the video". Before that it names the host, a school's own Panopto or Echo360 server by its
+  name, and says that the host will see their IP address and may set cookies. The press holds for
+  that page alone. A package of the person's own is looked in the same way, and the build page
+  says it in its status and builds at the next press on Build. A tab opened only to save the
+  file (`&save=1`) plays nothing: it builds and saves with no question, and asks no host. Asked
+  to play the file there after, it asks first.
+- **The press can be kept.** The question has a tick, "Always load videos from YouTube in this
+  browser", off until the person sets it. With it the browser keeps the host's name in its local
+  storage, nothing is sent anywhere, and activities with that host's video play with no question,
+  on the build page too. "Ask me again" under such an activity drops the choice. A browser keeps
+  it apart for each chat app, and where it gives the page no storage the tick is not shown.
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
   opens it with the same source. What the person changes there reaches the chat only in the `.h5p`

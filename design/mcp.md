@@ -595,6 +595,46 @@ and another site's were the same file, so a change to the card's protocol took t
   already, another browser** (#116): blocked third-party storage, WebKit framed by another site, a sandbox with no
   origin, plain http, an app's built-in browser. Not a player without the worker: some activities
   would play in part (the owner, 2026-11-25).
+- **A video's host is asked nothing before the person's press** (the owner's, 2026-12-22). An
+  activity whose video plays from YouTube, Vimeo, Panopto or Echo360 has the browser ask that
+  host: H5P.Video loads the host's own player as the activity starts, and before it a build asks
+  YouTube's or Vimeo's oEmbed whether the video is there (Panopto and Echo360 have none, and a
+  package of the person's own is not built). Measured on the live page on 2026-12-22, a YouTube
+  video had the browser ask YouTube, DoubleClick and other Google hosts, and take five of
+  YouTube's cookies, as the page loaded, with no press: what a privacy check of the app found
+  first. So the page looks in the source, or in the content of a package of the person's own,
+  for what loads from such a host: a file's address (`path`) that H5P.Video's handlers take, by
+  their own patterns, `y2u.be` among them (YouTube's and Panopto's answered in one pass: the
+  patterns themselves take half a minute on 20,000 characters), and the address of a frame (H5P.IFrameEmbed's
+  `source`, its character references decoded as that type decodes them, `frameRead`) on one (`videoHost`,
+  h5p-author). A link, a text, a copyright's source and a page of a host that is no video load
+  nothing and ask nothing. Where it finds one it builds nothing and starts no player: it names
+  the host, says what the host learns, and goes on at the press on "Load the video" (state
+  `outside`). YouTube and Vimeo are named so; a Panopto or Echo360 server, which a school may
+  run itself, by its own name ("Panopto at video.school.example"), and the press is for that
+  server. The press holds for that page and the hosts it named, and is kept nowhere: the next
+  card asks again. A tab that only saves plays nothing, so it asks nobody: its build is refused
+  each request to a host not let (`pastHosts`) and goes on without the host's word; asked to play
+  there after, it asks. The build page says the same in its status, and builds at the press on
+  Build after it. An address the player takes and a build does not, as `y2u.be`, is asked for
+  first and refused by the build after. Not asked for: a picture, a recording or a video file at
+  a web address, a frame a package embeds from a site that is no video host, and a package the
+  page cannot read (cubic's and CodeRabbit's, on #481).
+- **The press on "Load the video" may be kept, in the browser alone** (the owner's, 2026-12-22).
+  Asked on every card, and again at each visit of a chat, a chat with several films is a row of
+  questions. So the question has a tick, off until the person sets it: "Always load videos from
+  YouTube in this browser". With it the page keeps the hosts' names in `localStorage`
+  (`video-hosts`, a list of names and nothing else: `kept.ts`), reads them at each activity, and
+  plays with no question. What is kept is read as it is each time and never added to what the
+  page itself was let, so a choice dropped in another tab is asked for again in this one. Under the activity it then says so, with "Ask me again", which drops
+  those hosts for the next card and the next visit; the video that plays plays on. The build page
+  reads the same list, builds at once and notes the choice. Not kept in the activity's address:
+  a card writes that address anew from the source at each drawing, so nothing the page adds to it
+  lasts; the source is the model's, written before the person saw anything; and an address that
+  does last, a tab's or a copied link's, would carry one person's yes to everyone it is given to.
+  A browser keeps a framed page's storage apart for each site that frames it, so a yes in one
+  chat app is not one in another, nor in a tab: more questions, never fewer. Where a browser
+  gives the page no storage, the tick is not shown.
 - **A package's own scripts run in a tab alone, on the person's press** (the owner's, 2026-12-21).
   The page plays every package untrusted. One of the person's own that carries a library the pack
   lacks is refused by the player with `missingLibraries.carried`: the file's trouble, not the

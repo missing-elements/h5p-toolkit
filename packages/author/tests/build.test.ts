@@ -10,7 +10,7 @@ import { BlobReader, TextWriter, Uint8ArrayWriter, ZipReader } from '@zip.js/zip
 import { pack } from '@missing-elements/h5p-libraries'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { toJSONSchema } from 'zod/mini'
-import { buildPackage, coreApiLine, coreApiOf, describeMedia, lengthLine, librariesIn, mediaLine, missingForInstall, SourceError, sourceSchema } from '../lib/author.mjs'
+import { buildPackage, coreApiLine, coreApiOf, describeMedia, lengthLine, librariesIn, mediaLine, missingForInstall, SourceError, sourceSchema, videoHost } from '../lib/author.mjs'
 import { readSource } from '../lib/build.mjs'
 import { LICENSES } from '../lib/metadata.mjs'
 import { MediaStore } from '../lib/media.mjs'
@@ -1141,6 +1141,82 @@ describe('media', () => {
     await writeFile(join(dir, 'lesson.json'), JSON.stringify(source('lesson.mp4', [text(5, 10)])))
     const { stdout } = await exec(process.execPath, [bin, 'build', '--check', join(dir, 'lesson.json')])
     expect(stdout).toContain('The video lesson.mp4 is 30.03 s long: keep every time within it.')
+  })
+
+  it('names who a video\'s address has a browser ask, as H5P.Video\'s own handlers take it, and none for any other', () => {
+    // What a source writes, and what a package saved elsewhere may: every address a handler takes.
+    for (const tube of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ', 'https://y2u.be/dQw4w9WgXcQ', 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'https://www.youtube.com/shorts/dQw4w9WgXcQ']) {
+      expect(videoHost(tube)).toBe('YouTube')
+    }
+    expect(videoHost('https://vimeo.com/channels/staffpicks/76979871')).toBe('Vimeo')
+    // Its pattern's `[A-z]` takes an underscore in a channel's name, and no digit.
+    expect(videoHost('https://vimeo.com/channels/staff_picks/76979871')).toBe('Vimeo')
+    expect(videoHost('https://vimeo.com/channels/staff2/x')).toBeUndefined()
+    // A Panopto or an Echo360 server may be a school's own: named by where it is.
+    expect(videoHost('https://Video.School.example/Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto at video.school.example')
+    expect(videoHost('https://echo360.org.uk/media/1/h5p')).toBe('Echo360 at echo360.org.uk')
+    // Named as a browser reads it: what is written before an @ is no server.
+    expect(videoHost('https://panopto.com@Other.example:8443/Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto at other.example:8443')
+    // A page of a host that is no video, which no handler plays, a file, and what is no address.
+    for (const other of ['https://www.youtube.com/playlist?list=PL1', 'https://www.youtube.com/@channel', 'https://vimeo.com/about', 'https://school.example/Panopto/Pages/Home.aspx', 'clip.mp4', '']) {
+      expect(videoHost(other)).toBeUndefined()
+    }
+    // A frame's address, or a request's: any page on a host, its player's and its oEmbed's too.
+    expect(videoHost('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', true)).toBe('YouTube')
+    expect(videoHost('https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ', true)).toBe('YouTube')
+    expect(videoHost('https://player.vimeo.com/video/76979871', true)).toBe('Vimeo')
+    expect(videoHost('https://school.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=1', true)).toBe('Panopto at school.cloud.panopto.eu')
+    for (const other of ['https://example.org/youtube.com/watch?v=dQw4w9WgXcQ', 'See https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'youtube.com', '']) {
+      expect(videoHost(other, true)).toBeUndefined()
+    }
+  })
+
+  it('names a frame\'s host written with its root\'s dot after it, and a server without that dot', () => {
+    expect(videoHost('https://www.youtube.com./embed/dQw4w9WgXcQ', true)).toBe('YouTube')
+    expect(videoHost('https://player.vimeo.com./video/76979871', true)).toBe('Vimeo')
+    expect(videoHost('https://school.cloud.panopto.eu.:8443/Panopto/Pages/Embed.aspx?id=1', true)).toBe('Panopto at school.cloud.panopto.eu:8443')
+    expect(videoHost('https://video.school.example./Panopto/Pages/Viewer.aspx?id=1')).toBe('Panopto at video.school.example')
+    expect(videoHost('https://www.youtube.com.evil.example/embed/dQw4w9WgXcQ', true)).toBeUndefined()
+  })
+
+  it('takes for YouTube and for Panopto what H5P.Video\'s own patterns take, and answers a long address at once', () => {
+    // The handlers' patterns as their scripts write them, which answer a long address in seconds, not at all.
+    const tube = /(?:(?:youtube.com\/(?:attribution_link\?(?:\S+))?(?:v\/|embed\/|watch\/|(?:user\/(?:\S+)\/)?watch(?:\S+)v=))|(?:youtu.be\/|y2u.be\/))([A-Za-z0-9_-]{11})/i
+    const panopto = /^[^/]+:\/\/([^/]+)\/Panopto\/.+\?id=(.+)$/
+    // A row of numbers that is the same at each run.
+    let seed = 20261222
+    const next = (below: number): number => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+      return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * below)
+    }
+    const made = (parts: string[]): string => Array.from({ length: 1 + next(9) }, () => parts[next(parts.length)]).join('')
+    const id = 'dQw4w9WgXcQ'
+    const tubeParts = ['youtube.com/', 'YouTube.com/', 'youtube com/', 'youtu.be/', 'y2u.be/', 'attribution_link?', 'user/', 'watch', '/watch', 'Watch', 'v=', 'V=', 'v/', 'embed/', 'watch/', id, id.slice(1), 'a', '/', '?', '&', ' ', '\n', '\t', 'x=1']
+    const panoptoParts = ['https://', 'http:', '//', '/', 'h.example', 'Panopto/', '/Panopto/', '/panopto/', '?id=', 'id=', '?', 'x', '1', '\n', '\r', String.fromCharCode(0x2028), ' ', ':']
+    const taken = { tube: 0, panopto: 0 }
+    for (let at = 0; at < 30_000; at++) {
+      const address = made(tubeParts)
+      const takes = tube.test(address)
+      if (takes) taken.tube++
+      expect(videoHost(address) === 'YouTube', JSON.stringify(address)).toBe(takes)
+    }
+    for (let at = 0; at < 30_000; at++) {
+      // Half of them start as a Panopto address does, so that both answers are met.
+      const address = (next(2) ? 'https://h.example/Panopto/' : '') + made(panoptoParts)
+      const takes = panopto.test(address)
+      if (takes) taken.panopto++
+      expect(videoHost(address)?.startsWith('Panopto at ') ?? false, JSON.stringify(address)).toBe(takes)
+    }
+    // Both answers were met often: the row is no row of one kind.
+    expect(taken.tube).toBeGreaterThan(1_000)
+    expect(taken.panopto).toBeGreaterThan(300)
+    const from = performance.now()
+    expect(videoHost(`youtube.com/attribution_link?${'user/a/watch'.repeat(20_000)}`)).toBeUndefined()
+    expect(videoHost('youtube.com/attribution_link?user/a/watch'.repeat(6_000))).toBeUndefined()
+    expect(videoHost(`https://h.example/Panopto/${'x?id=1'.repeat(40_000)}\n`)).toBeUndefined()
+    expect(performance.now() - from).toBeLessThan(2_000)
   })
 
   it('says what a source places or times by numbers alone, which only a look at the preview checks (#260)', async () => {

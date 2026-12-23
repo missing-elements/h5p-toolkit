@@ -1,12 +1,14 @@
 import '@missing-elements/h5p-offline-player'
-import { buildPackage, changedPackage, openPack, packageFiles, readPackage, readSaved, SourceError } from '@missing-elements/h5p-author/browser'
+import { buildPackage, changedPackage, openPack, packageFiles, readPackage, readSaved, SourceError, videoHost } from '@missing-elements/h5p-author/browser'
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { earlier } from '@missing-elements/h5p-libraries/earlier'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { MADE_BEFORE, pinned, type Packs } from './libraries'
 import { MARK, applyChanges, checkChanges, findingsOf, markOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
-import { baseName, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, type Problem } from './source'
+import { frameRead } from './frame'
+import { keepHosts, keptHosts } from './kept'
+import { baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
 // frame. Its rules and the reasons are in design/mcp.md, *The play page*.
@@ -40,6 +42,16 @@ const elsewhereCopy = $<HTMLButtonElement>('elsewhere-copy')
 const ownBox = $('own')
 const ownText = $('own-text')
 const ownOpen = $<HTMLButtonElement>('own-open')
+const outsideBox = $('outside')
+const outsideTitle = $('outside-title')
+const outsideText = $('outside-text')
+const outsideLoad = $<HTMLButtonElement>('outside-load')
+const outsideAlwaysBox = $('outside-always-box')
+const outsideAlways = $<HTMLInputElement>('outside-always')
+const outsideAlwaysText = $('outside-always-text')
+const keptBox = $('kept')
+const keptText = $('kept-text')
+const keptAsk = $<HTMLButtonElement>('kept-ask')
 const errorTitle = $('error-title')
 const errorText = $('error-text')
 const fix = $<HTMLAnchorElement>('fix')
@@ -71,7 +83,7 @@ player.runtime = runtime
 // from the folders earlier packs had, where the card was made with one (`packsFor`).
 player.pack = pack
 
-type State = 'building' | 'fetching' | 'asking' | 'ready' | 'error' | 'elsewhere' | 'saved' | 'own'
+type State = 'building' | 'fetching' | 'asking' | 'ready' | 'error' | 'elsewhere' | 'saved' | 'own' | 'outside'
 type Opened = Awaited<ReturnType<typeof openPack>>
 /** Each pack, opened at the first build with it and kept for the next, which a file chosen later starts. */
 const opened = new Map<Packs['install'], Promise<Opened>>()
@@ -200,6 +212,15 @@ let readTold: boolean | null = null
 let handing = 0
 /** The most characters of a source one message to the chat carries: no chat was seen to take more (not probed). */
 const HANDED_MOST = 60_000
+/** The video hosts the person let this page ask by a press here, by name: none before it. */
+const hostsLet = new Set<string>()
+/** Whether a host may be asked now: let here, or kept as always loaded, read as the browser keeps it now. */
+const isLet = (host: string): boolean => hostsLet.has(host) || (keptHosts() ?? []).includes(host)
+/** The hosts of the activity now here that the browser keeps as always loaded, which "Ask me again" drops. */
+let keptHere: string[] = []
+/** The hosts of the activity now here, as the loader names them once they are let; what goes on at the press. */
+let videoFrom = ''
+let onLet: (() => void) | null = null
 
 const framed = window.parent !== window
 if (!framed) document.documentElement.dataset.standalone = ''
@@ -234,6 +255,7 @@ function show(state: State, text: string): void {
   elsewhereBox.hidden = state !== 'elsewhere'
   savedBox.hidden = state !== 'saved'
   ownBox.hidden = state !== 'own'
+  outsideBox.hidden = state !== 'outside'
   // The way to the build page is the problem's own button where it has one.
   edit.hidden = opening || (state === 'error' && !fix.hidden)
   if (status.textContent !== text) status.textContent = text
@@ -246,9 +268,55 @@ function busy(text: string): void {
   label.textContent = text
   progress.hidden = true
   instead.hidden = true
-  note.textContent = 'Nothing is sent to a server.'
+  note.textContent = videoFrom ? `Its video comes from ${videoFrom}.` : 'Nothing is sent to a server.'
   show('building', text)
 }
+
+/**
+ * Whether the video hosts of an activity may be asked: one that names none, or whose every host the
+ * person let. Else the person is told what a host learns, and `then` goes on at their press.
+ */
+function hostsOk(from: unknown, then: () => void): boolean {
+  const hosts = videoHosts(from, frameRead)
+  const said = beforeHosts(hosts)
+  if (hosts.every(isLet)) {
+    videoFrom = said.named
+    sayKept(hosts)
+    return true
+  }
+  outsideTitle.textContent = said.heading
+  outsideText.textContent = said.learns
+  outsideLoad.disabled = false
+  outsideAlwaysBox.hidden = keptHosts() === null
+  outsideAlways.checked = false
+  outsideAlwaysText.textContent = said.always
+  onLet = () => {
+    for (const host of hosts) hostsLet.add(host)
+    if (outsideAlways.checked) keepHosts([...(keptHosts() ?? []), ...hosts])
+    videoFrom = said.named
+    sayKept(hosts)
+    then()
+  }
+  show('outside', `${said.heading}. ${said.learns} Nothing is loaded from there before you press “Load the video”.`)
+  return false
+}
+
+/** Under the bar: which of an activity's hosts the browser keeps as always loaded, with the way back. */
+function sayKept(hosts: string[]): void {
+  const kept = keptHosts() ?? []
+  keptHere = hosts.filter((host) => kept.includes(host))
+  keptBox.hidden = keptHere.length === 0
+  keptText.textContent = keptHere.length ? beforeHosts(keptHere).kept : ''
+  keptAsk.hidden = false
+}
+
+/** A build's fetch while a host its source names is not let: that host is not asked, and the build goes on without its word. */
+const pastHosts: typeof fetch = (input, init) => {
+  const host = videoHost(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, true)
+  return host && !isLet(host) ? Promise.reject(new TypeError(`${host} is not asked before the person lets it`)) : fetch(input, init)
+}
+/** What a build of a source fetches with: its own way, but while a host the source names is not let. */
+const fetchOf = (from: unknown): { fetch?: typeof fetch } => (videoHosts(from, frameRead).every(isLet) ? {} : { fetch: pastHosts })
 
 /** A problem, in a heading and a line, with the build page to fix it in where that helps, and
  * the chat to ask where the problems are the source's and the parent passes them on. */
@@ -943,12 +1011,17 @@ async function openPackage(file: File): Promise<void> {
   }
   playing = changed ? new File([changed], file.name, { type: 'application/zip' }) : file
   if (changes.length && !saved) changesLost = `The card could not read the file's h5p.json and content.json, so no change was applied: ${unread}`
-  playerBox.hidden = false
-  player.pack = pack
-  // Each file begins untrusted, whatever the one before it was let: its own scripts wait for its own press.
-  player.trusted = false
-  player.removeAttribute('libraries')
-  player.file = playing
+  const begin = (): void => {
+    playerBox.hidden = false
+    player.pack = pack
+    // Each file begins untrusted, whatever the one before it was let: its own scripts wait for its own press.
+    player.trusted = false
+    player.removeAttribute('libraries')
+    player.file = playing
+  }
+  // The content as it plays, changed or not, is looked in for a video's host: one that could not be read is not.
+  const plays = applied?.saved ?? saved
+  if (hostsOk(plays && { library: plays.manifest.mainLibrary, params: plays.content }, () => (busy('Starting the activity…'), begin()))) begin()
   if (saved) {
     const now = applied?.saved ?? saved
     about(now.manifest.title, now.manifest.mainLibrary, playing.size)
@@ -1083,7 +1156,7 @@ async function rebuildChanged(): Promise<void> {
     const libraries = await openedPack(CURRENT)
     const own = new File([changedFile.blob], changedFile.name, { type: 'application/zip' })
     const read = await readPackage(own, { libraries })
-    const result = await buildPackage(read.source, { libraries, files: await packageFiles(own, read.files) })
+    const result = await buildPackage(read.source, { libraries, files: await packageFiles(own, read.files), ...fetchOf(read.source) })
     rebuiltFile = { blob: result.blob, name: packageName(String(result.manifest.title ?? '')) }
     keepChanged(rebuiltFile)
     keptRebuilt = true
@@ -1273,7 +1346,7 @@ async function keep(): Promise<void> {
   fetchStop?.abort()
   if (keeping) preparing(`Building the .h5p with your ${previewedAs()} in it…`, false)
   try {
-    const result = await buildPackage(source, { libraries: await openedPack(builtWith ?? packsFor()), files })
+    const result = await buildPackage(source, { libraries: await openedPack(builtWith ?? packsFor()), files, ...fetchOf(source) })
     const name = packageName(String(result.manifest.title ?? ''))
     if (packageUrl) URL.revokeObjectURL(packageUrl)
     packageUrl = URL.createObjectURL(result.blob)
@@ -1327,10 +1400,13 @@ async function play(refused?: SourceError): Promise<void> {
   const found = filesFor(wanted)
   const { linked, missing } = linksFor(found.missing)
   if (missing.length) return ask(missing)
+  // The build asks a video's host whether the video is there: not before the person's press. A tab
+  // that only saves plays nothing, and builds without the host's word.
+  if (!savingOnly && !hostsOk(source, () => void play(refused))) return
   busy('Building the activity in your browser…')
   const packs = builtWith = packsFor()
   try {
-    const result = await buildPackage(source, { libraries: await openedPack(packs), files: found.files, linked })
+    const result = await buildPackage(source, { libraries: await openedPack(packs), files: found.files, linked, ...fetchOf(source) })
     if (build !== builds) return
     const name = packageName(String(result.manifest.title ?? ''))
     if (packageUrl) URL.revokeObjectURL(packageUrl)
@@ -1359,6 +1435,8 @@ async function play(refused?: SourceError): Promise<void> {
     }
     // A tab that only saves has what it came for: no player is drawn.
     if (savingOnly && whole) return savedHere(file)
+    // A tab that was to save, and plays a preview instead: the player asks the host, so the person is asked.
+    if (!hostsOk(source, () => void play(refused))) return
     busy('Starting the activity…')
     playerBox.hidden = false
     player.pack = packs.play
@@ -1470,12 +1548,34 @@ ownOpen.addEventListener('click', () => {
 })
 // The package that was saved, played in the tab that was kept open.
 savedPlay.addEventListener('click', () => {
-  if (!kept) return
+  const file = kept
+  if (!file) return
   savingOnly = false
-  busy('Starting the activity…')
-  playerBox.hidden = false
-  player.pack = (builtWith ?? packsFor()).play
-  player.file = kept
+  const begin = (): void => {
+    busy('Starting the activity…')
+    playerBox.hidden = false
+    player.pack = (builtWith ?? packsFor()).play
+    player.file = file
+  }
+  // It was built without its video host's word: the player asks the host, so the person is asked first.
+  if (hostsOk(source, begin)) begin()
+})
+// The person's press: the hosts they were told of may be asked, and what waited for it goes on.
+// The video that plays now plays on: the choice is dropped for the next card and the next visit.
+keptAsk.addEventListener('click', () => {
+  if (!keepHosts((keptHosts() ?? []).filter((host) => !keptHere.includes(host)))) return
+  const { asks } = beforeHosts(keptHere)
+  keptText.textContent = asks
+  keptAsk.hidden = true
+  announce(asks)
+})
+
+outsideLoad.addEventListener('click', () => {
+  const go = onLet
+  if (main.dataset.state !== 'outside' || !go) return
+  onLet = null
+  outsideLoad.disabled = true
+  go()
 })
 // The file field is hidden, and the buttons open it.
 choose.addEventListener('click', () => filesInput.click())
