@@ -284,3 +284,18 @@ export async function changedPackage(file, { manifest, content }) {
   await writer.appendZip(new BlobReader(file), { filter: (entry) => entry.filename !== 'h5p.json' && entry.filename !== 'content/content.json' })
   return writer.close()
 }
+
+/**
+ * The package without its libraries, as H5P.com exports one: `h5p.json` and `content/` alone, in their
+ * order, each entry copied as stored. A site that has the libraries `h5p.json` names takes it.
+ * @param {Blob} file the package, a .h5p
+ * @returns {Promise<Blob>}
+ */
+export async function withoutLibraries(file) {
+  // Opened first, so a file that is no package is said as a read says it.
+  const { reader } = await openSaved(file, nameOf(file))
+  await reader.close()
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false, ...ZIP_OPTIONS })
+  await writer.appendZip(new BlobReader(file), { filter: (entry) => !entry.directory && (entry.filename === 'h5p.json' || entry.filename.startsWith('content/')) })
+  return writer.close()
+}

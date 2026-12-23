@@ -1,6 +1,6 @@
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { describe, expect, it } from 'vitest'
-import { beforeHosts, fragmentFromSource, hostsKept, sourceFromFragment, videoHosts } from '../play/source'
+import { bareName, beforeHosts, fragmentFromSource, fragmentWithLinks, hostsKept, linksFromFragment, sourceFromFragment, videoHosts } from '../play/source'
 
 /**
  * A link's `#source=`, read with no browser: what the play page and the build page take from it,
@@ -130,5 +130,27 @@ describe('the video hosts an activity plays from', () => {
     expect(hostsKept(JSON.stringify(['YouTube', 3, null, '', { host: 'Vimeo' }, 'x'.repeat(301)]))).toEqual(['YouTube'])
     for (const other of [null, '', 'YouTube', '{"YouTube":true}', '"YouTube"', '[']) expect(hostsKept(other)).toEqual([])
     expect(hostsKept(JSON.stringify(Array.from({ length: 150 }, (_, at) => `Panopto at ${at}.example`)))).toHaveLength(100)
+  })
+})
+
+describe('a link for a tab that saves the package', () => {
+  it('says whether to save it without its libraries, beside the wish to save alone, and keeps neither in the address', () => {
+    const links = { 'clip.mp4': 'https://files.example/clip.mp4' }
+    const whole = fragmentWithLinks('#source=abc', links)
+    const bare = fragmentWithLinks('#source=abc', links, true, true)
+    expect(whole).toMatch(/^#source=abc&links=[\w-]+&save=1$/)
+    expect(bare).toBe(`${whole}&bare=1`)
+    expect(linksFromFragment(whole)).toEqual({ links, save: true, bare: false, rest: '#source=abc' })
+    expect(linksFromFragment(bare)).toEqual({ links, save: true, bare: true, rest: '#source=abc' })
+    // A link that asks for no save asks for neither file: the tick is the person's, on the page.
+    expect(fragmentWithLinks('#source=abc', links, false, true)).not.toMatch(/save|bare/)
+    expect(linksFromFragment('#source=abc&links=e30&bare=1')).toEqual({ links: {}, save: false, bare: false, rest: '#source=abc' })
+    expect(linksFromFragment('#source=abc&save=1&bare=yes').bare).toBe(false)
+  })
+
+  it('names the file without its libraries after the package, so that the two are told apart', () => {
+    expect(bareName('die-größten-flüsse.h5p')).toBe('die-größten-flüsse-without-libraries.h5p')
+    expect(bareName('Rivers.H5P')).toBe('Rivers-without-libraries.h5p')
+    expect(bareName('activity')).toBe('activity-without-libraries.h5p')
   })
 })

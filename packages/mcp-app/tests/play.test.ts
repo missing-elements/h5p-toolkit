@@ -822,6 +822,194 @@ describe('the play page', () => {
     }
   })
 
+  it('saves the activity without its libraries where the person ticks so, under a name of its own, and with them again once unticked', async () => {
+    const page = await browser.newPage()
+    try {
+      await page.goto(link(QUIZ))
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      const saved = async () => {
+        const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
+        const bytes = await readFile(await file.path())
+        return { name: file.suggestedFilename(), size: bytes.length, ...await readSaved(new File([bytes], file.suggestedFilename())) }
+      }
+      // Offered with Download, unticked: the package as built, with its libraries.
+      expect(await page.isChecked('#bare')).toBe(false)
+      expect(await page.textContent('#bare-box')).toBe('Without libraries: a much smaller file, for a site that already has this content type')
+      const whole = await saved()
+      expect(whole.name).toBe('boiling-point.h5p')
+      expect(whole.names.some((name) => name.startsWith('H5P.TrueFalse-'))).toBe(true)
+      // Ticked: its two files alone, the same, under a name that tells the two apart, and its size said.
+      await page.check('#bare')
+      await expect.poll(() => page.textContent('#meta')).toBe('True False · 1 kB without libraries')
+      await expect.poll(() => page.textContent('[data-status="page"]')).toBe('Download saves the activity without its libraries, 1 kB.')
+      const bare = await saved()
+      expect(bare.name).toBe('boiling-point-without-libraries.h5p')
+      expect(bare.names).toEqual(['h5p.json', 'content/content.json'])
+      expect([bare.manifest, bare.content]).toEqual([whole.manifest, whole.content])
+      expect(bare.size).toBeLessThan(whole.size / 100)
+      // Unticked: the package as built again, and its size.
+      await page.uncheck('#bare')
+      await expect.poll(() => page.textContent('#meta')).toMatch(/^True False · \d+ kB$/)
+      await expect.poll(() => page.textContent('[data-status="page"]')).toMatch(/^Download saves the activity with its libraries, \d+ kB\.$/)
+      expect(await saved()).toEqual(whole)
+      // A package of the person's own, changed or not, is saved as it came: no such choice beside it.
+      chatPage = packageCard(`${origin}/h5p/play/#package`, 'rivers.h5p')
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      expect(await page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!.isHidden('#bare-box')).toBe(true)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('framed, hands a chat that saves files the one without its libraries, and has a chat that only opens tabs open one that saves it', async () => {
+    const page = await browser.newPage()
+    const tab = await browser.newPage()
+    try {
+      const card = (says: string) => `<!doctype html><iframe src="${link(QUIZ)}" style="width:800px;height:600px"></iframe><script>
+          window.heard = []
+          addEventListener('message', (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            const { type, state, id, file, href } = event.data
+            window.heard.push({ type, state, name: file?.name, size: file?.size, href })
+            const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
+            if (state === 'ready') tell(${says})
+            if (type === 'save') tell({ type: 'saved', id, ok: true })
+          })
+        </script>`
+      type Heard = { type: string, name?: string, size?: number, href?: string }
+      const framed = async (says: string) => {
+        chatPage = card(says)
+        await page.goto(CHAT)
+        await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+        return page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      }
+      // A chat that saves files is handed the one the tick names, and says how that went.
+      const saves = await framed('{ type: "saves", max: 8388608 }')
+      await saves.check('#bare')
+      await expect.poll(() => saves.textContent('#meta')).toBe('True False · 1 kB without libraries')
+      await saves.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "save")')
+      const handed = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'save')!
+      expect(handed.name).toBe('boiling-point-without-libraries.h5p')
+      expect(handed.size).toBeLessThan(5000)
+      await expect.poll(() => saves.textContent('#keep-label')).toBe('Saved. Look in your downloads.')
+      // A chat that only opens tabs: the tab's link says which one to save, and the tab saves that one.
+      const opens = await framed('{ type: "opens" }')
+      await opens.check('#bare')
+      await expect.poll(() => opens.textContent('#meta')).toBe('True False · 1 kB without libraries')
+      await opens.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "open")')
+      const { href } = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'open')!
+      expect(href).toMatch(/&save=1&bare=1$/)
+      const [file] = await Promise.all([tab.waitForEvent('download'), tab.goto(href!)])
+      expect(file.suggestedFilename()).toBe('boiling-point-without-libraries.h5p')
+      expect((await readSaved(new File([await readFile(await file.path())], 'saved.h5p'))).names).toEqual(['h5p.json', 'content/content.json'])
+      await tab.waitForSelector('main[data-state="saved"]')
+      expect(await tab.textContent('#saved-text')).toMatch(/^boiling-point-without-libraries\.h5p, 1 kB, is in your downloads\./)
+      // The choice came with the link, and is out of the address; kept open, the tab plays the activity.
+      expect(await tab.isChecked('#bare')).toBe(true)
+      expect(tab.url()).not.toMatch(/save=|bare=/)
+      await tab.click('#saved-stay')
+      await tab.click('#saved-play')
+      await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      // Without the tick the link asks for the package as built.
+      await opens.uncheck('#bare')
+      await opens.click('#download')
+      await page.waitForFunction('window.heard.filter((message) => message.type === "open").length === 2')
+      expect((await page.evaluate('window.heard') as Heard[]).filter((message) => message.type === 'open')[1]!.href).toMatch(/&save=1$/)
+    } finally {
+      await tab.close()
+      await page.close()
+    }
+  })
+
+  it('framed, builds the one without its libraries with a video the chat holds in it, where the tick was set before Download', async () => {
+    const page = await browser.newPage()
+    try {
+      chatPage = `<!doctype html><iframe src="${link(VIDEO)}" style="width:800px;height:600px"></iframe><script>
+          window.heard = []
+          addEventListener('message', (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            window.heard.push({ type: event.data.type, state: event.data.state, size: event.data.file?.size })
+            if (event.data.type !== 'needs-files' && event.data.type !== 'needs-bytes') return
+            event.source.postMessage({ source: 'h5p-play-host', type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4' }, types: { 'clip.mp4': 'video/mp4' } }, '*')
+          })
+        </script>`
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      // A preview has no package yet: the tick is in the link a tab would save by, and in the build Download starts.
+      await played.check('#bare')
+      await expect.poll(() => played.getAttribute('#download', 'href')).toMatch(/&save=1&bare=1$/)
+      await played.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "built")', undefined, { timeout: 90_000 })
+      await expect.poll(() => played.getAttribute('#download', 'download')).toBe('one-clip-without-libraries.h5p')
+      const kept = await downloadOf(played)
+      expect((await readSaved(new File([kept], 'kept.h5p'))).names).toEqual(['h5p.json', 'content/content.json', 'content/videos/clip.mp4'])
+      expect(kept.length).toBeGreaterThan(HELD['clip.mp4']!.length)
+      // The chat is told of the package as built, which holds its libraries too.
+      const built = (await page.evaluate('window.heard') as { type: string, size?: number }[]).find((message) => message.type === 'built')!
+      expect(built.size).toBeGreaterThan(kept.length + 100_000)
+    } finally {
+      await page.close()
+    }
+  })
+
+  it('framed, weighs the one without its libraries by all it will hold, and opens a tab for it only where the chat could not save it', async () => {
+    const page = await browser.newPage()
+    try {
+      const clip = HELD['clip.mp4']!.length
+      type Heard = { type: string, name?: string, size?: number, href?: string }
+      const heard = async () => await page.evaluate('window.heard') as Heard[]
+      const framed = async (max: number) => {
+        chatPage = `<!doctype html><iframe src="${link(VIDEO)}" style="width:800px;height:600px"></iframe><script>
+            window.heard = []
+            addEventListener('message', (event) => {
+              if (event.data?.source !== 'h5p-play') return
+              const { type, state, id, file, href } = event.data
+              window.heard.push({ type, state, name: file?.name, size: file?.size, href })
+              const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
+              if (state === 'ready') { tell({ type: 'saves', max: ${max} }); tell({ type: 'opens' }) }
+              if (type === 'save') tell({ type: 'saved', id, ok: true })
+              // The size comes with the first address alone: with a later one it would be an earlier card's report.
+              const links = { type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4' }, types: { 'clip.mp4': 'video/mp4' } }
+              if (type === 'needs-files') tell({ ...links, sizes: { 'clip.mp4': ${clip} } })
+              if (type === 'needs-bytes') tell(links)
+            })
+          </script>`
+        await page.goto(CHAT)
+        await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
+        return page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      }
+      // The chat saves the video's weight and a little: the manifest and the content go over it, so
+      // a tab saves the file, and nothing is fetched here for a save that could not be made.
+      const tight = await framed(clip + 300)
+      await tight.check('#bare')
+      await tight.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "open")')
+      expect((await heard()).find((message) => message.type === 'open')!.href).toMatch(/&save=1&bare=1$/)
+      expect(await tight.textContent('#keep-label')).toMatch(/^This \.h5p is about \d+ kB, more than the chat saves\. A new tab gets your video and saves it there\.$/)
+      expect((await heard()).some((message) => message.type === 'needs-bytes' || message.type === 'built')).toBe(false)
+      // The chat saves more than that, and less than the package with its libraries: a tab for that
+      // one, and with the tick the file is built here and handed to the chat.
+      const roomy = await framed(clip + 50_000)
+      await roomy.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "open")')
+      expect((await heard()).find((message) => message.type === 'open')!.href).toMatch(/&save=1$/)
+      await roomy.check('#bare')
+      await roomy.click('#download')
+      await page.waitForFunction('window.heard.some((message) => message.type === "save")', undefined, { timeout: 90_000 })
+      const handed = (await heard()).find((message) => message.type === 'save')!
+      expect(handed.name).toBe('one-clip-without-libraries.h5p')
+      expect(handed.size).toBeGreaterThan(clip + 300)
+      expect(handed.size).toBeLessThan(clip + 50_000)
+      expect((await heard()).filter((message) => message.type === 'open')).toHaveLength(1)
+    } finally {
+      await page.close()
+    }
+  })
+
   it('links the feedback page its host names beside it, and none on another site', async () => {
     for (const [named, linked] of [['/feedback/', `${origin}/feedback/`], ['../feedback/?from=play', `${origin}/feedback/?from=play`], ['https://forms.example/1', null], ['javascript:alert(1)', null], [' ', null], [7, null]] as const) {
       const page = await browser.newPage()
@@ -1290,6 +1478,14 @@ describe('the build page', () => {
       expect(await page.textContent('#status')).toMatch(/^Built “Boiling point”: H5P\.TrueFalse, .* It plays below\.$/)
       expect(await page.getAttribute('#download', 'download')).toBe('boiling-point.h5p')
       expect(await page.$eval('html', (html) => html.classList.contains('linked'))).toBe(true)
+      // The same without its libraries, beside it: its two files alone, under a name that tells the two apart.
+      expect(await page.textContent('#download-bare')).toBe('Without libraries, 1 kB')
+      expect(await page.getAttribute('#download-bare', 'download')).toBe('boiling-point-without-libraries.h5p')
+      const bare = Buffer.from(await page.evaluate(`(async () => {
+        const bytes = new Uint8Array(await (await fetch(document.querySelector('#download-bare').href)).arrayBuffer())
+        return btoa(String.fromCharCode(...bytes))
+      })()`) as string, 'base64')
+      expect((await readSaved(new File([bare], 'bare.h5p'))).names).toEqual(['h5p.json', 'content/content.json'])
       // A source with a problem: listed, and the copy for the chat carries its type's notes.
       await page.goto(`${origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify({ ...QUIZ, params: { ...QUIZ.params, correct: 'maybe' } }))}`)
       await page.waitForSelector('#status[data-state="error"]', { timeout: 90_000 })

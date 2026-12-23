@@ -511,7 +511,8 @@ plays every example untrusted.
   package carries to have its preloaded, dynamic and editor dependencies with it at the exact
   major.minor, or installed on the site; a fresh Moodle refused 28 of 32 examples without them (see
   *The pack carries what an H5P site's upload check wants* in libraries.md). The owner's call:
-  always carry them. They install only for a user who may update libraries (`mayUpdateLibraries`,
+  always carry them (a page may write the package again without them where its person asks:
+  `withoutLibraries`, *Download may leave the libraries out* in mcp.md). They install only for a user who may update libraries (`mayUpdateLibraries`,
   in Moodle a manager, in WordPress an administrator); for any other, as a teacher, the check
   reads no library folder and wants `h5p.json`'s libraries installed at their major.minor, unless
   the site has a newer version of the main library, major or minor, which excuses every missing

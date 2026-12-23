@@ -1,11 +1,11 @@
 import '@missing-elements/h5p-offline-player'
-import { buildPackage, openPack, SourceError } from '@missing-elements/h5p-author/browser'
+import { buildPackage, openPack, SourceError, withoutLibraries } from '@missing-elements/h5p-author/browser'
 import { pack as installPack } from '@missing-elements/h5p-libraries/install'
 import { pack } from '@missing-elements/h5p-libraries'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { frameRead } from '../play/frame'
 import { keptHosts } from '../play/kept'
-import { baseName, beforeHosts, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
+import { bareName, baseName, beforeHosts, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
 import { formatSource, jsonProblem, place, type Target, wholeSource } from '../play/json-scan'
 import { forTheChat, linksSource, typesNamed, type TypeFile } from './build-source'
 import type { SourceEditor } from './editor'
@@ -45,6 +45,7 @@ const notesList = $<HTMLUListElement>('notes')
 const playStep = $('play-step')
 const download = $<HTMLAnchorElement>('download')
 const downloadSource = $<HTMLAnchorElement>('download-source')
+const downloadBare = $<HTMLAnchorElement>('download-bare')
 const player = $('player') as HTMLElementTagNameMap['h5p-player']
 // The sample that plays is a site's landing page's, which loads this script too: here it may not be.
 const sample = document.getElementById('sample') as HTMLElementTagNameMap['h5p-player'] | null
@@ -86,6 +87,8 @@ let shows = 0
 let packageUrl: string | null = null
 /** The address of its source, as the build took it, given back likewise. */
 let sourceUrl: string | null = null
+/** The address of that package without its libraries, given back likewise. */
+let bareUrl: string | null = null
 /** Counts builds, so that one overtaken by a newer one shows nothing. */
 let builds = 0
 /** The video hosts the person let this page ask, by name, and those it last told them of: a press on Build after that lets them. */
@@ -320,6 +323,17 @@ async function build(pressed = false): Promise<void> {
     downloadSource.href = sourceUrl
     downloadSource.download = sourceName
     downloadSource.textContent = `Download ${sourceName}`
+    // The same package without its libraries, for a site that has them: offered where it was made.
+    const bare = await withoutLibraries(result.blob).catch(() => null)
+    if (run !== builds) return
+    if (bareUrl) URL.revokeObjectURL(bareUrl)
+    bareUrl = bare && URL.createObjectURL(bare)
+    downloadBare.hidden = !bare
+    if (bare && bareUrl) {
+      downloadBare.href = bareUrl
+      downloadBare.download = bareName(name)
+      downloadBare.textContent = `Without libraries, ${sized(bare.size)}`
+    }
     const keptNote = keptHere.length ? [{ path: beforeHosts(keptHere).named, message: `${keptHere.length > 1 ? 'load' : 'loads'} without asking in this browser, as you chose on the play page. “Ask me again” under an activity there changes that.` }] : []
     showNotes([...result.notes, ...translationNotes(String(result.manifest.language ?? ''), result.translations), ...keptNote])
     const media = result.media.length ? `, ${result.media.length} media file${result.media.length === 1 ? '' : 's'}` : ''

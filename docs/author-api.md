@@ -139,6 +139,10 @@ const { blob, notes } = await buildPackage(source, { libraries, files: { 'volga.
 - **`packageFiles(file, paths)`** takes those media out of the package, as a `Map` of `File`s by
   path: what `buildPackage` is given as `files` to build the source again, changed or not. A path
   the package does not hold is left out.
+- **`withoutLibraries(file)`** writes a package again without its libraries, as a `Blob`:
+  `h5p.json` and `content/` alone, each entry copied as stored, so a large video is not unpacked.
+  A site takes it where it has each library `h5p.json` names at that major.minor, or a newer
+  version of the main one, and refuses it otherwise; `<h5p-player>` plays it with the pack's.
 - **Two limits**: a page needs a secure context (https, `localhost` or a Tauri window), and it
   gets another site's file only where that site allows it (CORS). Most image hosts do not, so
   give the file itself, or a `fetch` that may fetch it, such as Tauri's HTTP plugin's.

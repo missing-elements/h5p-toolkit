@@ -8,7 +8,7 @@ import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader, type FileEntry } from '@
 import { pack } from '@missing-elements/h5p-libraries/install'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildPackage as buildInNode } from '../lib/author.mjs'
-import { buildPackage, openPack, SourceError } from '../lib/browser.mjs'
+import { buildPackage, openPack, readPackage, SourceError, withoutLibraries } from '../lib/browser.mjs'
 import { png } from './helpers/media'
 import { mp4 } from './helpers/mp4'
 
@@ -131,6 +131,31 @@ describe('the build in a page', () => {
     expect(files.get('content/images/volga.png')).toEqual(new Uint8Array(picture))
     // No data descriptor: the header says where the data ends.
     expect(localHeader(bytes, entries[at].offset)).toEqual({ signature: 0x04034b50, flags: 0, method: 0, crc32: crc32(picture), compressedSize: picture.length, size: picture.length })
+  })
+
+  it('writes a package again without its libraries: its manifest, content and media alone, the same bytes laid out as before, which reads back', async () => {
+    const picture = png(480, 270)
+    const result = await buildPackage(QUIZ, { libraries: opened, files: { 'volga.png': new File([new Uint8Array(picture)], 'IMG_0412.png') } })
+    const whole = await archive(new Uint8Array(await result.blob.arrayBuffer()))
+    const bare = await withoutLibraries(result.blob)
+    expect(bare.type).toBe('application/zip')
+    const bytes = new Uint8Array(await bare.arrayBuffer())
+    const { files, entries } = await archive(bytes)
+    // What H5P.com's export holds, in the order a package streams: no library folder, the playing ones or the upload check's.
+    expect([...files.keys()]).toEqual(['h5p.json', 'content/content.json', 'content/images/volga.png'])
+    for (const [name, data] of files) expect(Buffer.from(data).equals(Buffer.from(whole.files.get(name)!)), name).toBe(true)
+    // The manifest still names what it plays with, which a site that has those libraries takes it by.
+    expect(JSON.parse(Buffer.from(files.get('h5p.json')!).toString()).preloadedDependencies).toEqual(result.manifest.preloadedDependencies)
+    // The picture as it was stored: its size and CRC in its local header, with no descriptor after it.
+    expect(localHeader(bytes, entries[2].offset)).toEqual({ signature: 0x04034b50, flags: 0, method: 0, crc32: crc32(picture), compressedSize: picture.length, size: picture.length })
+    expect(bare.size).toBeLessThan(result.blob.size / 20)
+    // It reads back as the whole one does, with the pack's libraries.
+    const read = await readPackage(new File([bare], 'rivers.h5p'), { libraries: opened })
+    expect(read).toEqual(await readPackage(new File([result.blob], 'rivers.h5p'), { libraries: opened }))
+    // The same bytes each time, as a build's are (#378).
+    expect(Buffer.from(await (await withoutLibraries(result.blob)).arrayBuffer()).equals(Buffer.from(bytes))).toBe(true)
+    // A file that is no package is said as a read says it.
+    await expect(withoutLibraries(new File([new Uint8Array(await bare.arrayBuffer()).subarray(0, 40)], 'cut.h5p'))).rejects.toThrow(/cut\.h5p/)
   })
 
   it('takes the files from a Map too, and names one the source names that the page did not give', async () => {

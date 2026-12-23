@@ -158,11 +158,11 @@ const fromBase64Url = (value: string): string | null => {
   }
 }
 
-/** What a link carries beside its source for a tab that saves the package: `&links=` and `&save=1`.
- * `rest` is the fragment without them, so no file's address stays in the history. */
-export function linksFromFragment(hash: string): { links: Record<string, unknown>, save: boolean, rest: string } {
+/** What a link carries beside its source for a tab that saves the package: `&links=`, `&save=1` and, for the one
+ * without its libraries, `&bare=1`. `rest` is the fragment without them, so no file's address stays in the history. */
+export function linksFromFragment(hash: string): { links: Record<string, unknown>, save: boolean, bare: boolean, rest: string } {
   const fragment = hash.replace(/^#/, '')
-  const none = { links: {}, save: false, rest: hash }
+  const none = { links: {}, save: false, bare: false, rest: hash }
   if (/(?:^|&)source=(?=\{|%7B)/i.test(fragment)) return none
   const params = new URLSearchParams(fragment)
   if (!params.has('links') && !params.has('save')) return none
@@ -173,8 +173,9 @@ export function linksFromFragment(hash: string): { links: Record<string, unknown
   } catch {
     // Not addresses: none.
   }
-  const rest = fragment.split('&').filter((part) => !/^(links|save)(=|$)/.test(part)).join('&')
-  return { links, save: params.get('save') === '1', rest: rest ? `#${rest}` : '' }
+  const rest = fragment.split('&').filter((part) => !/^(links|save|bare)(=|$)/.test(part)).join('&')
+  const save = params.get('save') === '1'
+  return { links, save, bare: save && params.get('bare') === '1', rest: rest ? `#${rest}` : '' }
 }
 
 /**
@@ -205,8 +206,8 @@ export function librariesFromFragment(hash: string): string[] | 'before' | null 
   return librariesFrom(new URLSearchParams(fragment).get('libraries'))
 }
 
-/** A fragment with addresses beside it, and the wish to save unless `save` is false. */
-export const fragmentWithLinks = (fragment: string, links: Record<string, string>, save = true): string => `${fragment}&links=${toBase64Url(JSON.stringify(links))}${save ? '&save=1' : ''}`
+/** A fragment with addresses beside it, and the wish to save unless `save` is false: with `bare`, without its libraries. */
+export const fragmentWithLinks = (fragment: string, links: Record<string, string>, save = true, bare = false): string => `${fragment}&links=${toBase64Url(JSON.stringify(links))}${save ? `&save=1${bare ? '&bare=1' : ''}` : ''}`
 
 /** The source as a link carries it, on one line and out of a code fence; `''` for no text, `null`
  * for what is not a JSON object. One source has one of these, whatever its layout. */
@@ -361,6 +362,9 @@ export function packageName(title: unknown): string {
   const short = Array.from(words).slice(0, 60).join('').replace(/-+$/, '')
   return `${short || 'activity'}.h5p`
 }
+
+/** The name a package is saved under without its libraries, so that the two are told apart in a folder. */
+export const bareName = (name: string): string => `${name.replace(/\.h5p$/i, '')}-without-libraries.h5p`
 
 /** A size in kilobytes below a megabyte, in megabytes above. */
 export const sized = (bytes: number): string => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`)
