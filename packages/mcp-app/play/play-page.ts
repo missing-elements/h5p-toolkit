@@ -1142,18 +1142,19 @@ function tellFindings(): void {
  * the next changes name places in it. Not in a message on a press, where the context still holds it. */
 const asGiven = (): { text?: string } => readText && readText.length <= HANDED_MOST ? { text: readText } : {}
 
-/** How many things the chat has to fix, of the report: what did not apply, what H5P would not take, and what stopped it. */
-const toMend = (): number => report ? ((report.failed as unknown[] | undefined)?.length ?? 0) + ((report.problems as unknown[] | undefined)?.length ?? 0) + (report.stopped ? 1 : 0) : 0
+/** What the chat has to fix, of the report, by number: what did not apply, and what H5P would not take. */
+const toMend = (): { failed: number, problems: number } => ({ failed: (report?.failed as unknown[] | undefined)?.length ?? 0, problems: (report?.problems as unknown[] | undefined)?.length ?? 0 })
 
 /** How the card's telling went: the person sees what was done, what to look at, and whether the chat knows
  * the rest; one that took no word of the card's gets it as a message, on the person's press. */
 function findingsTold(ok: boolean): void {
   telling = 0
   if (!report) return
-  const total = Number(report.total)
+  const { failed, problems } = toMend()
+  // Not how many the list held: the chat's own count, which its next list changes ("69 of 79", then "all 69").
   const done = typeof report.stopped === 'string' && !Number(report.applied)
-    ? 'No change was applied.'
-    : Number(report.applied) === total ? `${total === 1 ? 'The change was' : `All ${total} changes were`} applied.` : `${report.applied} of ${total} changes were applied.`
+    ? 'No change was made.'
+    : failed ? `${failed} ${failed === 1 ? 'change' : 'changes'} could not be made${framed ? ' yet' : ''}.` : Number(report.total) === 1 ? 'The change is in.' : 'All changes are in.'
   const stop = changedStop ? ` The changed activity does not play here: ${changedStop.replace(/^The changed file does not play: /, '')}` : typeof report.stopped === 'string' && report.stopped ? ` ${report.stopped}` : ''
   // In a tab, with no chat to fix anything or to be told: what was done, and no more.
   if (!framed) return under(`${done}${stop}`)
@@ -1162,18 +1163,19 @@ function findingsTold(ok: boolean): void {
   const links = (report.links as string[] | undefined) ?? []
   const linked = links.length ? ` The changes add ${links.length === 1 ? 'a web address' : `${links.length} web addresses`}: ${links.slice(0, 3).join(', ')}${links.length > 3 ? '…' : ''}.` : ''
   const unchecked = report.checked === false ? ' The changed content could not be checked here.' : ''
-  const mend = toMend()
-  const things = `${mend} thing${mend === 1 ? '' : 's'} to fix`
+  const mend = failed + problems + (report.stopped ? 1 : 0)
+  const mistakes = problems ? ` The check found ${problems === 1 ? 'a mistake' : `${problems} mistakes`}.` : ''
   // Nothing to fix, but a note, a library or an address the chat should say: the press still tells it where no word reached it.
   const more = ['notes', 'libraries', 'links', 'versions'].some((key) => ((report![key] as unknown[] | undefined)?.length ?? 0) > 0)
   if (!mend) {
-    under(`${done}${stop}${needs}${linked}${unchecked || (typeof report.stopped === 'string' ? '' : ' The check found nothing new.')}`)
+    under(`${done}${stop}${needs}${linked}${unchecked || (typeof report.stopped === 'string' ? '' : ' The check found no new mistakes.')}`)
     keepAsk.hidden = ok || !more || !hostAsks
     keepAsk.disabled = false
     return
   }
-  if (ok) return under(`${done}${stop} ${things[0].toUpperCase()}${things.slice(1)}: send the chat a message and it fixes them.${needs}${linked}${unchecked}`)
-  under(`${done}${stop} ${things[0].toUpperCase()}${things.slice(1)}, which the chat does not know of${hostAsks ? '' : ': tell it'}.${needs}${linked}${unchecked}`)
+  // Any message brings the chat its report: the words to write are given, so nobody has to think of them.
+  if (ok) return under(`${done}${stop}${mistakes} Write "Fix ${mend === 1 ? 'it' : 'them'}" in the chat.${needs}${linked}${unchecked}`)
+  under(`${done}${stop}${mistakes} The chat does not know yet${hostAsks ? '' : ': tell it'}.${needs}${linked}${unchecked}`)
   keepAsk.hidden = !hostAsks
   keepAsk.disabled = false
 }
