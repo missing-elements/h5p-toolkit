@@ -311,6 +311,12 @@ describe('a change mended where it has one reading alone', () => {
       const list = applyChanges({ manifest: {}, content: { list: ['Check the answers', 'Check'] } }, kept([{ op: 'replace', old: 'Check', new: 'Comprobar', all: true }, { op: 'replace', path, old: 'Check the answers', new: 'Comprueba' }]))
       expect({ content: list.saved.content, failed: list.failed }).toEqual({ content: { list: ['Comprueba', 'Comprobar'] }, failed: [] })
     }
+    // One for a place that holds it as it reads is for that place alone, though written as JSON escapes it.
+    const quoted = applyChanges({ manifest: {}, content: { a: 'say "hi"', b: 'say \\"hi\\" now' } }, kept([{ op: 'replace', old: 'hi', new: 'bye', all: true }, { op: 'replace', path: 'content.a', old: 'say \\"hi\\"', new: 'greet' }]))
+    expect({ content: quoted.saved.content, failed: quoted.failed }).toEqual({ content: { a: 'greet', b: 'say \\"bye\\" now' }, failed: [] })
+    // Two that overlap are both left whole: the word is changed inside neither.
+    const over = applyChanges({ manifest: {}, content: { t: 'foo-bar-foo', u: 'foo, foo' } }, kept([{ op: 'replace', old: 'foo', new: 'FOO', all: true }, { op: 'replace', path: 'content.t', old: 'foo-bar', new: 'x' }, { op: 'replace', path: 'content.t', old: 'bar-foo', new: 'y' }]))
+    expect({ content: over.saved.content, failed: over.failed.map(({ path }) => path) }).toEqual({ content: { t: 'x-foo', u: 'FOO, FOO' }, failed: ['changes[2]'] })
     // In order still: a later change is made in what one before it put there.
     const after = applyChanges(quiz, kept([
       { op: 'replace', old: 'Check', new: 'Comprobar', all: true },
@@ -335,6 +341,8 @@ describe('a change mended where it has one reading alone', () => {
     // Nor does a text left out, which any text holds, say it was made there.
     const gone = applyChanges(quiz, kept([{ op: 'replace', path: 'content.a', old: 'Retry', new: '' }, { op: 'replace', path: 'content.b', old: 'Retry', new: '' }, { op: 'replace', path: 'content.c', old: 'Retry', new: '' }]))
     expect({ content: gone.saved.content, failed: gone.failed.map(({ path }) => path) }).toEqual({ content: { a: '', b: '', c: 'Next' }, failed: ['changes[2]'] })
+    // A path that names no place of the list is not the one it looks like.
+    expect(applyChanges({ manifest: {}, content: { list: ['x', 'Retry'] } }, kept([everywhere, { ...there, path: '/content/list/01' }])).failed.map(({ path }) => path)).toEqual(['changes[1]'])
     // Other words for a text already changed: which is meant is the chat's to say.
     expect(applyChanges(quiz, kept([everywhere, { ...there, new: 'Otra vez' }])).failed.map(({ path }) => path)).toEqual(['changes[1]'])
     // One whose new holds its old is not made twice in one text.
@@ -368,6 +376,14 @@ describe('a change mended where it has one reading alone', () => {
     const cut = applyChanges(long, kept(['b', 'c', 'd', 'e', 'f', 'g'].map((old) => ({ op: 'replace', old, new: old.toUpperCase(), all: true }))))
     expect(cut.applied).toBe(5)
     expect(cut.failed).toEqual([{ path: 'changes[5]', message: 'is one of more changes found by their words alone than a file this long takes: give each a path' }])
+    // Looking in it for the longer texts of later changes counts too: refused before, not once it was done.
+    const later = applyChanges(long, kept(['b', 'b c', 'b c d', 'b c d e', 'b c d e f', 'b c d e f g'].map((old) => ({ op: 'replace', old, new: old.toUpperCase(), all: true }))))
+    expect(later.failed[0]).toEqual({ path: 'changes[0]', message: 'is one of more changes found by their words alone than a file this long takes: give each a path' })
+    // As much as a chat is shown and a call holds, each word in a longer text a later change names: every one is made.
+    const words = Array.from({ length: 100 }, (_, i) => `word${i}.`)
+    const most = { manifest: {}, content: { items: words.flatMap((word) => [word, `${word} ${'and more '.repeat(60)}`]) } }
+    const whole = applyChanges(most, kept([...words, ...words.map((word) => `${word} and more`)].map((old) => ({ op: 'replace', old, new: old.toUpperCase(), all: true }))))
+    expect({ applied: whole.applied, failed: whole.failed }).toEqual({ applied: 200, failed: [] })
   })
 })
 

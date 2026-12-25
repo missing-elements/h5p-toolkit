@@ -349,7 +349,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
     chat that leaves the failed ones out has the card say all are in, over texts half in each
     language (2026-12-26: in a chat 69 of 79 applied, then "All 69"; the 66 texts of the site's
     sample quiz listed so, 3 to 6 failed, and none does now). So a replace found by its words changes nothing
-    inside the `old` of a later one, at that one's place where its path holds it, else in any text.
+    inside the `old` of a later one, at that one's place where its path holds it, else in any text;
+    where two of those overlap, inside neither. Looking for them has a limit of its own, 32 MiB of the
+    texts again, past which the change is refused, so an ordinary list loses none.
     The list is not sorted by length: a later change may name what an earlier one put there. One
     with nothing left but such texts is said as left to those changes, and fails where one of them
     does, so the card never counts as made what no change made.
