@@ -202,9 +202,11 @@ function changing(saved) {
     }
     return origin
   }
+  /** A key as a place in a list, `0` as [0] is; NaN for one that is none, as `01`. @param {Key} key */
+  const placeIn = (key) => typeof key === 'number' ? key : /^(?:0|[1-9]\d*)$/.test(key) ? Number(key) : NaN
   /** A place in a list as the chat counts it, where that item is now; -1 where it is not there. @param {unknown[]} list @param {Key} key */
   const now = (list, key) => {
-    const at = typeof key === 'number' ? key : typeof key === 'string' && /^(?:0|[1-9]\d*)$/.test(key) ? Number(key) : NaN
+    const at = placeIn(key)
     return Number.isInteger(at) ? originOf(list).indexOf(at) : -1
   }
   return {
@@ -222,7 +224,7 @@ function changing(saved) {
       const named = []
       for (const [i, raw] of keys.entries()) {
         const last = i === keys.length - 1
-        named.push(Array.isArray(holder) && raw !== '-' ? Number(raw) : String(raw))
+        named.push(Array.isArray(holder) && Number.isInteger(placeIn(raw)) ? placeIn(raw) : String(raw))
         if (last && (Array.isArray(holder) || isObject(holder))) return { holder, key: Array.isArray(holder) ? raw : String(raw), path: pathText(named) }
         if (Array.isArray(holder)) {
           const at = now(holder, raw)
@@ -304,11 +306,24 @@ function changing(saved) {
 const count = (text, part) => text.split(part).length - 1
 
 /**
- * A text cut at each of `whole`, the longest first: the parts a replace may change at even places, and
- * at odd ones what it leaves as it is. @param {string} text @param {string[]} whole
+ * A text cut at each of `whole`, those that overlap as one: the parts a replace may change at even places,
+ * and at odd ones what it leaves as it is. @param {string} text @param {string[]} whole
  */
-const cut = (text, whole) => [...whole].sort((a, b) => b.length - a.length).reduce((/** @type {string[]} */ parts, each) =>
-  parts.flatMap((part, i) => i % 2 ? [part] : part.split(each).flatMap((free, j) => j ? [each, free] : [free])), [text])
+function cut(text, whole) {
+  if (!whole.length) return [text]
+  const left = new Uint8Array(text.length)
+  for (const each of whole) {
+    for (let at = text.indexOf(each); at >= 0; at = text.indexOf(each, at + each.length)) left.fill(1, at, at + each.length)
+  }
+  const parts = []
+  let from = 0
+  for (let at = 0; at <= text.length; at++) {
+    if (at < text.length && left[at] === parts.length % 2) continue
+    parts.push(text.slice(from, at))
+    from = at
+  }
+  return parts
+}
 
 /** How many times a text holds another outside each of `whole`. @param {string} text @param {string} part @param {string[]} whole */
 const timesOutside = (text, part, whole) => cut(text, whole).reduce((sum, free, i) => i % 2 ? sum : sum + count(free, part), 0)
@@ -375,6 +390,8 @@ export function applyChanges(saved, changes) {
   const did = []
   let applied = 0
   let walked = 0
+  /** Walked for the longer texts of later changes, up to as much again: an ordinary list loses none of its own. */
+  let looked = 0
   /** Each replace applied, by what it says, with its place in the list: a list of every change for the file may say one twice. */
   const replaced = new Map()
   /** The places each old and new were written at, with the first change of the list that did. @type {Map<string, { first: string, places: Set<string> }>} */
@@ -454,17 +471,24 @@ export function applyChanges(saved, changes) {
         const texts = [each.old, unescaped(each.old)].filter((text) => text !== null).filter((text) => text !== old && text.includes(old))
         const where = texts.length && each.path !== undefined ? placeOf(pathOf(each.path) ?? []) : null
         const there = where ? valueIn(where) : undefined
-        return texts.map((text) => ({ text, by: `changes[${i + 1 + n}]`, path: typeof there === 'string' && there.includes(text) ? where?.path : undefined }))
+        const path = typeof there === 'string' && texts.some((text) => there.includes(text)) ? where?.path : undefined
+        return texts.map((text) => ({ text, by: `changes[${i + 1 + n}]`, path }))
       })
-      /** The texts found that hold the old, with how many times outside what is left whole. @param {{ keys: Key[], text: string }[]} texts */
-      const holdingIn = (texts, longer = longerOnes()) => texts.filter(({ text }) => text.includes(old)).map((each) => {
-        const path = asGiven(each.keys)
-        const kept = keptAt(path)
-        const theirs = longer.filter((one) => (one.path === undefined || one.path === path) && each.text.includes(one.text))
-        const whole = [...kept, ...theirs.map(({ text }) => text)]
-        walked += each.text.length * whole.length
-        return { ...each, path, whole, by: theirs.map(({ by }) => by), times: timesOutside(each.text, old, whole), held: timesOutside(each.text, old, kept) }
-      }).filter(({ held }) => held)
+      /**
+       * The texts that hold the old, with how many times outside what is left whole; null once looking for
+       * that has walked a call's most. @param {{ keys: Key[], text: string }[]} texts
+       */
+      const holdingIn = (texts, longer = longerOnes()) => {
+        const holding = texts.filter(({ text }) => text.includes(old))
+        looked += longer.length * holding.reduce((sum, { text }) => sum + text.length, 0)
+        return longer.length && looked > WALKED_MOST ? null : holding.map((each) => {
+          const path = asGiven(each.keys)
+          const kept = keptAt(path)
+          const theirs = longer.filter((one) => (one.path === undefined || one.path === path) && each.text.includes(one.text))
+          const whole = [...kept, ...theirs.map(({ text }) => text)]
+          return { ...each, path, whole, by: theirs.map(({ by }) => by), times: timesOutside(each.text, old, whole), held: timesOutside(each.text, old, kept) }
+        }).filter(({ held }) => held)
+      }
       // Reckoned before a text is made: one made first may be longer than a string can be.
       const tooLong = (/** @type {number} */ times) => {
         const more = times * (into.length - old.length)
@@ -473,8 +497,8 @@ export function applyChanges(saved, changes) {
       // Everywhere, where no path is given: every text a person reads that holds it.
       if (!keys) {
         const texts = walk()
-        if (!texts) return { message: 'is one of more changes found by their words alone than a file this long takes: give each a path' }
-        const found = holdingIn(texts)
+        const found = texts && holdingIn(texts)
+        if (!found) return { message: 'is one of more changes found by their words alone than a file this long takes: give each a path' }
         const holding = found.filter(({ times }) => times)
         if (!holding.length && found.length) {
           const note = { path: at, message: `${quote(old)} is only in texts later changes name whole: left to them` }
@@ -506,8 +530,8 @@ export function applyChanges(saved, changes) {
       if (times > 1) return { message: `${quote(old)} is ${times} times in ${change.path}: give more of the text around it, or all: true for each` }
       // Not at its path: where it is in one text alone, there, since a model counts a list's places wrong.
       const texts = walk()
-      if (!texts) return { message: `${quote(old)} is not in ${change.path}, and the file is too long to look for it elsewhere in this call: name its place` }
-      const found = holdingIn(texts)
+      const found = texts && holdingIn(texts)
+      if (!found) return { message: `${quote(old)} is not in ${change.path}, and the file is too long to look for it elsewhere in this call: name its place` }
       const holding = found.filter(({ times }) => times)
       if (holding.length === 1 && holding[0].times === 1) {
         const where = holding[0].path
