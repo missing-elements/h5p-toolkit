@@ -264,7 +264,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       expect(report.libraries).toEqual(['H5P.MultiChoice 1.16'])
       expect(report.stopped).toBeUndefined()
       // The person sees how many, that the chat fixes the rest at their next message, and why a build with current libraries is needed.
-      await expect.poll(() => played.textContent('#keep-label')).toMatch(/^3 of 4 changes were applied\. \d+ things? to fix: send the chat a message and it fixes them\. It needs H5P\.MultiChoice 1\.16, which the file lacks: "With current libraries" makes one that holds it\.$/)
+      await expect.poll(() => played.textContent('#keep-label')).toMatch(/^1 change could not be made yet\.( The check found (a mistake|\d+ mistakes)\.)? Write "Fix (it|them)" in the chat\. It needs H5P\.MultiChoice 1\.16, which the file lacks: "With current libraries" makes one that holds it\.$/)
       expect(await played.getAttribute('#download', 'download')).toBe('rivers.h5p')
       expect(await played.isHidden('#hand')).toBe(true)
       await played.waitForSelector('#rebuild:not([hidden])')
@@ -282,7 +282,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
         await played.waitForSelector('#rebuild:not([hidden])', { timeout: 90_000 })
         // A chat that took no word of the card's: nothing to fix is said all the same.
-        await expect.poll(() => played.textContent('#keep-label')).toBe('The change was applied. The check found nothing new.')
+        await expect.poll(() => played.textContent('#keep-label')).toBe('The change is in. The check found no new mistakes.')
         await played.click('#rebuild')
         if (held === 'delta.h5p') {
           // Image Hotspots 1.10's colour, moved by the library's own step, in the page, under its policy.
@@ -322,7 +322,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       // Not given as a file to change from here: the chat's changes did not come.
       expect(heard.some((message) => message.type === 'read')).toBe(false)
       await expect.poll(() => played.textContent('#title')).toBe('One picture')
-      await expect.poll(() => played.textContent('#keep-label')).toBe('No change was applied. The card could not read the changes from its address. It plays the file as it came. 1 thing to fix: send the chat a message and it fixes them.')
+      await expect.poll(() => played.textContent('#keep-label')).toBe('No change was made. The card could not read the changes from its address. It plays the file as it came. Write "Fix it" in the chat.')
       expect(await played.isHidden('#hand')).toBe(true)
       expect(await played.isHidden('#rebuild')).toBe(true)
     } finally {
@@ -344,7 +344,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       // This file's text goes with it, so the chat writes its list anew, for this one's fingerprint.
       expect(typeof report.text).toBe('string')
       await expect.poll(() => played.textContent('#title')).toBe('One picture')
-      await expect.poll(() => played.textContent('#keep-label')).toBe(`No change was applied. ${stopped} 1 thing to fix: send the chat a message and it fixes them.`)
+      await expect.poll(() => played.textContent('#keep-label')).toBe(`No change was made. ${stopped} Write "Fix it" in the chat.`)
       expect(await played.isHidden('#rebuild')).toBe(true)
       await page.close()
       // Written for this file's text: applied.
@@ -385,7 +385,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       chatPage = packageCard(changesLink([{ op: 'set', path: 'h5p.title', value: 'See https://example.org/more' }]), 'rivers.h5p', false)
       await page.goto(CHAT)
       const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
-      await expect.poll(() => played.textContent('#keep-label'), { timeout: 90_000 }).toBe('The change was applied. The changes add a web address: https://example.org/more. The check found nothing new.')
+      await expect.poll(() => played.textContent('#keep-label'), { timeout: 90_000 }).toBe('The change is in. The changes add a web address: https://example.org/more. The check found no new mistakes.')
       expect(await played.isVisible('#keep-ask')).toBe(true)
     } finally {
       await page.close()
@@ -588,7 +588,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       }
       await tab.goto(address)
       await choose(Buffer.from(HELD['own.h5p']!))
-      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('The change was applied.')
+      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('The change is in.')
       expect((await savedOfDownload(tab.mainFrame())).h5p.title).toBe('Changed')
       await tab.click('#own-open')
       await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
@@ -596,7 +596,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       // The card's download, which holds them, is changed no second time: it is asked about as it came.
       await tab.reload()
       await choose(changed)
-      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('No change was applied. The chat\'s changes were for a different file, or for an earlier copy of this one.')
+      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('No change was made. The chat\'s changes were for a different file, or for an earlier copy of this one.')
       expect(await tab.textContent('#title')).toBe('Changed')
     } finally {
       await page.close()

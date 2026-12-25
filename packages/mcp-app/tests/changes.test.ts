@@ -261,6 +261,67 @@ describe('a change mended where it has one reading alone', () => {
     expect({ text: added.saved.content.text, did: added.did }).toEqual({ text: 'a black cat, the black cat', did: [] })
   })
 
+  it('leaves a longer text whole to its own change, whatever the order, as a translation lists a word before the texts that hold it', () => {
+    const quiz = { manifest: { title: 'Quiz' }, content: { questions: [{ check: 'Check', a11y: 'Check the answers.', retry: 'Retry ?' }, { check: 'Check', a11y: 'Check the answers.', retry: 'Retry' }], done: 'Finished', finish: 'Finish', note: 'Check, then "Finish"' } }
+    const out = applyChanges(quiz, kept([
+      { op: 'replace', old: 'Check', new: 'Comprobar', all: true },
+      { op: 'replace', old: 'Finish', new: 'Terminar', all: true },
+      { op: 'replace', old: 'Retry', new: 'Reintentar', all: true },
+      { op: 'replace', old: 'Check the answers.', new: 'Comprueba las respuestas.', all: true },
+      { op: 'replace', path: 'content.questions[0].retry', old: 'Retry ?', new: '¿Reintentar?' },
+      // At a place counted wrong: found all the same, since the word before it left it whole.
+      { op: 'replace', path: 'content.questions[7].done', old: 'Finished', new: 'Terminado' },
+      // Written as JSON escapes it.
+      { op: 'replace', old: 'then \\"Finish\\"', new: 'y \\"Terminar\\"', all: true }
+    ]))
+    expect(out.failed).toEqual([])
+    expect(out.saved.content).toEqual({ questions: [{ check: 'Comprobar', a11y: 'Comprueba las respuestas.', retry: '¿Reintentar?' }, { check: 'Comprobar', a11y: 'Comprueba las respuestas.', retry: 'Reintentar' }], done: 'Terminado', finish: 'Terminar', note: 'Comprobar, y "Terminar"' })
+    expect(out.applied).toBe(7)
+    // One whose path holds the longer text is for that place alone: the word is changed in the others.
+    const one = applyChanges(quiz, kept([
+      { op: 'replace', old: 'Check', new: 'Comprobar', all: true },
+      { op: 'replace', path: 'content.questions[1].a11y', old: 'Check the answers.', new: 'Comprueba las respuestas.' }
+    ]))
+    expect((one.saved.content.questions as any[]).map(({ a11y }) => a11y)).toEqual(['Comprobar the answers.', 'Comprueba las respuestas.'])
+    // A word only later changes' texts hold is theirs to change: said, and no failure.
+    const theirs = applyChanges(quiz, kept([
+      { op: 'replace', old: 'answers', new: 'respuestas', all: true },
+      { op: 'replace', old: 'Check the answers.', new: 'Comprueba las respuestas.', all: true }
+    ]))
+    expect({ applied: theirs.applied, failed: theirs.failed, did: theirs.did[0] }).toEqual({ applied: 2, failed: [], did: { path: 'changes[0]', message: '"answers" is only in texts later changes name whole: left to them' } })
+    // At a wrong place, such a text is not taken for the one meant, nor one that holds the word twice.
+    const whole = { op: 'replace', old: 'Check the answers.', new: 'Comprueba las respuestas.', all: true }
+    expect(applyChanges(quiz, kept([{ op: 'replace', path: 'content.finish', old: 'answers', new: 'respuestas' }, whole])).failed).toEqual([{ path: 'changes[0]', message: '"answers" is not in content.finish, and elsewhere only in texts later changes name whole' }])
+    const twice = { manifest: {}, content: { a: 'tip and tip', b: 'x' } }
+    expect(applyChanges(twice, kept([{ op: 'replace', path: 'content.b', old: 'tip', new: 'pista' }])).failed).toEqual([{ path: 'changes[0]', message: '"tip" is not in content.b, and 1 text elsewhere holds it: name the one' }])
+    // In order still: a later change is made in what one before it put there.
+    const after = applyChanges(quiz, kept([
+      { op: 'replace', old: 'Check', new: 'Comprobar', all: true },
+      { op: 'replace', old: 'Comprobar the answers.', new: 'Comprueba las respuestas.', all: true },
+      { op: 'replace', old: 'Comprobar', new: 'Verificar', all: true }
+    ]))
+    expect({ failed: after.failed, first: (after.saved.content.questions as any[])[0] }).toEqual({ failed: [], first: { check: 'Verificar', a11y: 'Comprueba las respuestas.', retry: 'Retry ?' } })
+  })
+
+  it('takes one an earlier change of the same words has made as done, not as failed', () => {
+    const quiz = { manifest: {}, content: { a: 'Retry', b: 'Retry', c: 'Next' } }
+    const everywhere = { op: 'replace', old: 'Retry', new: 'Reintentar', all: true }
+    const there = { op: 'replace', path: 'content.b', old: 'Retry', new: 'Reintentar' }
+    const done = { path: 'changes[1]', message: 'is changes[0] again, which is done: nothing more changed' }
+    const out = applyChanges(quiz, kept([everywhere, there]))
+    expect({ content: out.saved.content, applied: out.applied, failed: out.failed, did: out.did[1] }).toEqual({ content: { a: 'Reintentar', b: 'Reintentar', c: 'Next' }, applied: 2, failed: [], did: done })
+    // At a place counted wrong while one text still holds the old: that one is changed, as before.
+    const wrong = applyChanges(quiz, kept([{ ...there, path: 'content.a' }, { ...there, path: 'content.a' }, there]))
+    expect(wrong.saved.content).toEqual({ a: 'Reintentar', b: 'Reintentar', c: 'Next' })
+    // Another place, which never held it, is no place it was made: said, as a wrong path is.
+    expect(applyChanges(quiz, kept([everywhere, { ...there, path: 'content.c' }])).failed.map(({ path }) => path)).toEqual(['changes[1]'])
+    // Other words for a text already changed: which is meant is the chat's to say.
+    expect(applyChanges(quiz, kept([everywhere, { ...there, new: 'Otra vez' }])).failed.map(({ path }) => path)).toEqual(['changes[1]'])
+    // One whose new holds its old is not made twice in one text.
+    const cat = { manifest: {}, content: { text: 'the cat' } }
+    expect(applyChanges(cat, kept([{ op: 'replace', old: 'cat', new: 'black cat', all: true }, { op: 'replace', path: 'content.text', old: 'cat', new: 'black cat' }])).saved.content.text).toBe('the black cat')
+  })
+
   it('finds a text by its words only in what the chat is shown, never in the people, notes and licence it is not', () => {
     const named = {
       manifest: { title: 'Mrs Smith\'s quiz', authors: [{ name: 'Smith', role: 'Author' }], authorComments: 'Smith wrote it', changes: [{ log: 'Smith' }] },

@@ -343,6 +343,14 @@ command is that handler on a port. Its endpoint is `/mcp`.
     each text counted 100 characters more: every one in a short file, about 25 in one of 5,000
     texts, as 20 at most were before. A change adds at most 1 MiB to the texts, reckoned before
     it is made.
+  - **A short text found by its words leaves a longer one whole to the later change that names it.**
+    A translation lists a quiz's words in the file's order, "Check" before "Check the answers…": the
+    first made the second "Comprobar the answers…", which its own change then found in no text. A
+    chat that leaves the failed ones out has the card say all are in, over texts half in each
+    language (2026-12-26: in a chat 69 of 79 applied, then "All 69"; the 66 texts of the site's
+    sample quiz listed so, 3 to 6 failed, and none does now). So a replace found by its words changes nothing
+    inside the `old` of a later one, at that one's place where its path holds it, else in any text.
+    The list is not sorted by length: a later change may name what an earlier one put there.
   - **A change with one reading alone is mended, and said; none other is guessed.** Each failed
     change waits for the person's next message, and fails again in each later call, as every call
     applies the whole list to the file as attached; a card that sent the chat a message itself
@@ -355,7 +363,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
     given, or a set at `[-]` or past it, at its end; and a replace the list says again whose text
     is gone since from its place, or is there only in its own `new`, as "cat" to "black cat" leaves
     it, as done, not looked for in another text, where a repeat renamed a second (one whose text a
-    later change put back is done again, there alone). A text many places hold, a list's place a
+    later change put back is done again, there alone); and one for a place an earlier change of the
+    same words has made already, as for every text and then for this one, as done too. A text many places hold, a list's place a
     removal emptied, and a second removal at one place stay failures: a model that counted the list
     as changed meant another. The package is written again with the two files first and every other
     entry copied as stored (`changedPackage`, zip.js `appendZip`): its libraries, pictures and
@@ -378,10 +387,13 @@ command is that handler on a port. Its endpoint is `/mcp`.
     changes name places in it (not in a press's message, where the context still holds it); each
     path and quote on one line, a line break or a control in a file's key a space: what to fix and how first,
     then the likely mistakes, then what is only for its reply (a library, an address, a removal to
-    check), each list cut at 15 and not the words, so a long one never cuts off what to do. The
-    person sees how many to fix, that the chat fixes them at their next message, an address the
+    check), each list cut at 15 and not the words, so a long one never cuts off what to do. A
+    change that failed is mended and never left out, or the person is told: the next card cannot
+    see that a list came back shorter. The person sees how many could not be made and how many
+    mistakes the check found, the words to write in the chat ("Fix them"), an address the
     changes add, and the library the rebuild holds, not each (the owner's, 2026-12-15: no fix asked
-    of the person for each mistake). Where no word reached the chat that way, the person may press
+    of the person for each mistake); never how many the list held, which the chat's next list
+    changes (the owner's, 2026-12-26: "69 of 79", then "All 69", was confusing). Where no word reached the chat that way, the person may press
     to tell it, as a message. Changes the page cannot read from its address, or apply (a file
     nested deeper than a stack, a zip with an entry twice), and a changed file that does not play,
     are said to the chat as what stopped them, and the person sees why, not a chooser.
