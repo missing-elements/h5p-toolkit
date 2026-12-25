@@ -317,6 +317,9 @@ describe('a change mended where it has one reading alone', () => {
     // Two that overlap are both left whole: the word is changed inside neither.
     const over = applyChanges({ manifest: {}, content: { t: 'foo-bar-foo', u: 'foo, foo' } }, kept([{ op: 'replace', old: 'foo', new: 'FOO', all: true }, { op: 'replace', path: 'content.t', old: 'foo-bar', new: 'x' }, { op: 'replace', path: 'content.t', old: 'bar-foo', new: 'y' }]))
     expect({ content: over.saved.content, failed: over.failed.map(({ path }) => path) }).toEqual({ content: { t: 'x-foo', u: 'FOO, FOO' }, failed: ['changes[2]'] })
+    // One that overlaps itself is left whole where its own change finds it, and the rest is changed.
+    const itself = applyChanges({ manifest: {}, content: { t: 'ababa' } }, kept([{ op: 'replace', old: 'a', new: 'A', all: true }, { op: 'replace', old: 'aba', new: 'x', all: true }]))
+    expect({ content: itself.saved.content, failed: itself.failed }).toEqual({ content: { t: 'xbA' }, failed: [] })
     // In order still: a later change is made in what one before it put there.
     const after = applyChanges(quiz, kept([
       { op: 'replace', old: 'Check', new: 'Comprobar', all: true },
