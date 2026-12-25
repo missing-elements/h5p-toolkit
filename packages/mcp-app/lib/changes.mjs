@@ -10,7 +10,7 @@
  *   | { op: 'remove', path: string }} Change
  * @typedef {{ path: string, message: string }} Problem
  * @typedef {Parameters<typeof loadLibraries>[0]} Libraries the pack a check loads libraries from
- * @typedef {{ holder: Record<string, unknown> | unknown[], key: Key }} Place
+ * @typedef {{ holder: Record<string, unknown> | unknown[], key: Key, path: string }} Place its path as `asGiven` writes it
  */
 
 import { brokenLines, checkContent, escapedBreaks, librariesIn, loadLibraries } from '@missing-elements/h5p-author/core'
@@ -218,16 +218,18 @@ function changing(saved) {
     placeOf(keys) {
       /** @type {unknown} */
       let holder = document
+      /** Each key as the document has it: `.0` of a list is its `[0]`. @type {Key[]} */
+      const named = []
       for (const [i, raw] of keys.entries()) {
         const last = i === keys.length - 1
+        named.push(Array.isArray(holder) && raw !== '-' ? Number(raw) : String(raw))
+        if (last && (Array.isArray(holder) || isObject(holder))) return { holder, key: Array.isArray(holder) ? raw : String(raw), path: pathText(named) }
         if (Array.isArray(holder)) {
-          if (last) return { holder, key: raw === '-' ? '-' : raw }
           const at = now(holder, raw)
           if (at < 0) return null
           holder = holder[at]
         } else if (isObject(holder)) {
           const key = String(raw)
-          if (last) return { holder, key }
           if (!Object.hasOwn(holder, key)) return null
           holder = holder[key]
         } else return null
@@ -373,8 +375,12 @@ export function applyChanges(saved, changes) {
   const did = []
   let applied = 0
   let walked = 0
-  /** Each replace applied, by what it says and by its words alone, with its place in the list, which may say one twice. */
+  /** Each replace applied, by what it says, with its place in the list: a list of every change for the file may say one twice. */
   const replaced = new Map()
+  /** The places each old and new were written at, with the first change of the list that did. @type {Map<string, { first: string, places: Set<string> }>} */
+  const written = new Map()
+  /** Changes left to later ones, which fail where one of those does. @type {{ note: Problem, by: Set<string> }[]} */
+  const left = []
   /** Every text a person reads, for a change found by its words; null once a call has walked its most. */
   const walk = () => {
     if (walked > WALKED_MOST) return null
@@ -398,59 +404,67 @@ export function applyChanges(saved, changes) {
       const said = JSON.stringify([change.path ?? null, old, change.new, change.all === true])
       const words = JSON.stringify([old, change.new])
       const done = () => {
-        did.push({ path: at, message: `is ${replaced.get(said) ?? replaced.get(words)} again, which is done: nothing more changed` })
+        did.push({ path: at, message: `is ${replaced.get(said) ?? written.get(words)?.first} again, which is done: nothing more changed` })
         applied++
       }
       const held = place ? valueIn(place) : undefined
-      // The new text put there by the same words before, which may hold the old too, as "black cat" does "cat".
-      const kept = replaced.has(words) && change.new.includes(old) ? [change.new] : []
-      if (keys && replaced.has(said) && !(typeof held === 'string' && timesOutside(held, old, kept))) return done()
+      const wroteAt = (/** @type {string} */ path) => written.get(words)?.places.has(path) ?? false
+      // The new text the same words put at a place before, which may hold the old too, as "black cat" does "cat".
+      const keptAt = (/** @type {string} */ path) => change.new.includes(old) && wroteAt(path) ? [change.new] : []
+      const wrote = (/** @type {string} */ path) => {
+        if (!written.has(words)) written.set(words, { first: at, places: new Set() })
+        written.get(words)?.places.add(path)
+      }
+      if (keys && replaced.has(said) && !(place && typeof held === 'string' && timesOutside(held, old, keptAt(place.path)))) return done()
+      // Made here by the same words said otherwise, as for every text and then for this one: not looked for elsewhere.
+      if (place && wroteAt(place.path) && !(typeof held === 'string' && timesOutside(held, old, keptAt(place.path)))) return done()
       // Written as JSON escapes it, as the chat is shown the file: read as it reads, and new so.
       const readOld = unescaped(old)
       const readNew = readOld === null ? null : change.new.includes('\\') ? unescaped(change.new) : change.new
       const mend = readOld === null || readNew === null ? null : () => {
-        const again = replace(readOld, readNew)
+        const again = replace(readOld, readNew, wrote)
         if (!again) did.push({ path: at, message: `${quote(old)} is written as JSON escapes it: read as the text reads, and new so` })
         return again
       }
       // Read so at its place, mended there, before a text elsewhere that holds it as written is looked for.
       const here = mend && readOld !== null && typeof held === 'string' && !held.includes(old) && held.includes(readOld)
-      let missed = here ? mend() : replace(old, change.new, kept)
-      // Made by the same words said otherwise, as for every text and then for this one: its place reads new.
-      if (missed?.absent && (replaced.has(said) || replaced.has(words) && (!keys || typeof held === 'string' && held.includes(change.new)))) return done()
+      let missed = here ? mend() : replace(old, change.new, wrote, keptAt)
+      if (missed?.absent && (replaced.has(said) || !keys && written.has(words))) return done()
       if (missed?.absent && mend) {
         const again = mend()
         missed = again && again.absent ? missed : again
       }
       if (missed) return fail(missed.absent && /\\["n]/.test(old) ? `${missed.message} (write old and new as the text reads, " and a new line, not as JSON escapes them)` : missed.message)
       replaced.set(said, at)
-      replaced.set(words, at)
       return void applied++
     }
     /**
      * A text replaced, but inside `kept`: at its path, where it is once or all is asked; elsewhere, in the one text
      * alone that holds it; or, with no path, everywhere. What kept it from that, else null; `absent` for a text in no text.
-     * @param {string} old @param {string} into @param {string[]} [kept]
+     * @param {string} old @param {string} into @param {(path: string) => void} wrote hears each place changed
+     * @param {(path: string) => string[]} [keptAt] what is `kept` at a place
      * @returns {{ message: string, absent?: boolean } | null}
      */
-    function replace(old, into, kept = []) {
-      const changed = (/** @type {string} */ text, whole = kept) => cut(text, whole).map((part, n) => n % 2 ? part : part.split(old).join(into)).join('')
+    function replace(old, into, wrote, keptAt = () => []) {
+      const changed = (/** @type {string} */ text, /** @type {string[]} */ whole) => cut(text, whole).map((part, n) => n % 2 ? part : part.split(old).join(into)).join('')
       // The longer texts later changes name, "Check the answers" after "Check", at their place or in any text:
       // each is left whole to its own change, which else found it in no text and left it half translated.
-      const longerOnes = () => changes.slice(i + 1).flatMap((each) => {
+      const longerOnes = () => changes.slice(i + 1).flatMap((each, n) => {
         if (each.op !== 'replace' || each.old === undefined) return []
         const texts = [each.old, unescaped(each.old)].filter((text) => text !== null).filter((text) => text !== old && text.includes(old))
         const where = texts.length && each.path !== undefined ? placeOf(pathOf(each.path) ?? []) : null
         const there = where ? valueIn(where) : undefined
-        return texts.map((text) => ({ text, path: typeof there === 'string' && there.includes(text) ? each.path : undefined }))
+        return texts.map((text) => ({ text, by: `changes[${i + 1 + n}]`, path: typeof there === 'string' && there.includes(text) ? where?.path : undefined }))
       })
       /** The texts found that hold the old, with how many times outside what is left whole. @param {{ keys: Key[], text: string }[]} texts */
       const holdingIn = (texts, longer = longerOnes()) => texts.filter(({ text }) => text.includes(old)).map((each) => {
-        const given = longer.some(({ path }) => path !== undefined) ? asGiven(each.keys) : undefined
-        const whole = [...kept, ...longer.filter(({ path }) => path === undefined || path === given).map(({ text }) => text)]
+        const path = asGiven(each.keys)
+        const kept = keptAt(path)
+        const theirs = longer.filter((one) => (one.path === undefined || one.path === path) && each.text.includes(one.text))
+        const whole = [...kept, ...theirs.map(({ text }) => text)]
         walked += each.text.length * whole.length
-        return { ...each, whole, times: timesOutside(each.text, old, whole) }
-      })
+        return { ...each, path, whole, by: theirs.map(({ by }) => by), times: timesOutside(each.text, old, whole), held: timesOutside(each.text, old, kept) }
+      }).filter(({ held }) => held)
       // Reckoned before a text is made: one made first may be longer than a string can be.
       const tooLong = (/** @type {number} */ times) => {
         const more = times * (into.length - old.length)
@@ -462,35 +476,43 @@ export function applyChanges(saved, changes) {
         if (!texts) return { message: 'is one of more changes found by their words alone than a file this long takes: give each a path' }
         const found = holdingIn(texts)
         const holding = found.filter(({ times }) => times)
-        if (!holding.length && found.some(({ text }) => timesOutside(text, old, kept))) {
-          did.push({ path: at, message: `${quote(old)} is only in texts later changes name whole: left to them` })
+        if (!holding.length && found.length) {
+          const note = { path: at, message: `${quote(old)} is only in texts later changes name whole: left to them` }
+          left.push({ note, by: new Set(found.flatMap(({ by }) => by)) })
+          did.push(note)
           return null
         }
         if (!holding.length) return { message: `${quote(old)} is in no text of the file`, absent: true }
         const times = holding.reduce((sum, each) => sum + each.times, 0)
         const long = tooLong(times)
         if (long) return long
-        for (const { keys: where, text, whole } of holding) putFound(where, changed(text, whole))
+        for (const { keys: where, path, text, whole } of holding) {
+          putFound(where, changed(text, whole))
+          wrote(path)
+        }
         did.push({ path: at, message: `replaced ${quote(old)} ${times} time${times === 1 ? '' : 's'}, in ${holding.length} text${holding.length === 1 ? '' : 's'}` })
         return null
       }
       const value = place ? valueIn(place) : undefined
+      const kept = place ? keptAt(place.path) : []
       const times = typeof value === 'string' ? timesOutside(value, old, kept) : 0
       if (place && typeof value === 'string' && times && (times === 1 || change.op === 'replace' && change.all)) {
         const long = tooLong(times)
         if (long) return long
-        put(place, changed(value))
+        put(place, changed(value, kept))
+        wrote(place.path)
         return null
       }
       if (times > 1) return { message: `${quote(old)} is ${times} times in ${change.path}: give more of the text around it, or all: true for each` }
       // Not at its path: where it is in one text alone, there, since a model counts a list's places wrong.
       const texts = walk()
       if (!texts) return { message: `${quote(old)} is not in ${change.path}, and the file is too long to look for it elsewhere in this call: name its place` }
-      const found = holdingIn(texts).filter(({ text }) => timesOutside(text, old, kept))
+      const found = holdingIn(texts)
       const holding = found.filter(({ times }) => times)
       if (holding.length === 1 && holding[0].times === 1) {
-        const where = asGiven(holding[0].keys)
+        const where = holding[0].path
         putFound(holding[0].keys, changed(holding[0].text, holding[0].whole))
+        wrote(where)
         did.push({ path: at, message: `${quote(old)} was not in ${change.path}: replaced in ${where}, the one text that holds it` })
         return null
       }
@@ -523,6 +545,14 @@ export function applyChanges(saved, changes) {
     if (Array.isArray(holder) && past(holder, key)) return atEnd(holder)
     fail(`${change.path}: the list has no such place; add puts a new one in a list`)
   })
+  // Left to a later change that failed: not made either, and said so, the last first, as one may be left to another.
+  for (const { note, by } of left.reverse()) {
+    const lost = failed.filter(({ path }) => by.has(path)).map(({ path }) => path)
+    if (!lost.length) continue
+    did.splice(did.indexOf(note), 1)
+    failed.push({ path: note.path, message: `was left to ${lost.join(', ')}, which failed: made once that is mended` })
+    applied--
+  }
   /** A text found by its words, put back where the walk found it. @param {Key[]} where @param {string} text */
   function putFound(where, text) {
     /** @type {any} */

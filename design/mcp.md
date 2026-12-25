@@ -350,7 +350,9 @@ command is that handler on a port. Its endpoint is `/mcp`.
     language (2026-12-26: in a chat 69 of 79 applied, then "All 69"; the 66 texts of the site's
     sample quiz listed so, 3 to 6 failed, and none does now). So a replace found by its words changes nothing
     inside the `old` of a later one, at that one's place where its path holds it, else in any text.
-    The list is not sorted by length: a later change may name what an earlier one put there.
+    The list is not sorted by length: a later change may name what an earlier one put there. One
+    with nothing left but such texts is said as left to those changes, and fails where one of them
+    does, so the card never counts as made what no change made.
   - **A change with one reading alone is mended, and said; none other is guessed.** Each failed
     change waits for the person's next message, and fails again in each later call, as every call
     applies the whole list to the file as attached; a card that sent the chat a message itself
@@ -364,7 +366,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
     is gone since from its place, or is there only in its own `new`, as "cat" to "black cat" leaves
     it, as done, not looked for in another text, where a repeat renamed a second (one whose text a
     later change put back is done again, there alone); and one for a place an earlier change of the
-    same words has made already, as for every text and then for this one, as done too. A text many places hold, a list's place a
+    same words wrote, as for every text and then for this one, as done too: by the places it wrote,
+    not by the new text being there, which another text may hold from the start. A text many places hold, a list's place a
     removal emptied, and a second removal at one place stay failures: a model that counted the list
     as changed meant another. The package is written again with the two files first and every other
     entry copied as stored (`changedPackage`, zip.js `appendZip`): its libraries, pictures and

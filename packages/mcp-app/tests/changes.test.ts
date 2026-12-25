@@ -294,6 +294,23 @@ describe('a change mended where it has one reading alone', () => {
     expect(applyChanges(quiz, kept([{ op: 'replace', path: 'content.finish', old: 'answers', new: 'respuestas' }, whole])).failed).toEqual([{ path: 'changes[0]', message: '"answers" is not in content.finish, and elsewhere only in texts later changes name whole' }])
     const twice = { manifest: {}, content: { a: 'tip and tip', b: 'x' } }
     expect(applyChanges(twice, kept([{ op: 'replace', path: 'content.b', old: 'tip', new: 'pista' }])).failed).toEqual([{ path: 'changes[0]', message: '"tip" is not in content.b, and 1 text elsewhere holds it: name the one' }])
+    // Left to a later change that fails, it is not made either, and neither is one left to it.
+    const both = { manifest: {}, content: { t: 'Check answers; Check answers' } }
+    const lost = applyChanges(both, kept([
+      { op: 'replace', old: 'swers', new: 'x', all: true },
+      { op: 'replace', old: 'answers', new: 'respuestas', all: true },
+      { op: 'replace', path: 'content.t', old: 'Check answers', new: 'Comprueba' }
+    ]))
+    expect({ applied: lost.applied, did: lost.did, content: lost.saved.content }).toEqual({ applied: 0, did: [], content: both.content })
+    expect(lost.failed.slice(1)).toEqual([
+      { path: 'changes[1]', message: 'was left to changes[2], which failed: made once that is mended' },
+      { path: 'changes[0]', message: 'was left to changes[2], changes[1], which failed: made once that is mended' }
+    ])
+    // A list's place is one place, however its path is written.
+    for (const path of ['content.list.0', 'content.list[0]', '/content/list/0']) {
+      const list = applyChanges({ manifest: {}, content: { list: ['Check the answers', 'Check'] } }, kept([{ op: 'replace', old: 'Check', new: 'Comprobar', all: true }, { op: 'replace', path, old: 'Check the answers', new: 'Comprueba' }]))
+      expect({ content: list.saved.content, failed: list.failed }).toEqual({ content: { list: ['Comprueba', 'Comprobar'] }, failed: [] })
+    }
     // In order still: a later change is made in what one before it put there.
     const after = applyChanges(quiz, kept([
       { op: 'replace', old: 'Check', new: 'Comprobar', all: true },
@@ -315,11 +332,18 @@ describe('a change mended where it has one reading alone', () => {
     expect(wrong.saved.content).toEqual({ a: 'Reintentar', b: 'Reintentar', c: 'Next' })
     // Another place, which never held it, is no place it was made: said, as a wrong path is.
     expect(applyChanges(quiz, kept([everywhere, { ...there, path: 'content.c' }])).failed.map(({ path }) => path)).toEqual(['changes[1]'])
+    // Nor does a text left out, which any text holds, say it was made there.
+    const gone = applyChanges(quiz, kept([{ op: 'replace', path: 'content.a', old: 'Retry', new: '' }, { op: 'replace', path: 'content.b', old: 'Retry', new: '' }, { op: 'replace', path: 'content.c', old: 'Retry', new: '' }]))
+    expect({ content: gone.saved.content, failed: gone.failed.map(({ path }) => path) }).toEqual({ content: { a: '', b: '', c: 'Next' }, failed: ['changes[2]'] })
     // Other words for a text already changed: which is meant is the chat's to say.
     expect(applyChanges(quiz, kept([everywhere, { ...there, new: 'Otra vez' }])).failed.map(({ path }) => path)).toEqual(['changes[1]'])
     // One whose new holds its old is not made twice in one text.
     const cat = { manifest: {}, content: { text: 'the cat' } }
     expect(applyChanges(cat, kept([{ op: 'replace', old: 'cat', new: 'black cat', all: true }, { op: 'replace', path: 'content.text', old: 'cat', new: 'black cat' }])).saved.content.text).toBe('the black cat')
+    // In a text that held the new from the start, its old is changed as asked, and no other text in its place.
+    const cats = { manifest: {}, content: { a: 'cat', b: 'black cat', c: 'cat' } }
+    const black = (path: string) => ({ op: 'replace', path, old: 'cat', new: 'black cat' })
+    expect(applyChanges(cats, kept([black('content.a'), black('content.b')])).saved.content).toEqual({ a: 'black cat', b: 'black black cat', c: 'cat' })
   })
 
   it('finds a text by its words only in what the chat is shown, never in the people, notes and licence it is not', () => {
