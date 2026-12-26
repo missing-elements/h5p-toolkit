@@ -329,6 +329,70 @@ describe('a change mended where it has one reading alone', () => {
     expect({ failed: after.failed, first: (after.saved.content.questions as any[])[0] }).toEqual({ failed: [], first: { check: 'Verificar', a11y: 'Comprueba las respuestas.', retry: 'Retry ?' } })
   })
 
+  it('says each text a change of another\'s whole words altered in part, in a list that rewrites the file\'s texts, where no change names it', () => {
+    // Five changes with no path, each of a text's whole words, as a translation's list is full of.
+    const labels = { check: 'Check', retry: 'Retry', next: 'Next', back: 'Back', skip: 'Skip' }
+    const rewrite = Object.values(labels).map((old) => ({ op: 'replace', old, new: `${old}!`, all: true }))
+    const partOf = (changes: unknown[], content: Record<string, unknown>, most = rewrite) => {
+      const out = applyChanges({ manifest: { title: 'Quiz' }, content: { ...content, labels } }, kept([...changes, ...most]))
+      expect(out.failed).toEqual([])
+      return out.inPart
+    }
+    const texts = { label: 'Question', progress: 'Question @current of @total', heading: '<h2>Question</h2>', count: 'Question {num}: :score', done: 'Finished' }
+    const question = { op: 'replace', old: 'Question', new: 'Pregunta', all: true }
+    // Not a text whose rest is its tags and what H5P fills in, as the heading's and the count's.
+    const half = { path: 'content.progress', message: 'is now "Pregunta @current of @total", where changes[0] changed only "Question"' }
+    expect(partOf([question], texts)).toEqual([half])
+    // With fewer such changes a word is renamed, and what that alters in part was asked for.
+    expect(partOf([question], texts, rewrite.slice(0, 3))).toEqual([])
+    // One a change of the list names is seen to: whole, by its place, or by a value set there.
+    const whole = { op: 'replace', old: 'Question @current of @total', new: 'Pregunta @current de @total', all: true }
+    for (const named of [
+      [question, whole],
+      [whole, question],
+      [question, { op: 'replace', old: 'Pregunta @current of @total', new: 'Pregunta @current de @total', all: true }],
+      [question, { op: 'replace', path: 'content.progress', old: 'of', new: 'de' }],
+      [question, { op: 'replace', path: 'content.progress', old: 'Question', new: 'Pregunta' }],
+      [question, { op: 'replace', path: 'content.progress', new: 'Pregunta @current de @total' }],
+      // As it is now, where it reads right: named so, it is not listed again.
+      [question, { op: 'replace', path: 'content.progress', new: 'Pregunta @current of @total' }],
+      [{ op: 'set', path: 'content.progress', value: 'Question 1 de 5' }, question]
+    ]) expect(partOf(named, texts)).toEqual([])
+    // A text in what a set wrote is seen to with it, under a key with a quote too, where a path is a JSON Pointer.
+    const held = { a: 'Question', texts: { 'it\'s': 'Question 1 of 5' }, 'o\'k': { t: 'Question 1 of 5' } }
+    expect(partOf([question], held).map(({ path }) => path)).toEqual(['/content/texts/it\'s', '/content/o\'k/t'])
+    expect(partOf([{ op: 'set', path: 'content.texts', value: { 'it\'s': 'Question 1 de 5' } }, { op: 'set', path: '/content/o\'k', value: { t: 'Question 1 de 5' } }, question], held)).toEqual([])
+    // A field whose name only begins as the one set, and a list's place [10] beside [1], are others.
+    expect(partOf([question, { op: 'set', path: 'content.prog', value: 'x' }], texts)).toEqual([half])
+    const eleven = { a: 'Question', items: Array.from({ length: 11 }, (_, i) => `Question ${i} of 11`) }
+    expect(partOf([{ op: 'set', path: 'content.items[1]', value: 'Pregunta 1 de 11' }, question], eleven).map(({ path }) => path)).toEqual([0, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `content.items[${i}]`))
+    // Two that share a text's words leave none, the shorter said first or last; a change that changes nothing shares none.
+    expect(partOf([question, { op: 'replace', old: 'of', new: 'de', all: true }], texts)).toEqual([])
+    const both = { a: 'Submit', b: 'Submit the answers', c: 'Submit the answers. Submit' }
+    const submit = [{ op: 'replace', old: 'Submit', new: 'Enviar', all: true }, { op: 'replace', old: 'Submit the answers', new: 'Envía las respuestas', all: true }]
+    expect(partOf(submit, both)).toEqual([])
+    expect(partOf([...submit].reverse(), both)).toEqual([])
+    expect(partOf([question, { op: 'replace', old: 'of', new: 'of', all: true }], texts)).toEqual([half])
+    // A tag, what H5P fills in, or a mark is no text's whole words, though a file has texts with no word in them.
+    const marks = { tip: '', only: '<p></p>', mark: '?', a: 'A <strong>bold</strong> word', score: 'You got @score of @total', ask: 'Finish ?' }
+    expect(partOf([{ op: 'replace', old: '<strong>', new: '<b>', all: true }, { op: 'replace', old: '@score', new: '@points', all: true }, { op: 'replace', old: ' ?', new: '?', all: true }], marks)).toEqual([])
+    // Words that are no text of their own are changed in part as asked, as a name in each text.
+    expect(partOf([{ op: 'replace', old: 'Finish', new: 'End', all: true }], texts)).toEqual([])
+    // Each is said with the first changes that altered it; past fifteen, the rest are counted.
+    const five = applyChanges({ manifest: {}, content: { labels, text: 'Check, Retry, Next, Back or Skip now' } }, kept(rewrite))
+    expect(five.inPart).toEqual([{ path: 'content.text', message: 'is now "Check!, Retry!, Next!, Back! or Skip! now", where changes[0], changes[1], changes[2] and 2 more changed only "Check", "Retry", "Next"' }])
+    const many = applyChanges({ manifest: {}, content: { labels, a: 'Question', items: Array.from({ length: 18 }, (_, i) => `Question ${i} of 18`) } }, kept([question, ...rewrite]))
+    expect({ said: many.inPart.map(({ path }) => path), more: many.inPartMore, one: five.inPartMore }).toEqual({ said: Array.from({ length: 15 }, (_, i) => `content.items[${i}]`), more: 3, one: 0 })
+    // One removed, or put back as it was, is not said.
+    const three = { a: 'Question', items: ['Question 1 of 3', 'Question 2 of 3', 'Question 3 of 3'] }
+    expect(partOf([{ op: 'remove', path: 'content.items[0]' }, question, { op: 'remove', path: 'content.items[1]' }], three)).toEqual([{ path: 'content.items[2]', message: 'is now "Pregunta 3 of 3", where changes[1] changed only "Question"' }])
+    expect(partOf([question, { op: 'replace', old: 'Pregunta', new: 'Question', all: true }], three)).toEqual([])
+    // A text of many tags opened and none closed is read in a moment.
+    const start = performance.now()
+    partOf([{ op: 'replace', old: 'Tip', new: 'Pista', all: true }], { a: 'Tip', b: `Tip ${'<'.repeat(60_000)} of` })
+    expect(performance.now() - start).toBeLessThan(500)
+  })
+
   it('takes one an earlier change of the same words has made as done, not as failed', () => {
     const quiz = { manifest: {}, content: { a: 'Retry', b: 'Retry', c: 'Next' } }
     const everywhere = { op: 'replace', old: 'Retry', new: 'Reintentar', all: true }

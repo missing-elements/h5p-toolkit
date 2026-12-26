@@ -1114,8 +1114,8 @@ async function bareOrWhole(): Promise<void> {
 }
 
 /**
- * What the changes made, checked against the person's file, said to the chat by the card: what did
- * not apply, and what the check found that the file had not. The person sees how many, not each.
+ * What the changes made, checked against the person's file, said to the chat by the card. The person sees
+ * how many did not apply, how many mistakes and how many texts may be changed only in part, not each.
  */
 async function reportChanges(before: Saved & { names: string[] }, applied: ReturnType<typeof applyChanges>): Promise<void> {
   let found: Awaited<ReturnType<typeof findingsOf>> = { checked: false, problems: [], notes: [], libraries: [], links: [], versions: [] }
@@ -1124,7 +1124,7 @@ async function reportChanges(before: Saved & { names: string[] }, applied: Retur
   } catch {
     // Unchecked, and said so.
   }
-  report = { title: applied.saved.manifest.title, applied: applied.applied, total: changes.length, failed: applied.failed, did: applied.did, ...found, ...(changedStop ? { stopped: changedStop } : {}) }
+  report = { title: applied.saved.manifest.title, applied: applied.applied, total: changes.length, failed: applied.failed, did: applied.did, inPart: applied.inPart, inPartMore: applied.inPartMore, ...found, ...(changedStop ? { stopped: changedStop } : {}) }
   tellFindings()
   offerHand()
 }
@@ -1165,8 +1165,17 @@ function findingsTold(ok: boolean): void {
   const unchecked = report.checked === false ? ' The changed content could not be checked here.' : ''
   const mend = failed + problems + (report.stopped ? 1 : 0)
   const mistakes = problems ? ` The check found ${problems === 1 ? 'a mistake' : `${problems} mistakes`}.` : ''
+  // A text a change for another altered in part may read right: said as that, for the chat to read each (design/mcp.md).
+  const part = ((report.inPart as unknown[] | undefined)?.length ?? 0) + (Number(report.inPartMore) || 0)
+  const partly = part ? ` ${part} ${part === 1 ? 'text' : 'texts'} may be only partly changed.` : ''
   // Nothing to fix, but a note, a library or an address the chat should say: the press still tells it where no word reached it.
   const more = ['notes', 'libraries', 'links', 'versions'].some((key) => ((report![key] as unknown[] | undefined)?.length ?? 0) > 0)
+  if (!mend && part) {
+    under(`${done}${stop}${partly}${ok ? ` Write "Check ${part === 1 ? 'it' : 'them'}" in the chat.` : ` The chat does not know yet${hostAsks ? '' : ': tell it'}.`}${needs}${linked}${unchecked}`)
+    keepAsk.hidden = ok || !hostAsks
+    keepAsk.disabled = false
+    return
+  }
   if (!mend) {
     under(`${done}${stop}${needs}${linked}${unchecked || (typeof report.stopped === 'string' ? '' : ' The check found no new mistakes.')}`)
     keepAsk.hidden = ok || !more || !hostAsks
@@ -1174,8 +1183,8 @@ function findingsTold(ok: boolean): void {
     return
   }
   // Any message brings the chat its report: the words to write are given, so nobody has to think of them.
-  if (ok) return under(`${done}${stop}${mistakes} Write "Fix ${mend === 1 ? 'it' : 'them'}" in the chat.${needs}${linked}${unchecked}`)
-  under(`${done}${stop}${mistakes} The chat does not know yet${hostAsks ? '' : ': tell it'}.${needs}${linked}${unchecked}`)
+  if (ok) return under(`${done}${stop}${mistakes}${partly} Write "Fix ${mend + part === 1 ? 'it' : 'them'}" in the chat.${needs}${linked}${unchecked}`)
+  under(`${done}${stop}${mistakes}${partly} The chat does not know yet${hostAsks ? '' : ': tell it'}.${needs}${linked}${unchecked}`)
   keepAsk.hidden = !hostAsks
   keepAsk.disabled = false
 }

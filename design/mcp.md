@@ -357,6 +357,31 @@ command is that handler on a port. Its endpoint is `/mcp`.
     name what an earlier one put there. One with nothing left but such texts is said as left to
     those changes, and fails where one of them does, so the card never counts as made what no change
     made.
+  - **A text changed only in part, which no change names, is said to the chat, not the person.** A
+    translation in a chat (2026-12-26) left out one text of 177: "Question" to "Pregunta" everywhere
+    made it "Pregunta @current of @total", which a screen reader says, and the card said all was in.
+    So `inPart` lists each text a change with no path left with other words, tags and what H5P fills
+    in (`@score`, `:num`, `%d`, `{total}`) not counted, where the words changed are a text's whole
+    words elsewhere in the file as it came, and no change names the text's place or sets a value
+    that holds it. Only in a list that rewrites the file's texts, as a translation does: one with
+    five such changes or more. With fewer a word is renamed, and what that alters in part was asked
+    for: on 16 files of 13 types, a word that is a text of its own renamed everywhere listed texts
+    in 88 of 96 runs before this, each changed as asked. A tag, a mark or what H5P fills in is no
+    text's whole words, though nearly every file has an empty text; the words several changes took
+    out of one text are counted together, the longest first; a change that put the same text back
+    took none. At most 15 are said, each with the first three changes that altered it, and the rest
+    counted, as a file may hold a million such texts. The page cannot tell a half-translated text
+    from one that reads right, so the chat is told to read each and to keep every change it has,
+    and to add one for each, its path and the whole text as new: put right, or as it is now where
+    it reads right, which names it, so no later report lists it. The person sees how many "may be
+    only partly changed", with the words to write in the chat ("Check it"), since the chat acts
+    only at their next message and they may download before it (the owner's, 2026-12-26), or the
+    press where no word reached the chat; with a change that failed, the one "Fix them" brings
+    both. What the chat is told of a change, when it is given the file, says that one with no path
+    changes the same words inside longer texts, each of which needs a change of its own. Out of
+    its reach: a text no change touched at all, which was 92 of 100
+    texts a list forgot in 2,942 runs on those files, and a word changed inside what H5P fills in,
+    as "Score" in `@maxScore`.
   - **A change with one reading alone is mended, and said; none other is guessed.** Each failed
     change waits for the person's next message, and fails again in each later call, as every call
     applies the whole list to the file as attached; a card that sent the chat a message itself
@@ -393,7 +418,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     file's text as it was given after it, since the report takes its place there and the next
     changes name places in it (not in a press's message, where the context still holds it); each
     path and quote on one line, a line break or a control in a file's key a space: what to fix and how first,
-    then the likely mistakes, then what is only for its reply (a library, an address, a removal to
+    then the likely mistakes, then the texts changed in part, then what is only for its reply (a library, an address, a removal to
     check), each list cut at 15 and not the words, so a long one never cuts off what to do. A
     change that failed is mended and never left out, or the person is told: the next card cannot
     see that a list came back shorter. The person sees how many could not be made and how many

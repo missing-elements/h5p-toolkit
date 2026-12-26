@@ -137,6 +137,8 @@ beforeAll(async () => {
     await writeFile(join(dir, 'photo.png'), HELD['photo.png']!)
     await buildPackage(PICTURE, join(dir, 'rivers.h5p'), { base: dir })
     HELD['rivers.h5p'] = await readFile(join(dir, 'rivers.h5p'))
+    await buildPackage({ ...META, type: 'H5P.MultiChoice', title: 'One question', params: { question: '<p>Which is a lake?</p>', answers: [{ text: '<p>Baikal</p>', correct: true }, { text: '<p>Nile</p>' }] } }, join(dir, 'question.h5p'), { base: dir })
+    HELD['question.h5p'] = await readFile(join(dir, 'question.h5p'))
     for (const [name, by] of [['older.h5p', -1], ['later.h5p', 1]] as const) {
       HELD[name] = await exportedAs(HELD['rivers.h5p'], (manifest) => {
         const main = manifest.preloadedDependencies.find((each: { machineName: string }) => each.machineName === 'H5P.Column')
@@ -181,8 +183,8 @@ const packageCard = (address: string, held: string | null, toldOk = true, readOk
   let said = false
   addEventListener('message', (event) => {
     if (event.data?.source !== 'h5p-play') return
-    const { type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped, otherFile } = event.data
-    window.heard.push({ type, state, names, title, name, text, applied, total, failed, did, problems, notes, libraries, links, checked, stopped, otherFile })
+    const { type, state, names, title, name, text, applied, total, failed, did, inPart, problems, notes, libraries, links, checked, stopped, otherFile } = event.data
+    window.heard.push({ type, state, names, title, name, text, applied, total, failed, did, inPart, problems, notes, libraries, links, checked, stopped, otherFile })
     const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
     if (!said) { said = true; tell({ type: 'asks' }) }
     if (type === 'needs-package' || type === 'needs-files') tell(${held === null ? "{ type: 'no-package' }" : `{ type: 'package', link: location.origin + '/store/${held}', name: '${held}' }`})
@@ -192,7 +194,7 @@ const packageCard = (address: string, held: string | null, toldOk = true, readOk
   })
 </script>`
 type Problem = { path: string, message: string }
-type Heard = { type: string, state?: string, names?: string[], title?: string, name?: string, text?: string, applied?: number, total?: number, failed?: Problem[], did?: Problem[], problems?: Problem[], notes?: Problem[], libraries?: string[], links?: string[], checked?: boolean, stopped?: string, otherFile?: boolean }
+type Heard = { type: string, state?: string, names?: string[], title?: string, name?: string, text?: string, applied?: number, total?: number, failed?: Problem[], did?: Problem[], inPart?: Problem[], problems?: Problem[], notes?: Problem[], libraries?: string[], links?: string[], checked?: boolean, stopped?: string, otherFile?: boolean }
 
 describe('the play page, with a package of the person\'s own (h5p_edit)', () => {
   it('framed, fetches the package from the address its parent gives, plays it as it is, and gives the chat its two files at once, or on a press where the chat would not take them so', async () => {
@@ -389,6 +391,35 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       expect(await played.isVisible('#keep-ask')).toBe(true)
     } finally {
       await page.close()
+    }
+  })
+
+  it('gives the card each text a change altered in part, for the chat, and tells the person how many, with the words to write or the press', async () => {
+    // Five of a text's whole words each, as a translation's list has: "Check" is in "Check the answers…" too, which none names.
+    const labels = [['Check', 'Comprobar'], ['Submit', 'Enviar'], ['Retry', 'Reintentar'], ['Show solution', 'Mostrar solución'], ['Show tip', 'Mostrar pista']].map(([old, into]) => ({ op: 'replace', old, new: into, all: true }))
+    const failing = { op: 'replace', path: 'content.question', old: 'no such words', new: 'x' }
+    for (const [changes, toldOk, label, press] of [
+      // The chat was told: any message brings it the report, so the words to write are given.
+      [labels, true, /^All changes are in\. (\d+) texts? may be only partly changed\. Write "Check (it|them)" in the chat\.$/, false],
+      // No word reached it: the press tells it.
+      [labels, false, /^All changes are in\. (\d+) texts? may be only partly changed\. The chat does not know yet\.$/, true],
+      // With a change that failed, one message brings both.
+      [[...labels, failing], true, /^1 change could not be made yet\. (\d+) texts? may be only partly changed\. Write "Fix them" in the chat\.$/, false]
+    ] as const) {
+      const page = await browser.newPage()
+      try {
+        chatPage = packageCard(changesLink([...changes]), 'question.h5p', toldOk)
+        await page.goto(CHAT)
+        const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+        await expect.poll(() => played.textContent('#keep-label'), { timeout: 90_000 }).toMatch(label)
+        expect(await played.isVisible('#keep-ask')).toBe(press)
+        const report = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
+        expect(report.failed).toHaveLength(changes.length - labels.length)
+        expect(report.inPart).toContainEqual({ path: 'content.UI.a11yCheck', message: expect.stringMatching(/^is now "Comprobar the answers\..*", where changes\[0\] changed only "Check"$/) })
+        expect(Number(label.exec((await played.textContent('#keep-label'))!)![1])).toBe(report.inPart!.length)
+      } finally {
+        await page.close()
+      }
     }
   })
 
