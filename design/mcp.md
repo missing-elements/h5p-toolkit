@@ -377,7 +377,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
     only partly changed", with the words to write in the chat ("Check it"), since the chat acts
     only at their next message and they may download before it (the owner's, 2026-12-26), or the
     press where no word reached the chat; with a change that failed, the one "Fix them" brings
-    both. What the chat is told of a change, when it is given the file, says that one with no path
+    both. A tab, which has no chat, says how many
+    alone. What the chat is told of a change, when it is given the file, says that one with no path
     changes the same words inside longer texts, each of which needs a change of its own. Out of
     its reach: a text no change touched at all, which was 92 of 100
     texts a list forgot in 2,942 runs on those files, and a word changed inside what H5P fills in,

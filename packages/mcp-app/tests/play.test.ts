@@ -398,6 +398,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
     // Five of a text's whole words each, as a translation's list has: "Check" is in "Check the answers…" too, which none names.
     const labels = [['Check', 'Comprobar'], ['Submit', 'Enviar'], ['Retry', 'Reintentar'], ['Show solution', 'Mostrar solución'], ['Show tip', 'Mostrar pista']].map(([old, into]) => ({ op: 'replace', old, new: into, all: true }))
     const failing = { op: 'replace', path: 'content.question', old: 'no such words', new: 'x' }
+    const PART = ['content.UI.a11yCheck', 'content.UI.a11yRetry']
     for (const [changes, toldOk, label, press] of [
       // The chat was told: any message brings it the report, so the words to write are given.
       [labels, true, /^All changes are in\. (\d+) texts? may be only partly changed\. Write "Check (it|them)" in the chat\.$/, false],
@@ -415,11 +416,23 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
         expect(await played.isVisible('#keep-ask')).toBe(press)
         const report = (await page.evaluate('window.heard') as Heard[]).find((message) => message.type === 'findings')!
         expect(report.failed).toHaveLength(changes.length - labels.length)
+        // Each text of the type's own that holds one of the five words beside others, and no other.
+        expect(report.inPart!.map(({ path }) => path)).toEqual(PART)
         expect(report.inPart).toContainEqual({ path: 'content.UI.a11yCheck', message: expect.stringMatching(/^is now "Comprobar the answers\..*", where changes\[0\] changed only "Check"$/) })
-        expect(Number(label.exec((await played.textContent('#keep-label'))!)![1])).toBe(report.inPart!.length)
+        expect(Number(label.exec((await played.textContent('#keep-label'))!)![1])).toBe(PART.length)
       } finally {
         await page.close()
       }
+    }
+    // In a tab, with no chat to write to: how many, and no more.
+    const tab = await browser.newPage()
+    try {
+      await tab.goto(changesLink(labels))
+      await tab.waitForSelector('main[data-state="asking"]')
+      await tab.setInputFiles('#files', { name: 'question.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['question.h5p']!) })
+      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 90_000 }).toBe(`All changes are in. ${PART.length} texts may be only partly changed.`)
+    } finally {
+      await tab.close()
     }
   })
 

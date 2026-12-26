@@ -527,10 +527,12 @@ function hand({ id, title, name, text }) {
 // What the card found once it applied the changes: what to fix first, with what to do, then what is only
 // for the chat's reply. Each list is cut, not the words, so a long one never cuts off what to do.
 const LISTED_MOST = 15
+// As long as a path a change may name (lib/changes.mjs): none the chat can use is cut, and a longer one names no place.
+const PATH_MOST = 1000
 // A line break or a control in a file's key or text would start a line of its own in the report: each is a space.
 const flat = (words) => words.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]+/g, ' ')
 const listed = (problems) => {
-  const all = (Array.isArray(problems) ? problems : []).filter((each) => typeof each?.path === 'string' && typeof each?.message === 'string').map(({ path, message }) => `- ${flat(path.slice(0, 300))} ${flat(message.slice(0, 300))}`)
+  const all = (Array.isArray(problems) ? problems : []).filter((each) => typeof each?.path === 'string' && typeof each?.message === 'string').map(({ path, message }) => `- ${flat(path.slice(0, PATH_MOST))} ${flat(message.slice(0, 300))}`)
   return all.length > LISTED_MOST ? [...all.slice(0, LISTED_MOST), `- and ${all.length - LISTED_MOST} more like these`] : all
 }
 const texts = (list) => (Array.isArray(list) ? list : []).filter((each) => typeof each === 'string').slice(0, LISTED_MOST).map((each) => flat(each.slice(0, 200)))

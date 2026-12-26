@@ -1156,8 +1156,11 @@ function findingsTold(ok: boolean): void {
     ? 'No change was made.'
     : failed ? `${failed} ${failed === 1 ? 'change' : 'changes'} could not be made${framed ? ' yet' : ''}.` : Number(report.total) === 1 ? 'The change is in.' : 'All changes are in.'
   const stop = changedStop ? ` The changed activity does not play here: ${changedStop.replace(/^The changed file does not play: /, '')}` : typeof report.stopped === 'string' && report.stopped ? ` ${report.stopped}` : ''
+  // A text a change for another altered in part may read right: said as that, for the chat to read each (design/mcp.md).
+  const part = ((report.inPart as unknown[] | undefined)?.length ?? 0) + (Number(report.inPartMore) || 0)
+  const partly = part ? ` ${part} ${part === 1 ? 'text' : 'texts'} may be only partly changed.` : ''
   // In a tab, with no chat to fix anything or to be told: what was done, and no more.
-  if (!framed) return under(`${done}${stop}`)
+  if (!framed) return under(`${done}${stop}${partly}`)
   const libraries = (report.libraries as string[] | undefined) ?? []
   const needs = libraries.length ? ` It needs ${libraries.join(', ')}, which the file lacks: "With current libraries" makes one that holds ${libraries.length === 1 ? 'it' : 'them'}.` : ''
   const links = (report.links as string[] | undefined) ?? []
@@ -1165,9 +1168,6 @@ function findingsTold(ok: boolean): void {
   const unchecked = report.checked === false ? ' The changed content could not be checked here.' : ''
   const mend = failed + problems + (report.stopped ? 1 : 0)
   const mistakes = problems ? ` The check found ${problems === 1 ? 'a mistake' : `${problems} mistakes`}.` : ''
-  // A text a change for another altered in part may read right: said as that, for the chat to read each (design/mcp.md).
-  const part = ((report.inPart as unknown[] | undefined)?.length ?? 0) + (Number(report.inPartMore) || 0)
-  const partly = part ? ` ${part} ${part === 1 ? 'text' : 'texts'} may be only partly changed.` : ''
   // Nothing to fix, but a note, a library or an address the chat should say: the press still tells it where no word reached it.
   const more = ['notes', 'libraries', 'links', 'versions'].some((key) => ((report![key] as unknown[] | undefined)?.length ?? 0) > 0)
   if (!mend && part) {
