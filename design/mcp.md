@@ -661,9 +661,10 @@ and another site's were the same file, so a change to the card's protocol took t
   which plays a video from an address an earlier card gave, keeps the files the person gave too.
   Where the browser refuses the page its Cache no tick is offered. The question's tick, on until
   unticked and remembered (for the page alone where the browser cannot remember it), keeps nothing
-  and looks for nothing when off; "Forget them" under the activity drops all of it, and with it
-  what the copy offered a question still shown. A picture in the question's list is drawn small on
-  a canvas from the file's bytes, not loaded from an address of the file, which the code scan reads
+  and looks for nothing when off, and unticking drops what was kept, since "Forget them" shows only
+  under an activity whose files are kept; that drops all of it too, and either takes with it what
+  the copy offered a question still shown. A picture in the question's list is drawn small on a
+  canvas from the file's bytes, not loaded from an address of the file, which the code scan reads
   as the person's text made into a page. Storage of a framed page is the browser's per site on top,
   may be refused or dropped, and every failure is silent: the page asks. Not decided by the owner
   as built: that the tick starts on, the 30 days and the 500 MB. Tried in the MCP Apps repository's

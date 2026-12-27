@@ -2063,23 +2063,30 @@ useKept.addEventListener('click', () => {
 })
 // A browser that has a Cache and gives this page none keeps nothing: the tick would promise what it does not do.
 void askCopy().then((given) => { if (!given) keepFilesBox.hidden = true })
-// The person's tick: off, nothing is kept and nothing kept is looked for; what is kept stays until it is forgotten.
+/** Drops the copy, and what it gave the question: none of it is offered, or said to be from here. Whether it is done. */
+async function dropCopy(): Promise<boolean> {
+  if (!await forgetKept()) return false
+  const said = offered.size + fromBrowser.size > 0
+  offered.clear()
+  fromBrowser.clear()
+  // A question still shown is drawn again without the offer.
+  if (said && main.dataset.state === 'asking' && !opening && !whole && !packing) ask(linksFor(filesFor(wanted).missing).missing)
+  return true
+}
+// The person's tick: off, nothing is kept or looked for, and what was kept goes, since no card would then offer to forget it.
 keepFiles.addEventListener('change', () => {
   setKeeps(keepFiles.checked)
-  announce(keepFiles.checked ? `A copy is kept in this browser for ${KEPT_DAYS} days.` : 'No copy is kept in this browser.')
+  if (keepFiles.checked) return announce(`A copy is kept in this browser for ${KEPT_DAYS} days.`)
+  void dropCopy().then((done) => { if (done && !keepFiles.checked) announce('No copy is kept in this browser.') })
 })
 keptFilesForget.addEventListener('click', () => {
   keptFilesForget.disabled = true
-  void forgetKept().then((done) => {
+  // What came from the copy is not kept again by a build after this.
+  const from = [...fromBrowser].map((path) => placed.get(path))
+  void dropCopy().then((done) => {
     keptFilesForget.disabled = false
     if (!done) return
-    // What the copy gave this card goes with it: none of it is offered, said to be from here, or kept again.
-    const offers = offered.size > 0
-    offered.clear()
-    for (const path of fromBrowser) ownFiles.delete(placed.get(path) as File)
-    fromBrowser.clear()
-    // A question still shown is drawn again without the offer, before the words below take the focus.
-    if (offers && main.dataset.state === 'asking' && !useKept.hidden && !whole && !packing) ask(linksFor(filesFor(wanted).missing).missing)
+    for (const file of from) if (file) ownFiles.delete(file)
     keptFilesForget.hidden = true
     keptFilesText.textContent = 'Forgotten: this browser keeps none of your files now. A later card asks for them.'
     announce(keptFilesText.textContent)

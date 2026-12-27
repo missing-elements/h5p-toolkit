@@ -1797,6 +1797,34 @@ describe('the play page, with several files of the person\'s own, and a copy of 
     }
   })
 
+  it('drops what was kept where the person unticks, and offers it no more', async () => {
+    const context = await browser.newContext()
+    const keys = 'caches.open("h5p-play-kept-files-v1").then((cache) => cache.keys()).then((keys) => keys.length)'
+    try {
+      const first = await context.newPage()
+      await first.goto(link(PICTURE))
+      await first.waitForSelector('main[data-state="asking"]')
+      await first.setInputFiles('#files', png('holiday.png'))
+      await expect.poll(() => first.textContent('#kept-files-text'), { timeout: 90_000 }).toBe(`Your picture is ${KEPT}`)
+      expect(await first.evaluate(keys)).toBeGreaterThan(0)
+      await first.close()
+      const page = await context.newPage()
+      await page.goto(link({ ...PICTURE, title: 'Another picture' }))
+      await page.waitForSelector('#use-kept:visible')
+      await page.uncheck('#keep-files')
+      await expect.poll(() => page.evaluate(keys)).toBe(0)
+      await expect.poll(() => page.isHidden('#use-kept')).toBe(true)
+      expect(await page.textContent('#ask-text')).toBe('This activity uses photo.png. It stays in your browser.')
+      expect(await page.isChecked('#keep-files')).toBe(false)
+      // Ticked again: it is asked for as before, and kept once given.
+      await page.check('#keep-files')
+      await page.setInputFiles('#files', png('photo.png'))
+      await expect.poll(() => page.textContent('#kept-files-text'), { timeout: 90_000 }).toBe(`Your picture is ${KEPT}`)
+    } finally {
+      await context.close()
+    }
+  })
+
   it('builds with the file the parent gives, not with one this browser kept under its name', async () => {
     const context = await browser.newContext()
     try {
