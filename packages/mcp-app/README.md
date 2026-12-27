@@ -6,8 +6,9 @@ custom connector by its public https address; the card has played in Claude, Cha
 Grok's free web plan took the connector (2026-12-03). It is an
 [MCP](https://modelcontextprotocol.io) server over HTTP, and its card is an
 [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): it is built on that open
-standard alone, with nothing made for one chat app, so it plays in any chat that draws MCP Apps
-and lets a card frame a page. On the same origin it serves the play
+standard alone, so it plays in any chat that draws MCP Apps and lets a card frame a page. One
+field is a chat's own: `openai/widgetDomain`, written only where you give `domain`, as the
+standard leaves the form of a card's origin to each chat. On the same origin it serves the play
 page the reply's card frames, and the build page beside it. The activity is built and played in the person's browser. For
 Claude Desktop and other apps on your computer, use [`h5p-mcp`](../mcp/README.md).
 

@@ -385,6 +385,8 @@ describe('the app server', () => {
     ]
     const changed = await call('h5p_edit', { changes: asked2 })
     expect(changed.isError).toBeFalsy()
+    // The earlier listing's reference beside changes: the answer is the same, whole.
+    expect(await call('h5p_edit', { package: reference, changes: asked2 })).toEqual(changed)
     expect(textOf(changed)).toMatch(/^The card applies the 6 changes to a copy of the person's file in their browser, keeps its libraries, pictures and videos as they are, and plays it: this server never gets the file, and nothing was stored\. The card finds the file in their browser, where it kept the one they chose, or asks them to choose it again\./)
     expect(textOf(changed)).toContain('tells you in your context, at the person\'s next message')
     expect(textOf(changed)).toContain('what you asked the card to change, not that it is done')

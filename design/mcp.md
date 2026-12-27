@@ -156,11 +156,12 @@ command is that handler on a port. Its endpoint is `/mcp`.
   cards: a JSON block that parses, of the right type, with the build page's plain address and
   "Paste your chat's JSON", in 3 of 3, and no link with the source (2026-11-25).
 - **Built on MCP Apps alone, and no file goes through a chat** (the owner's call, 2026-12-27).
-  The card speaks to a chat in the standard's messages and no other: `ui/initialize`, the tool's
-  input and result as notifications, `ui/notifications/size-changed`, `ui/open-link`,
-  `ui/message`, `ui/update-model-context`, and `ui/download-file`, which is in the standard's
-  draft and its SDK and not in the text of 2026-01-26, and is used only where a chat names it in
-  its capabilities. The server writes the standard's fields: `_meta.ui.resourceUri` on a tool,
+  The card speaks to a chat in the standard's messages and no other: `ui/initialize`; the
+  notifications `initialized` and `size-changed`, which it sends, and `tool-input`,
+  `tool-input-partial`, `tool-result`, `tool-cancelled` and `host-context-changed`, which it
+  hears; `ui/open-link`, `ui/message` and `ui/update-model-context`; and `ui/download-file`, which
+  is in the standard's draft and its SDK and not in the text of 2026-01-26, and is used only where
+  a chat names it in its capabilities. The server writes the standard's fields: `_meta.ui.resourceUri` on a tool,
   `_meta.ui.csp`, `prefersBorder` and `domain` on the card, and the resource's own description.
   Until then each had ChatGPT's own way beside it (`window.openai`, `openai/outputTemplate`,
   `openai/widgetCSP`), from before ChatGPT took the standard; OpenAI's documentation now says to
