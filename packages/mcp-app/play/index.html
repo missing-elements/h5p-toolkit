@@ -114,15 +114,9 @@
     <div class="play-bar">
       <div class="play-about">
         <p class="play-title" id="title"></p>
-        <!-- Beside what the activity is, where it takes no row of a narrow card's: the host's feedback page, and
-            before it the host's question of one press, each where its host.json names an address for it. -->
-        <div class="play-sub" id="sub">
+        <!-- Beside what the activity is, where it takes no row of a narrow card's: the host's feedback page, where its host.json names one. -->
+        <div class="play-sub">
           <p class="play-meta" id="meta"></p>
-          <p class="play-rate" id="rate" hidden>
-            <span id="rate-said">Did it work?</span>
-            <button type="button" class="play-rate-answer" value="worked">Yes</button>
-            <button type="button" class="play-rate-answer" value="failed">No</button>
-          </p>
           <a class="play-feedback" id="feedback" target="_blank" rel="noopener" hidden><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg><span id="feedback-label">Feedback</span></a>
         </div>
       </div>
@@ -135,6 +129,12 @@
         <a class="button button-solid" id="download" download hidden><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><span id="download-label">Download .h5p</span></a>
       </p>
     </div>
+    <!-- The host's question of one press, where its host.json names an address for the answer: under Download once a save
+        is done, or at once under an error. Above what comes and goes, so that nothing moves it from under a press. -->
+    <p class="play-rate" id="rate" hidden>
+      <span id="rate-said">Did the activity work?</span>
+      <span class="play-rate-answers" id="rate-answers"><button type="button" class="button" value="worked">Yes</button><button type="button" class="button" value="failed">No</button></span>
+    </p>
     <!-- A choice for Download, of an activity built here: the same file without its libraries, as H5P.com exports one. -->
     <label class="play-check play-bare" id="bare-box" hidden><input type="checkbox" id="bare"><span>Without libraries: a much smaller file, for a site that already has this content type</span></label>
     <!-- Where the person chose to always load a video's host in this browser: said, with the way back. -->

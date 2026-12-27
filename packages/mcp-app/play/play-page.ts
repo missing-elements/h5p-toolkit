@@ -88,10 +88,10 @@ const edit = $<HTMLAnchorElement>('edit')
 const hand = $<HTMLButtonElement>('hand')
 const feedback = $<HTMLAnchorElement>('feedback')
 const feedbackLabel = $('feedback-label')
-const sub = $('sub')
 const rate = $('rate')
 const rateSaid = $('rate-said')
-const rateAnswers = [...rate.querySelectorAll<HTMLButtonElement>('button')]
+const rateAnswersBox = $('rate-answers')
+const rateAnswers = [...rateAnswersBox.querySelectorAll<HTMLButtonElement>('button')]
 const player = $('player') as HTMLElementTagNameMap['h5p-player']
 player.runtime = runtime
 // Untrusted, as every package plays, with its libraries from this page's own copy of the pack, or
@@ -150,6 +150,11 @@ let told = ''
 const links = new Map<string, string>()
 /** The names the source gives the files the package last built plays from an address: a preview. */
 let previewed: string[] = []
+/** Whether the host's question was told to a screen reader, or answered, and whether it goes with the words said next. */
+let questionTold = false
+let sayQuestion = false
+/** Words on their way to a screen reader. */
+let announcing: ReturnType<typeof setTimeout> | undefined
 /** Whether Download was pressed on a preview, and its package is not saved yet. */
 let keeping = false
 /** Whether the parent was asked for the bytes of those files, and has not brought them yet. */
@@ -312,6 +317,7 @@ function show(state: State, text: string): void {
   if (status.textContent !== text) status.textContent = text
   status.dataset.state = state
   toParent({ type: 'status', state, text })
+  tellQuestion()
 }
 
 /** The loader, with what is being done. */
@@ -528,19 +534,41 @@ const shownNow = (): Record<string, string> => ({
   ...(installPack.libraries.some(({ machineName }) => machineName === typeNamed) && { type: typeNamed })
 })
 
+/** The host's question, due and showing, told to a screen reader once: with the words on their way
+ * there, or alone. The save, the host's word and an activity that starts late each may be what shows it. */
+function tellQuestion(): void {
+  if (questionTold || !('due' in rate.dataset) || !rate.offsetHeight) return
+  questionTold = sayQuestion = true
+  if (announcing === undefined) announce('')
+}
+
+/** A save is done, or left to the person: the host's question is due, as an activity is judged once
+ * the person has what they came for. */
+function askAfterSave(): void {
+  rate.dataset.due = ''
+  tellQuestion()
+}
+
 /** The host's question, answered with one press and sent from here as a form: `rating`, `from` and what
  * `shownNow` says. A 2xx is the host's word that it has it, and its `more` is where the link leads after (design/mcp.md). */
 function askWhetherItWorked(rating: URL): void {
-  sub.dataset.rate = 'asks'
   rate.hidden = false
   rateSaid.tabIndex = -1
-  const answered = (said: string, state: 'sent' | 'unsent', byKey: boolean): void => {
-    for (const button of rateAnswers) button.hidden = true
+  tellQuestion()
+  const answered = (said: string, state: 'sent' | 'unsent', byKey: boolean, more: URL | null = null): void => {
+    rateAnswersBox.hidden = true
     rateSaid.textContent = said
-    sub.dataset.rate = state
-    // A press by key stood on a button that is gone: the link after it takes its place, or the words where there is none.
-    if (byKey && !feedback.hidden) feedback.focus()
-    else if (byKey) rateSaid.focus()
+    rate.dataset.answer = state
+    questionTold = true
+    // Where more can be said is linked beside the thanks: the feedback link itself, so there are never two.
+    if (more) {
+      feedback.href = more.href
+      feedbackLabel.textContent = 'Tell us more'
+      feedback.hidden = false
+      rate.append(feedback)
+    }
+    // A press by key stood on a button that is gone: that link takes its place, or the words where there is none.
+    if (byKey) (more ? feedback : rateSaid).focus()
     announce(said)
   }
   for (const button of rateAnswers) {
@@ -553,12 +581,7 @@ function askWhetherItWorked(rating: URL): void {
         .then(async (answer) => {
           if (!answer.ok) throw new Error(String(answer.status))
           const more = ofThisSite(((await answer.json().catch(() => null)) as { more?: unknown } | null)?.more, rating)
-          if (more) {
-            feedback.href = more.href
-            feedbackLabel.textContent = 'Tell us more'
-            feedback.hidden = false
-          }
-          answered('Thank you.', 'sent', byKey)
+          answered('Thank you.', 'sent', byKey, more)
         })
         .catch(() => answered('Your answer was not sent.', 'unsent', byKey))
     })
@@ -597,7 +620,12 @@ function linksFor(paths: string[]): { linked: Record<string, string>, missing: s
 function announce(text: string): void {
   if (!announcer) return
   announcer.textContent = ''
-  setTimeout(() => { announcer.textContent = text }, 50)
+  clearTimeout(announcing)
+  announcing = setTimeout(() => {
+    announcing = undefined
+    announcer.textContent = sayQuestion ? `${text} ${rateSaid.textContent}`.trim() : text
+    sayQuestion = false
+  }, 50)
 }
 
 /** The endings a file field takes for those paths: a `.jpeg` where a `.jpg` is named, and the other way. */
@@ -975,6 +1003,7 @@ function saying(text: string, { busy = false } = {}): void {
   }
   download[busy ? 'setAttribute' : 'removeAttribute']('aria-disabled', 'true')
   downloadLabel.textContent = busy ? 'Saving…' : 'Download .h5p'
+  if (!busy) askAfterSave()
   announce(text)
 }
 
@@ -2008,7 +2037,7 @@ download.addEventListener('click', (event) => {
   if (!kept) return
   if (hostSaves === null) {
     // A tab of the page's own: the browser saves what its link names.
-    if (!framed) return
+    if (!framed) return askAfterSave()
     // Framed, with no parent that saves: the frame may drop the download with nothing said (#114).
     // A tab the parent opens builds the package again and saves it, where a tab builds the same one.
     if (hostOpens && tabBuilds() && !opening) {
