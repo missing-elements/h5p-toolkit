@@ -47,8 +47,9 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
 
 - **No file of the person's comes through the chat.** MCP Apps has no way to hand a card a file a person attached,
   so the same happens in every chat: the source names each picture, video or recording, the card
-  asks the person to choose it on their device, and it stays in their browser, which keeps a copy
-  for 30 days so that a later card need not ask. An `.h5p` to change is chosen in the card too.
+  asks the person to choose it on their device, and it stays in their browser. Where the browser has
+  storage for the page and the person leaves the tick on, it keeps a copy for 30 days, so that a
+  later card need not ask. An `.h5p` to change is chosen in the card too.
 
 - **The card frames the play page**, which builds the activity in the person's browser and plays
   it there.
@@ -163,10 +164,9 @@ What the server receives, and what it keeps:
   file the activity uses, and the person chooses it in the card, in their browser.
 - It stores nothing and logs nothing of a request. Whoever hosts it may log requests on their own
   side: that is the host's to say.
-- A package up to about 8 MB is saved through the chat. A bigger one, with a video in it, is saved
-  by a tab of the play page, which asks for the video and builds the package again.
-  A changed copy of the person's own package has no such tab, which would not have the file: one
-  over 8 MB may not save in a chat.
+- A package up to about 8 MB is saved through the chat. For a bigger one, as with a video in it,
+  the page says to open Download in a new tab, which saves it. A changed copy of the person's own
+  package over 8 MB may not save in a chat.
 
 A host that takes a web-standard handler serves the same server without the command:
 

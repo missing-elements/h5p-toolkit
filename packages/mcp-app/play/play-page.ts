@@ -705,6 +705,8 @@ function showAsk(listed: string, one: boolean): void {
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
+/** How many files of other names are listed at once. */
+const SPARES = 12
 /** How wide a picture is read for the question's list, in pixels: four times its row's, for a dense screen. */
 const THUMB = 128
 /** A tick, for a file that is here and is no picture to show. */
@@ -767,7 +769,10 @@ function listFiles(missing: string[]): void {
   const found = filesFor(wanted)
   const { linked } = linksFor(found.missing)
   // A package the files may be in is no file of the activity's, and is read where it is given.
-  spares = found.unused.filter((file) => !/\.h5p$/i.test(file.name)).slice(0, 12)
+  const other = found.unused.filter((file) => !/\.h5p$/i.test(file.name))
+  const fitting = (file: File): boolean => missing.some((path) => sameKind(path, file.name))
+  // Those that may be one of the missing first, and so many at once: the rest follow as these are placed.
+  spares = [...other.filter(fitting), ...other.filter((file) => !fitting(file))].slice(0, SPARES)
   askList.hidden = !several
   askSpare.hidden = !several || !spares.length
   if (!several) {
@@ -804,8 +809,8 @@ function listFiles(missing: string[]): void {
     return row
   }))
   if (!spares.length) return
-  const count = spares.length
-  askSpareText.textContent = `${count === 1 ? 'One file you chose has' : `${count} files you chose have`} another name than the activity uses. Say which ${count === 1 ? 'it' : 'each'} is.`
+  const count = other.length
+  askSpareText.textContent = `${count === 1 ? 'One file you chose has' : `${count} files you chose have`} another name than the activity uses. Say which ${count === 1 ? 'it' : 'each'} is.${count > spares.length ? ` The first ${spares.length} are here, and the others follow as you place these.` : ''}`
   askSpareList.replaceChildren(...spares.map((file, index) => {
     const fits = missing.filter((path) => sameKind(path, file.name))
     if (!fits.length) return fileRow(file, file.name, `a .${kind(file.name)} file: none is needed`, true, null)
@@ -2047,19 +2052,30 @@ oneInput.addEventListener('change', () => {
   picking = null
   if (file && path !== null) place(path, file)
 })
-// The files this browser kept under the names the activity uses: used on the person's press.
+// The files this browser kept under the names the activity uses: used on the person's press, those the copy still
+// has, since another card may have dropped it after they were offered here.
 useKept.addEventListener('click', () => {
   if (whole || packing) return
-  for (const path of linksFor(filesFor(wanted).missing).missing) {
-    const file = offered.get(path)
-    if (!file) continue
-    placed.set(path, file)
-    ownFiles.add(file)
-    fromBrowser.add(path)
-  }
-  notFetched = ''
-  void play()
-  if (main.dataset.state === 'asking') choose.focus()
+  const paths = linksFor(filesFor(wanted).missing).missing.filter((path) => offered.has(path))
+  useKept.disabled = true
+  void keptNamed(paths, baseName).then((still) => {
+    useKept.disabled = false
+    if (whole || packing) return
+    for (const path of paths) {
+      const file = offered.get(path)
+      const now = still[path]
+      if (!file || !now || now.size !== file.size || now.lastModified !== file.lastModified) {
+        offered.delete(path)
+        continue
+      }
+      placed.set(path, now)
+      ownFiles.add(now)
+      fromBrowser.add(path)
+    }
+    notFetched = ''
+    void play()
+    if (main.dataset.state === 'asking') choose.focus()
+  })
 })
 // A browser that has a Cache and gives this page none keeps nothing: the tick would promise what it does not do.
 void askCopy().then((given) => { if (!given) keepFilesBox.hidden = true })
@@ -2067,10 +2083,12 @@ void askCopy().then((given) => { if (!given) keepFilesBox.hidden = true })
 async function dropCopy(): Promise<boolean> {
   if (!await forgetKept()) return false
   const said = offered.size + fromBrowser.size > 0
+  const asking = main.dataset.state === 'asking' && !opening && !whole && !packing
+  // An activity already built keeps the file it was built with; a question still shown asks for it again.
+  if (asking) for (const path of fromBrowser) placed.delete(path)
   offered.clear()
   fromBrowser.clear()
-  // A question still shown is drawn again without the offer.
-  if (said && main.dataset.state === 'asking' && !opening && !whole && !packing) ask(linksFor(filesFor(wanted).missing).missing)
+  if (said && asking) ask(linksFor(filesFor(wanted).missing).missing)
   return true
 }
 // The person's tick: off, nothing is kept or looked for, and what was kept goes, since no card would then offer to forget it.

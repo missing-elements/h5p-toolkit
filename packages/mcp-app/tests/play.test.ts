@@ -1702,6 +1702,14 @@ describe('the play page, with several files of the person\'s own, and a copy of 
       expect(await page.textContent('#ask-spare-text')).toBe('2 files you chose have another name than the activity uses. Say which each is.')
       expect(await page.$$eval('#ask-spare-list li', (list) => list.map((row) => `${row.querySelector('.play-file-name > span')?.textContent}: ${[...row.querySelectorAll('option')].map((option) => option.textContent).join(', ')}`))).toEqual(['IMG_1.png: Which is it?, owl.png, hare.png', 'IMG_2.png: Which is it?, owl.png, hare.png'])
       expect(await page.textContent('#status')).toBe('2 files you chose have another name than the activity uses. Say which each is. Still needed: owl.png and hare.png.')
+      // More than are listed at once are counted, and those that may be one of the missing come first.
+      const many = await browser.newPage()
+      await many.goto(link(GAME))
+      await many.waitForSelector('main[data-state="asking"]')
+      await many.setInputFiles('#files', [...Array.from({ length: 12 }, (_, at) => ({ name: `song${at}.mp3`, mimeType: 'audio/mpeg', buffer: Buffer.from('a song') })), png('IMG_1.png'), png('IMG_2.png')])
+      await expect.poll(() => many.textContent('#ask-spare-text')).toBe('14 files you chose have another name than the activity uses. Say which each is. The first 12 are here, and the others follow as you place these.')
+      expect(await many.$$eval('#ask-spare-list li', (list) => list.map((row) => row.querySelector('.play-file-name > span')?.textContent).slice(0, 3))).toEqual(['IMG_1.png', 'IMG_2.png', 'song0.mp3'])
+      await many.close()
       // A row's own button takes one file for it; one of another kind is not what its name says, and is said.
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#ask-list button[aria-label="Choose the file for hare.png"]')])
       expect(await page.getAttribute('#one-file', 'accept')).toBe('.png')
@@ -1816,8 +1824,21 @@ describe('the play page, with several files of the person\'s own, and a copy of 
       await expect.poll(() => page.isHidden('#use-kept')).toBe(true)
       expect(await page.textContent('#ask-text')).toBe('This activity uses photo.png. It stays in your browser.')
       expect(await page.isChecked('#keep-files')).toBe(false)
-      // Ticked again: it is asked for as before, and kept once given.
+      // Dropped by one card while another offers the file: that one's press finds it gone, and asks.
       await page.check('#keep-files')
+      const other = await context.newPage()
+      await other.goto(link(PICTURE))
+      await other.setInputFiles('#files', png('holiday.png'))
+      await expect.poll(() => other.textContent('#kept-files-text'), { timeout: 90_000 }).toBe(`Your picture is ${KEPT}`)
+      const third = await context.newPage()
+      await third.goto(link({ ...PICTURE, title: 'A third picture' }))
+      await third.waitForSelector('#use-kept:visible')
+      await other.click('#kept-files-forget')
+      await expect.poll(() => other.evaluate(keys)).toBe(0)
+      await third.click('#use-kept')
+      await expect.poll(() => third.isHidden('#use-kept')).toBe(true)
+      expect(await third.getAttribute('main', 'data-state')).toBe('asking')
+      // Ticked again: it is asked for as before, and kept once given.
       await page.setInputFiles('#files', png('photo.png'))
       await expect.poll(() => page.textContent('#kept-files-text'), { timeout: 90_000 }).toBe(`Your picture is ${KEPT}`)
     } finally {
@@ -1920,6 +1941,9 @@ describe('the play page, with several files of the person\'s own, and a copy of 
       await expect.poll(() => rows(played(page)), { timeout: 30_000 }).toEqual(['here fox.png (from this browser)', 'here owl.png (from this browser)', 'needed hare.png'])
       await page.evaluate(`window.tell({ type: 'files', files: [new File([Uint8Array.from(atob('${PNG}'), (char) => char.charCodeAt(0))], 'fox.png', { type: 'image/png' })] })`)
       await expect.poll(() => rows(played(page))).toEqual(['here fox.png', 'here owl.png (from this browser)', 'needed hare.png'])
+      // Unticked, the one from the copy is asked for too: the chat's own stays.
+      await played(page).uncheck('#keep-files')
+      await expect.poll(() => rows(played(page))).toEqual(['here fox.png', 'needed owl.png', 'needed hare.png'])
       await played(page).setInputFiles('#files', png('owl.png'))
       await expect.poll(() => rows(played(page))).toEqual(['here fox.png', 'here owl.png', 'needed hare.png'])
       expect(await played(page).isHidden('#ask-spare')).toBe(true)
