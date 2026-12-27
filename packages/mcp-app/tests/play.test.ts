@@ -1532,7 +1532,7 @@ describe('the build page', () => {
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/)
     expect(html).toContain('Paste your chat\'s JSON')
     // What the person changes here reaches the chat only in the file: said to one a chat sent.
-    expect(html).toMatch(/<p class="hint when-linked">\s*Changed it here\? The chat sees your changes only in the file: ask it there for the\s+next change, and choose the \.h5p you downloaded when its card asks for the file\.\s*<\/p>/)
+    expect(html).toMatch(/<p class="hint when-linked">\s*Changed it here\? The chat sees your changes only in the file: say there that you have a\s+new file to change, and choose the \.h5p you downloaded when its card asks for it\.\s*<\/p>/)
     // Its script under the name that stays is one line, which loads the hashed script kept for good.
     const named = await fetch(`${origin}/h5p/build/build-page.js`)
     expect(named.headers.get('cache-control')).toBe('no-cache')
