@@ -636,34 +636,38 @@ and another site's were the same file, so a change to the card's protocol took t
 - **A file the person gave is kept in the browser, and found by a later card** (#454). A card is a
   page of its own and remembers nothing, so every card asked for the same file.
   The page keeps what the person chose in its origin's Cache (`kept-files.ts`): a file's bytes
-  once, by its name and a hash of the bytes, read in parts so that a large video is never held whole
-  (by name, size and date two files could be one: the review of #493); the files a source was built
-  with, by the source's hash; the file last given under each name; and a package by the fingerprint
-  of its text. **The same source is built with its files and asks nothing**: a reply drawn again is
-  that. **Another source that names a file the same way is offered it, shown, and uses it on a
-  press**: a name is not what a file is, and a pasted picture is `image.png` in every chat, so the
-  wrong one would play with no word. **A package is opened with no question where the card's changes
-  name its fingerprint**, which is what the changes were written for; the card that reads a package
-  first has none, and asks. It is looked in once the card has said it holds no file; with an earlier
-  card, after the parent's moment, and not while that card's chat is bringing a file, so a file such
-  a card gives goes first, and is not kept; where that file does not come, the copy is looked in
-  then. A build that a file from the parent began while the copy was read is built again with what
-  the copy held, or the question would stay with every file here. Kept for 30 days since a card last
-  used it, 500 MB in all, the longest unused dropped first: every look in the copy first drops what
-  is past its days, so they hold where no card writes again. **A keep is all or none**: files that
-  weigh more than the 500 MB together are not written, and where the person unticks or forgets while
-  it is written, in this card or another, or the browser has no room, what it wrote is taken back
-  and nothing is said to be kept. A preview, which plays a video from an address an earlier card
-  gave, keeps the files the person gave too. The question's tick, on until unticked and remembered
-  (for the page alone where the browser cannot remember it), keeps nothing and looks for nothing
-  when off; "Forget them" under the activity drops all of it, and with it what the copy offered a
-  question still shown. A picture in the question's list is drawn small on a canvas from the file's
-  bytes, not loaded from an address of the file, which the code scan reads as the person's text made
-  into a page. Storage of a framed page is the browser's per site on top, may be refused or dropped,
-  and every failure is silent: the page asks. Not decided by the owner as built: that the tick
-  starts on, the 30 days and the 500 MB. Tried in the MCP Apps repository's test host, where the
-  next card found the file (2026-12-27). Not tried: in a card of a real chat, in Firefox or in
-  Safari, where a framed page's storage does not last.
+  once, by its name and a hash of the bytes (by name, size and date two files could be one: the
+  review of #493), read in parts for the hash alone, a file taken from the copy being one Blob,
+  which the browser holds as it will; the files a source was built with, by the source's hash; the
+  file last given under each name; and a package by the fingerprint of its text. **The same source
+  is built with its files and asks nothing**: a reply drawn again is that. **Another source that
+  names a file the same way is offered it, shown, and uses it on a press**: a name is not what a
+  file is, and a pasted picture is `image.png` in every chat, so the wrong one would play with no
+  word. **A package is opened with no question where the card's changes name its fingerprint**,
+  which is what the changes were written for; the card that reads a package first has none, and
+  asks. It is looked in once the card has said it holds no file; with an earlier card, after the
+  parent's moment, and not while that card's chat is bringing a file, so a file such a card gives
+  goes first, and is not kept; where that file does not come, the copy is looked in then. Of
+  several files, one an earlier card gives, or the person chooses, by a path's name takes the place
+  of the copy's. A build that a file from the parent began while the copy was read is built again
+  with what the copy held, or the question would stay with every file here. Kept for 30 days since
+  a card last used it, 500 MB in all, the longest unused dropped first: every look in the copy
+  first drops what is past its days, so they hold where no card writes again. **A keep is all or
+  none**: files that weigh more than the 500 MB together are not written, and where the person
+  unticks or forgets while it is written, in this card or another, or the browser has no room, what
+  it wrote is taken back, a name or a source it replaced says again what it said, and nothing is
+  said to be kept. A look the person forgets or unticks under gives nothing either. A preview,
+  which plays a video from an address an earlier card gave, keeps the files the person gave too.
+  Where the browser refuses the page its Cache no tick is offered. The question's tick, on until
+  unticked and remembered (for the page alone where the browser cannot remember it), keeps nothing
+  and looks for nothing when off; "Forget them" under the activity drops all of it, and with it
+  what the copy offered a question still shown. A picture in the question's list is drawn small on
+  a canvas from the file's bytes, not loaded from an address of the file, which the code scan reads
+  as the person's text made into a page. Storage of a framed page is the browser's per site on top,
+  may be refused or dropped, and every failure is silent: the page asks. Not decided by the owner
+  as built: that the tick starts on, the 30 days and the 500 MB. Tried in the MCP Apps repository's
+  test host, where the next card found the file (2026-12-27). Not tried: in a card of a real chat,
+  in Firefox or in Safari, where a framed page's storage does not last.
 - **The page fetches the person's files itself, from the addresses its parent gives** (`links`):
   for an earlier card only, since this one gives none.
   A picture, whose size the build reads, is fetched whole before the build, one file after

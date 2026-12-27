@@ -8,7 +8,7 @@ import { MADE_BEFORE, pinned, type Packs } from './libraries'
 import { MARK, applyChanges, checkChanges, findingsOf, markOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
 import { frameRead } from './frame'
 import { keepHosts, keptHosts } from './kept'
-import { KEPT_DAYS, canKeep, forgetKept, keepBuilt, keepPackage, keeps, keptFor, keptNamed, keptPackage, keyOf, setKeeps } from './kept-files'
+import { KEPT_DAYS, askCopy, canKeep, forgetKept, keepBuilt, keepPackage, keeps, keptFor, keptNamed, keptPackage, keyOf, setKeeps } from './kept-files'
 import { bareName, baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sameKind, sized, sourceFromFragment, videoHosts, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
@@ -916,8 +916,18 @@ function take(given: File[], mine = false): void {
     chosen.clear()
     own.clear()
     placed.clear()
+    fromBrowser.clear()
   }
   if (mine) notFetched = ''
+  // Where several are, one given by a path's name takes the place of what is there: the person's of any, the chat's
+  // of what came from this browser's copy, which it goes before.
+  for (const path of wanted) {
+    const before = placed.get(path)
+    if (!before || !(mine || fromBrowser.has(path)) || !files.some((file) => file.name === baseName(path))) continue
+    if (chosen.get(before.name) === before) chosen.delete(before.name)
+    placed.delete(path)
+    fromBrowser.delete(path)
+  }
   for (const file of files) {
     chosen.set(file.name, file)
     if (mine) {
@@ -2051,6 +2061,8 @@ useKept.addEventListener('click', () => {
   void play()
   if (main.dataset.state === 'asking') choose.focus()
 })
+// A browser that has a Cache and gives this page none keeps nothing: the tick would promise what it does not do.
+void askCopy().then((given) => { if (!given) keepFilesBox.hidden = true })
 // The person's tick: off, nothing is kept and nothing kept is looked for; what is kept stays until it is forgotten.
 keepFiles.addEventListener('change', () => {
   setKeeps(keepFiles.checked)

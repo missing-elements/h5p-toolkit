@@ -1877,6 +1877,31 @@ describe('the play page, with several files of the person\'s own, and a copy of 
     }
   })
 
+  it('takes a file the chat gives, or the person chooses, by its name over the one this browser kept for it', async () => {
+    const context = await browser.newContext()
+    try {
+      await keptInCard(context, GAME, [png('fox.png'), png('owl.png'), png('hare.png')], `Your files are ${KEPT}`)
+      const page = await context.newPage()
+      chatPage = card(GAME, 'window.tell = tell')
+      // Of the three it kept, the browser has dropped one: the other two are here, and the question stays for it.
+      await context.addInitScript(`{
+        const match = Cache.prototype.match
+        Cache.prototype.match = async function (request, options) { return String(request.url ?? request).includes(encodeURIComponent('|hare.png')) ? undefined : match.call(this, request, options) }
+      }`)
+      await page.goto(CHAT)
+      await expect.poll(() => rows(played(page)), { timeout: 30_000 }).toEqual(['here fox.png (from this browser)', 'here owl.png (from this browser)', 'needed hare.png'])
+      await page.evaluate(`window.tell({ type: 'files', files: [new File([Uint8Array.from(atob('${PNG}'), (char) => char.charCodeAt(0))], 'fox.png', { type: 'image/png' })] })`)
+      await expect.poll(() => rows(played(page))).toEqual(['here fox.png', 'here owl.png (from this browser)', 'needed hare.png'])
+      await played(page).setInputFiles('#files', png('owl.png'))
+      await expect.poll(() => rows(played(page))).toEqual(['here fox.png', 'here owl.png', 'needed hare.png'])
+      expect(await played(page).isHidden('#ask-spare')).toBe(true)
+      await played(page).setInputFiles('#files', png('hare.png'))
+      await page.waitForFunction(heardReady, undefined, { timeout: 90_000 })
+    } finally {
+      await context.close()
+    }
+  })
+
   it('keeps the file the person gave where the activity plays its video from the chat, as after a whole build', async () => {
     const context = await browser.newContext()
     const BOTH = { ...META, type: 'H5P.Column', title: 'A picture and a clip', params: { content: [PICTURE.params.content[0], VIDEO.params.content[0]] } }
