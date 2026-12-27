@@ -12,8 +12,13 @@ class Held {
   entries = new Map<string, Response>()
   /** Runs before each write, with its address: waits, or throws as a browser with no room does. */
   before: (address: string) => Promise<void> | void = () => {}
+  /** Runs before each read, with its address. */
+  reading: (address: string) => Promise<unknown> | void = () => {}
   async match(request: string | { url: string }): Promise<Response | undefined> {
-    return this.entries.get(typeof request === 'string' ? request : request.url)?.clone()
+    const address = typeof request === 'string' ? request : request.url
+    const found = this.entries.get(address)?.clone()
+    await this.reading(address)
+    return found
   }
 
   async put(address: string, response: Response): Promise<void> {
@@ -48,6 +53,8 @@ interface Kept {
   keepPackage: (mark: string, file: File) => Promise<boolean>
   keptPackage: (mark: string) => Promise<File | null>
   forgetKept: () => Promise<boolean>
+  askCopy: () => Promise<boolean>
+  canKeep: () => boolean
 }
 const MODULE = '../play/kept-files'
 let kept: Kept
@@ -67,7 +74,7 @@ beforeEach(async () => {
     removeItem: (key: string) => { onStore(); stored.delete(key) }
   })
   // A copy that is dropped is another from then on: a hand on the old one writes where nothing reads.
-  vi.stubGlobal('caches', { open: async (name: string) => { expect(name).toBe(CACHE); return held }, delete: async () => { held = new Held(); return true } })
+  vi.stubGlobal('caches', { open: async (name: string) => { expect(name).toBe(CACHE); return held }, has: async () => false, delete: async () => { held = new Held(); return true } })
   vi.resetModules()
   kept = await import(/* @vite-ignore */ MODULE) as Kept
 })
@@ -174,6 +181,81 @@ describe('the copy of a person\'s files in their browser', () => {
     expect(held.kinds()).toEqual(before)
     expect(Object.keys(await kept.keptFor('one', ['fox.png']))).toEqual(['fox.png'])
     expect(await kept.keptFor('two', ['owl.png', 'hare.png'])).toEqual({})
+  })
+
+  it('leaves each name and source with the file it had, where a keep that replaces them does not go through', async () => {
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'the first') }, named)).toBe(true)
+    // The new file and its name are written, and the browser refuses the source's word.
+    held.before = (address) => { if (address.includes('/kept/built/')) throw new DOMException('no room', 'QuotaExceededError') }
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'the second') }, named)).toBe(false)
+    expect(await (await kept.keptFor('one', ['photo.png']))['photo.png']!.text()).toBe('the first')
+    expect(await (await kept.keptNamed(['photo.png'], named))['photo.png']!.text()).toBe('the first')
+    expect(held.kinds()).toEqual(['built', 'file', 'name', 'used'])
+    // Unticked half way: no more is kept, and what was kept before stays until it is forgotten.
+    held.before = (address) => { if (address.includes('/kept/built/')) stored.set('h5p-play-keep-files', 'no') }
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'the third') }, named)).toBe(false)
+    held.before = () => {}
+    stored.clear()
+    expect(await (await kept.keptFor('one', ['photo.png']))['photo.png']!.text()).toBe('the first')
+    expect(await (await kept.keptNamed(['photo.png'], named))['photo.png']!.text()).toBe('the first')
+  })
+
+  it('leaves the word another keep wrote meanwhile, and brings back nothing that was forgotten', async () => {
+    const other = { address: '', text: '' }
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'the first') }, named)).toBe(true)
+    // Another card gives the name a file of its own before this keep fails.
+    held.before = (address) => {
+      if (!address.includes('/kept/built/')) return
+      other.address = [...held.entries.keys()].find((each) => each.includes('/kept/name/'))!
+      other.text = 'the other card\'s'
+      held.entries.set(other.address, new Response(other.text, { headers: { 'x-kept': String(Date.now()) } }))
+      throw new DOMException('no room', 'QuotaExceededError')
+    }
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'the second') }, named)).toBe(false)
+    expect(await held.entries.get(other.address)!.clone().text()).toBe(other.text)
+    // Forgotten while a keep replaces what was here: the old word does not come back with it.
+    held.before = () => {}
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'the first') }, named)).toBe(true)
+    held.before = async (address) => { if (address.includes('/kept/built/')) await kept.forgetKept() }
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'the second') }, named)).toBe(false)
+    expect(held.kinds()).toEqual([])
+  })
+
+  it('takes back a keep of which one file is gone when it is done', async () => {
+    held.before = (address) => {
+      // The browser drops the first file's bytes while the source's word is written.
+      if (address.includes('/kept/built/')) held.entries.delete([...held.entries.keys()].find((each) => each.includes('/kept/file/'))!)
+    }
+    expect(await kept.keepBuilt('one', { 'fox.png': file('fox.png', 'a fox'), 'owl.png': file('owl.png', 'an owl') }, named)).toBe(false)
+    expect(held.kinds()).toEqual([])
+  })
+
+  it('gives no file to a look begun before the person forgot them, or unticked', async () => {
+    expect(await kept.keepBuilt('one', { 'photo.png': file('photo.png', 'a picture') }, named)).toBe(true)
+    expect(await kept.keepPackage('0a1b2c3d', file('rivers.h5p', 'a package'))).toBe(true)
+    // Each look has the file in hand when the person acts: it is not given all the same.
+    const meanwhile = (act: () => unknown) => { held.reading = async (address) => { if (address.includes('/kept/used/')) await act() } }
+    meanwhile(() => stored.set('h5p-play-keep-files', 'no'))
+    expect(await kept.keptFor('one', ['photo.png'])).toEqual({})
+    stored.clear()
+    const before = held
+    for (const looked of [() => kept.keptFor('one', ['photo.png']), () => kept.keptNamed(['photo.png'], named), () => kept.keptPackage('0a1b2c3d')]) {
+      held = before
+      held.reading = () => {}
+      expect(Object.keys(await looked() ?? {}).length || await looked()).toBeTruthy()
+      meanwhile(() => kept.forgetKept())
+      expect(await looked() ?? {}).toEqual({})
+    }
+  })
+
+  it('offers no tick where the browser has a Cache and gives the page none of it', async () => {
+    expect(await kept.askCopy()).toBe(true)
+    expect(kept.canKeep()).toBe(true)
+    expect(held.kinds()).toEqual([])
+    vi.stubGlobal('caches', { has: async () => { throw new DOMException('denied', 'SecurityError') } })
+    expect(await kept.askCopy()).toBe(false)
+    expect(kept.canKeep()).toBe(false)
+    expect(kept.keeps()).toBe(false)
   })
 
   it('writes nothing of files that weigh more than is kept in all', async () => {
