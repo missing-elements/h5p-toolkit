@@ -1,7 +1,5 @@
-// The person's own files, kept in this browser between cards (#454). Each card is a page of its
-// own and remembers nothing, so without a copy every card asks for the same file again. The copy is
-// in this origin's Cache, which no server reads. A framed page has one per site on top of it, and a
-// browser may give it none or drop it: every way in here fails quietly, and the page asks as before.
+// The person's own files, kept in this browser between cards (#454): in this origin's Cache, which no server
+// reads. A browser may give the page none, or drop it: every way in here fails quietly, and the page asks.
 
 const CACHE = 'h5p-play-kept-files-v1'
 const SWITCH = 'h5p-play-keep-files'
@@ -10,11 +8,18 @@ export const KEPT_DAYS = 30
 /** The most bytes kept in all: the files used longest ago go first. */
 const MOST = 500_000_000
 const DAY = 86_400_000
+/** How much of a file is read at once for its hash: a large video is never held whole. */
+const PART = 8_000_000
+
+/** The person's tick where the browser could not remember it: it holds for this page. */
+let ticked: boolean | undefined
+/** How often the copy was dropped: a keep begun before a drop has kept nothing. */
+let forgets = 0
 
 /** Whether files are kept here: where the browser gives this page a Cache, until the person unticks it. */
 export function keeps(): boolean {
   try {
-    return 'caches' in globalThis && localStorage.getItem(SWITCH) !== 'no'
+    return 'caches' in globalThis && (ticked ?? localStorage.getItem(SWITCH) !== 'no')
   } catch {
     return false
   }
@@ -34,12 +39,14 @@ export function setKeeps(on: boolean): void {
   try {
     if (on) localStorage.removeItem(SWITCH)
     else localStorage.setItem(SWITCH, 'no')
-  } catch { /* nowhere to remember it: it is asked again */ }
+    ticked = undefined
+  } catch {
+    ticked = on
+  }
 }
 
-// An entry's address: this origin's, and never fetched. `file`: the bytes, by what the file is;
-// `used`: when a card last used them; `built`: the files a source was built with, by its key;
-// `name`: the file last given under a name; `package`: the one last opened with a fingerprint.
+// An entry's address, never fetched. `file`: the bytes; `used`: when a card last used them; `built`: a source's
+// files, by its key; `name`: the file last given under a name; `package`: the one last opened, by its fingerprint.
 type Kind = 'file' | 'used' | 'built' | 'name' | 'package'
 const at = (kind: Kind, key: string): string => new URL(`kept/${kind}/${encodeURIComponent(key)}`, location.href).href
 const kindAt = (address: string): { kind: string, key: string } => {
@@ -47,32 +54,57 @@ const kindAt = (address: string): { kind: string, key: string } => {
   return { kind, key: decodeURIComponent(key) }
 }
 
-/** What a file is, without reading it: its name, its size and when it was last changed. */
-const idOf = (file: File): string => `${file.name}|${file.size}|${file.lastModified}`
-
-const word = (text: string): Response => new Response(text, { headers: { 'x-kept': String(Date.now()) } })
+const hex = (hash: ArrayBuffer): string => [...new Uint8Array(hash).subarray(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 
 /** A key for a source: the same text, the same key. */
 export async function keyOf(text: string): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return [...new Uint8Array(hash).subarray(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
 }
 
-/** A file's bytes, written once: a card that uses it again writes only when. */
-async function put(cache: Cache, file: File): Promise<string> {
-  const id = idOf(file)
+/** What each file read from here is: one a card uses again is not read again for it. */
+const known = new WeakMap<File, string>()
+
+/** What a file is: its name and its bytes, as a hash of its parts' hashes. Two of one name, size and date are two. */
+async function idOf(file: File): Promise<string> {
+  const before = known.get(file)
+  if (before) return before
+  const hashes = new Uint8Array(Math.ceil(file.size / PART) * 32)
+  for (let part = 0; part * PART < file.size; part++) {
+    hashes.set(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.slice(part * PART, (part + 1) * PART).arrayBuffer())), part * 32)
+  }
+  const id = `${hex(await crypto.subtle.digest('SHA-256', hashes))}|${file.size}|${file.name}`
+  known.set(file, id)
+  return id
+}
+
+const word = (text: string): Response => new Response(text, { headers: { 'x-kept': String(Date.now()) } })
+
+/** What an entry says, where it was written within `KEPT_DAYS`: one older is as none. */
+async function said(cache: Cache, kind: Kind, key: string): Promise<string | undefined> {
+  const response = await cache.match(at(kind, key))
+  if (!response || Date.now() - (Number(response.headers.get('x-kept')) || 0) > KEPT_DAYS * DAY) return undefined
+  return response.text()
+}
+
+/** A file's bytes, written once: a card that uses it again writes only when. `wrote`: what was not here before. */
+async function put(cache: Cache, file: File, wrote: string[]): Promise<string> {
+  const id = await idOf(file)
   if (!await cache.match(at('file', id))) {
+    wrote.push(at('file', id), at('used', id))
     await cache.put(at('file', id), new Response(file, { headers: { 'content-type': file.type || 'application/octet-stream', 'x-name': encodeURIComponent(file.name), 'x-size': String(file.size), 'x-modified': String(file.lastModified) } }))
   }
   await cache.put(at('used', id), word(String(Date.now())))
   return id
 }
 
+/** The file of that id, where a card used it within `KEPT_DAYS`. */
 async function get(cache: Cache, id: string | undefined): Promise<File | null> {
   const response = id ? await cache.match(at('file', id)) : undefined
-  if (!response) return null
+  if (!id || !response || await said(cache, 'used', id) === undefined) return null
   const name = decodeURIComponent(response.headers.get('x-name') ?? '')
-  return new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '', lastModified: Number(response.headers.get('x-modified')) || 0 })
+  const file = new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '', lastModified: Number(response.headers.get('x-modified')) || 0 })
+  known.set(file, id)
+  return file
 }
 
 /** Drops what no card used for `KEPT_DAYS`, then the files used longest ago while more than `MOST` is kept. */
@@ -98,23 +130,53 @@ async function trim(cache: Cache): Promise<void> {
   }
 }
 
-/** Keeps the files a source was built with, by the path it names each: found again for that source, and each under its name for another. Whether they are kept. */
-export async function keepBuilt(key: string, files: Record<string, File>, nameOf: (path: string) => string): Promise<boolean> {
-  if (!keeps() || !Object.keys(files).length) return false
+/** The copy to look in, with what is past its days dropped first: a card that only reads it holds it to them too. */
+async function tidied(): Promise<Cache> {
+  const cache = await caches.open(CACHE)
+  await trim(cache)
+  return cache
+}
+
+/** One keep: the files' bytes, then what `refs` says of their ids. All of it or none: where the person unticked
+ * or forgot meanwhile, or the browser had no room, what it wrote is taken back. Whether it is kept. */
+async function keep(files: File[], refs: (ids: string[]) => [kind: Kind, key: string, text: string][]): Promise<boolean> {
+  // More than is kept in all: none of it is written, since the trim would drop it at once.
+  if (!keeps() || !files.length || files.reduce((sum, file) => sum + file.size, 0) > MOST) return false
+  const turn = forgets
+  const still = (): boolean => keeps() && turn === forgets
+  let cache: Cache | undefined
+  const wrote: string[] = []
   try {
-    const cache = await caches.open(CACHE)
-    const ids: Record<string, string> = {}
-    for (const [path, file] of Object.entries(files)) {
-      ids[path] = await put(cache, file)
-      await cache.put(at('name', nameOf(path)), word(ids[path]))
+    cache = await caches.open(CACHE)
+    const ids: string[] = []
+    for (const file of files) if (still()) ids.push(await put(cache, file, wrote))
+    for (const [kind, key, text] of still() ? refs(ids) : []) {
+      wrote.push(at(kind, key))
+      await cache.put(at(kind, key), word(text))
     }
-    await cache.put(at('built', key), word(JSON.stringify(ids)))
-    await trim(cache)
-    // A file heavier than all that is kept went with the trim: said as not kept.
-    return Boolean(await cache.match(at('file', Object.values(ids)[0]!)))
-  } catch {
-    return false
-  }
+    if (still()) {
+      await trim(cache)
+      // Asked of the copy as it is now: one dropped meanwhile, in this card or another, holds none of this.
+      const now = await caches.open(CACHE)
+      const here = await Promise.all(ids.map((id) => now.match(at('file', id))))
+      if (still()) return here.every(Boolean)
+    }
+  } catch { /* no room, or no Cache after all: taken back below */ }
+  try {
+    for (const address of cache ? wrote : []) await cache!.delete(address)
+    // What stays is held to the most that is kept, which a write that failed half way may have passed.
+    if (cache && turn === forgets) await trim(cache)
+  } catch { /* gone with the copy */ }
+  return false
+}
+
+/** Keeps the files a source was built with, by the path it names each: found again for that source, and each under its name for another. Whether they are kept. */
+export function keepBuilt(key: string, files: Record<string, File>, nameOf: (path: string) => string): Promise<boolean> {
+  const paths = Object.keys(files)
+  return keep(paths.map((path) => files[path]!), (ids) => [
+    ...paths.map((path, index): [Kind, string, string] => ['name', nameOf(path), ids[index]!]),
+    ['built', key, JSON.stringify(Object.fromEntries(paths.map((path, index) => [path, ids[index]])))]
+  ])
 }
 
 /** The files this very source was built with before, for the paths asked, where they are still here. */
@@ -122,8 +184,8 @@ export async function keptFor(key: string, paths: string[]): Promise<Record<stri
   const found: Record<string, File> = {}
   if (!keeps()) return found
   try {
-    const cache = await caches.open(CACHE)
-    const ids = JSON.parse(await (await cache.match(at('built', key)))?.text() ?? '{}') as Record<string, unknown>
+    const cache = await tidied()
+    const ids = JSON.parse(await said(cache, 'built', key) ?? '{}') as Record<string, unknown>
     for (const path of paths) {
       const file = await get(cache, typeof ids[path] === 'string' ? ids[path] : undefined)
       if (file) found[path] = file
@@ -137,9 +199,9 @@ export async function keptNamed(paths: string[], nameOf: (path: string) => strin
   const found: Record<string, File> = {}
   if (!keeps()) return found
   try {
-    const cache = await caches.open(CACHE)
+    const cache = await tidied()
     for (const path of paths) {
-      const file = await get(cache, await (await cache.match(at('name', nameOf(path))))?.text())
+      const file = await get(cache, await said(cache, 'name', nameOf(path)))
       if (file) found[path] = file
     }
   } catch { /* none */ }
@@ -147,25 +209,14 @@ export async function keptNamed(paths: string[], nameOf: (path: string) => strin
 }
 
 /** Keeps a package the person opened, by the fingerprint of its text, which a later card's changes name. */
-export async function keepPackage(mark: string, file: File): Promise<boolean> {
-  if (!keeps()) return false
-  try {
-    const cache = await caches.open(CACHE)
-    const id = await put(cache, file)
-    await cache.put(at('package', mark), word(id))
-    await trim(cache)
-    return Boolean(await cache.match(at('file', id)))
-  } catch {
-    return false
-  }
-}
+export const keepPackage = (mark: string, file: File): Promise<boolean> => keep([file], ([id]) => [['package', mark, id!]])
 
 /** The package last opened with that fingerprint, where it is still here. */
 export async function keptPackage(mark: string): Promise<File | null> {
   if (!keeps()) return null
   try {
-    const cache = await caches.open(CACHE)
-    return await get(cache, await (await cache.match(at('package', mark)))?.text())
+    const cache = await tidied()
+    return await get(cache, await said(cache, 'package', mark))
   } catch {
     return null
   }
@@ -173,6 +224,7 @@ export async function keptPackage(mark: string): Promise<File | null> {
 
 /** Drops every file kept here. Whether it is done. */
 export async function forgetKept(): Promise<boolean> {
+  forgets++
   try {
     await caches.delete(CACHE)
     return true

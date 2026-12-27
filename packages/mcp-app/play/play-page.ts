@@ -126,8 +126,10 @@ let spares: File[] = []
 let picking: string | null = null
 /** What is said once above the question, of a choice that was not taken. */
 let saidOfChoice = ''
-/** The address each picture given is shown from in the question, made once and given back when the activity plays. */
-const shown = new Map<File, string>()
+/** What the question says of a file the chat did not bring, until the person gives one: a question asked again keeps it. */
+let notFetched = ''
+/** Each picture given, small, as the question shows it: read once, and let go when the activity plays. */
+const shown = new Map<File, Promise<ImageBitmap | null>>()
 /** The files the person gave, or let be used from this browser's copy: those are kept there, never one the chat gave. */
 const ownFiles = new Set<File>()
 /** The files this browser kept under a name the source uses, by path: offered, and used on the person's press. */
@@ -622,7 +624,7 @@ function ask(missing: string[]): void {
   const keptWords = !kept.length ? '' : kept.length === missing.length
     ? ` ${one ? `${names[0]} was` : 'They were'} kept in this browser from an earlier card: use ${one ? 'it' : 'them'}, or choose ${one ? 'another' : 'others'}.`
     : ` ${kept.length} of them ${kept.length === 1 ? 'was' : 'were'} kept in this browser from an earlier card.`
-  askText.textContent = `${saidOfChoice}${words}${keptWords}`
+  askText.textContent = notFetched || `${saidOfChoice}${words}${keptWords}`
   saidOfChoice = ''
   useKept.hidden = !kept.length
   useKept.textContent = kept.length === 1 ? 'Use the kept file' : `Use the ${kept.length} kept files`
@@ -655,27 +657,40 @@ function ask(missing: string[]): void {
   reveal()
 }
 
-/** Looks in this browser's copy for the files still missing, once for a path: those this source was built with
- * are used, those kept under a name it uses are offered. Whether it looks: `play` follows once it has. */
+/** Looks in this browser's copy for the files still missing, once for a path, and not while the chat brings one:
+ * those this source was built with are used, those kept under a name it uses are offered. Whether it looks: `play` follows. */
 function lookFor(missing: string[]): boolean {
   const fresh = missing.filter((path) => !looked.has(path))
-  if (!fresh.length || !sourceKey || !keeps()) return false
+  if (!fresh.length || !sourceKey || !keeps() || givenLeft) return false
   for (const path of fresh) looked.add(path)
   const build = builds
+  let found = false
   const stillMissing = (): Set<string> => new Set(linksFor(filesFor(wanted).missing).missing)
+  // A file the chat began to bring meanwhile goes first: the copy is looked in again once that has come, or has not.
+  const chatFirst = (): boolean => {
+    if (givenLeft) for (const path of fresh) looked.delete(path)
+    return givenLeft > 0
+  }
   void (async () => {
     const built = await keptFor(await sourceKey!, fresh)
+    if (chatFirst()) return
     for (const [path, file] of Object.entries(built)) {
       if (!stillMissing().has(path)) continue
       placed.set(path, file)
       ownFiles.add(file)
       fromBrowser.add(path)
+      found = true
     }
     const named = await keptNamed([...stillMissing()].filter((path) => fresh.includes(path)), baseName)
-    for (const [path, file] of Object.entries(named)) if (sameKind(path, file.name)) offered.set(path, file)
+    if (chatFirst()) return
+    for (const [path, file] of Object.entries(named)) {
+      if (!sameKind(path, file.name) || !stillMissing().has(path)) continue
+      offered.set(path, file)
+      found = true
+    }
   })().catch(() => { /* a copy that cannot be read is none: the person is asked */ }).then(() => {
-    // A file that came meanwhile began a build of its own.
-    if (build === builds && !whole && !packing) void play()
+    // A file that came meanwhile began a build of its own, without what was found here: built again with it.
+    if ((build === builds || found) && !whole && !packing) void play()
   })
   return true
 }
@@ -690,6 +705,8 @@ function showAsk(listed: string, one: boolean): void {
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
+/** How wide a picture is read for the question's list, in pixels: four times its row's, for a dense screen. */
+const THUMB = 128
 /** A tick, for a file that is here and is no picture to show. */
 function tick(): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg')
@@ -701,6 +718,23 @@ function tick(): SVGSVGElement {
   return svg
 }
 
+/** A small picture of a file that is one, drawn from its bytes and not loaded from an address of it.
+ * One the browser cannot read as a picture stays empty. */
+function pictureOf(file: File): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.setAttribute('aria-hidden', 'true')
+  const read = (): Promise<ImageBitmap | null> => Promise.resolve().then(() => createImageBitmap(file, { resizeWidth: THUMB, resizeQuality: 'medium' })).catch(() => null)
+  void (shown.get(file) ?? shown.set(file, read()).get(file)!).then((small) => {
+    if (!small) return
+    // A browser that reads it whole is not left to draw it whole.
+    const scale = Math.min(1, THUMB / small.width)
+    canvas.width = Math.max(1, Math.round(small.width * scale))
+    canvas.height = Math.max(1, Math.round(small.height * scale))
+    canvas.getContext('2d')?.drawImage(small, 0, 0, canvas.width, canvas.height)
+  })
+  return canvas
+}
+
 /** A row of the question: a picture of the file where it is one, the name, a second line, and what is pressed. */
 function fileRow(file: File | undefined, name: string, second: string, here: boolean, control: HTMLElement | null): HTMLLIElement {
   const row = document.createElement('li')
@@ -708,12 +742,8 @@ function fileRow(file: File | undefined, name: string, second: string, here: boo
   if (here) row.dataset.here = ''
   const thumb = document.createElement('span')
   thumb.className = 'play-file-thumb'
-  if (file && called(file.name) === 'picture') {
-    const image = document.createElement('img')
-    image.alt = ''
-    image.src = shown.get(file) ?? shown.set(file, URL.createObjectURL(file)).get(file)!
-    thumb.append(image)
-  } else if (here) thumb.append(tick())
+  if (file && called(file.name) === 'picture') thumb.append(pictureOf(file))
+  else if (here) thumb.append(tick())
   const text = document.createElement('span')
   text.className = 'play-file-name'
   const first = document.createElement('span')
@@ -741,10 +771,17 @@ function listFiles(missing: string[]): void {
   askList.hidden = !several
   askSpare.hidden = !several || !spares.length
   if (!several) {
-    // One file named, and one given that is of another kind: said, since no name says why it was not taken.
+    // One file named, and files given that were not taken: said of each, since no name says why.
     const [path] = missing
-    const [other] = spares
-    if (path !== undefined && other && !askText.textContent?.includes(other.name)) askText.textContent = `${other.name} is a .${kind(other.name)} file, and this activity uses a .${kind(path)} one. ${askText.textContent}`
+    if (path === undefined || !spares.length) return
+    const listed = (files: File[]): string => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(files.map((file) => file.name))
+    const fits = spares.filter((file) => sameKind(path, file.name))
+    const others = spares.filter((file) => !fits.includes(file))
+    const why = [
+      others.length === 1 ? `${others[0]!.name} is a .${kind(others[0]!.name)} file, and this activity uses a .${kind(path)} one.` : others.length ? `${listed(others)} are not .${kind(path)} files: this activity uses a .${kind(path)} one.` : '',
+      fits.length ? `${listed(fits)} are ${fits.length} .${kind(path)} files, and this activity uses one: choose that one alone.` : ''
+    ].filter(Boolean).join(' ')
+    if (!askText.textContent?.startsWith(why)) askText.textContent = `${why} ${askText.textContent}`
     return
   }
   askList.replaceChildren(...wanted.map((path) => {
@@ -816,6 +853,7 @@ function place(path: string, file: File): void {
     own.add(file.name)
     ownFiles.add(file)
     fromBrowser.delete(path)
+    notFetched = ''
   }
   void play()
   // The row pressed was drawn anew: the next file to give has the focus, where one is left.
@@ -879,6 +917,7 @@ function take(given: File[], mine = false): void {
     own.clear()
     placed.clear()
   }
+  if (mine) notFetched = ''
   for (const file of files) {
     chosen.set(file.name, file)
     if (mine) {
@@ -1091,7 +1130,7 @@ function notBrought(why = ''): void {
 /** A file the parent was asked for did not come (#106): said under the stage for a download, and
  * for a file the build waits on, the person is asked for it, with the reason. */
 function failed(why = ''): void {
-  if (opening) return packaged ? undefined : askPackage('Your .h5p file could not be fetched from the chat. ')
+  if (opening) return packaged ? undefined : askPackage('Your .h5p file could not be fetched from the chat. ', true)
   if (bringing && previewed.length) return notBrought()
   // The others are on their way: the question waits for them, and is asked once.
   if (givenLeft) return void (failedMeanwhile = true)
@@ -1099,9 +1138,9 @@ function failed(why = ''): void {
   if (!waiting || whole || packing) return
   const { missing } = linksFor(filesFor(wanted).missing)
   if (!missing.length) return
-  ask(missing)
   const one = missing.length === 1
-  askText.textContent = `${why ? `${why}.` : `Your ${one ? called(missing[0]!) : 'files'} could not be fetched from the chat.`} Choose ${one ? 'it' : 'them'} from your computer; ${one ? 'it stays' : 'they stay'} in your browser.`
+  notFetched = `${why ? `${why}.` : `Your ${one ? called(missing[0]!) : 'files'} could not be fetched from the chat.`} Choose ${one ? 'it' : 'them'} from your computer; ${one ? 'it stays' : 'they stay'} in your browser.`
+  ask(missing)
 }
 
 /**
@@ -1178,9 +1217,9 @@ async function packageAt(address: string, name: string): Promise<File | null | u
   }
 }
 
-/** Asks for the package to open: the parent first, which answers within a moment where the chat
- * holds it, then the person. `why`: what went before, said first. */
-function askPackage(why = ''): void {
+/** Asks for the package to open: the parent first, which answers within a moment where the chat holds it,
+ * then the person. `why`: what went before, said first. `look`: whether this browser's copy is looked in before. */
+function askPackage(why = '', look = !why): void {
   // Framed, the card gives the chat the file's text (`read`), up to HANDED_MOST; a tab has no card to give it to.
   const stays = framed ? `The file stays in your browser; its text, up to ${HANDED_MOST.toLocaleString('en-GB')} characters, goes to your chat, which writes the changes.` : 'It stays in your browser.'
   askTitle.textContent = 'Add your .h5p file'
@@ -1193,14 +1232,16 @@ function askPackage(why = ''): void {
   keepFiles.checked = keeps()
   filesInput.accept = '.h5p'
   const text = `${why}Choose your .h5p file from your computer. ${stays}`
-  // Before the person is asked: the file this browser kept under the fingerprint the changes name, which
-  // is the one they were written for. Once, and not after a file that did not open.
+  // Before the person is asked: the file this browser kept under the fingerprint the changes name, which is the one
+  // they were written for. Once, not after a file that did not open, and not while the chat brings one, which goes first.
   const reveal = (): void => {
-    if (why || lookedPackage || !MARK.test(changesMark) || !keeps()) return show('asking', text)
+    if (!look || lookedPackage || !MARK.test(changesMark) || !keeps() || givenLeft) return show('asking', text)
     lookedPackage = true
     void keptPackage(changesMark).then((file) => {
       if (packaged) return
-      if (!file) return show('asking', text)
+      // The chat began to bring one meanwhile: the copy is looked in again if that does not come.
+      if (givenLeft) lookedPackage = false
+      if (!file || givenLeft) return show('asking', text)
       packageFromBrowser = true
       void openPackage(file, true)
     })
@@ -1750,6 +1791,8 @@ async function play(refused?: SourceError): Promise<void> {
       download.href = savingLink()
       download.removeAttribute('download')
       about(result.manifest.title, result.builtWith, `${previewedAs() === 'files' ? 'its files play' : `its ${previewedAs()} plays`} from the chat`)
+      // The files the person gave are kept as after a whole build: those that play from the chat are not theirs.
+      void remember(found.files)
     } else {
       whole = true
       void remember(found.files)
@@ -1831,7 +1874,7 @@ async function start(): Promise<void> {
 player.addEventListener('ready', () => {
   show('ready', `“${title.textContent}” is ready.`)
   // The question's pictures are not shown again as they were: a later question draws its own.
-  for (const address of shown.values()) URL.revokeObjectURL(address)
+  for (const small of shown.values()) void small.then((picture) => picture?.close())
   shown.clear()
   offerHand()
   // The save a link asked for: made once, as Download would, with no press.
@@ -2004,6 +2047,7 @@ useKept.addEventListener('click', () => {
     ownFiles.add(file)
     fromBrowser.add(path)
   }
+  notFetched = ''
   void play()
   if (main.dataset.state === 'asking') choose.focus()
 })
@@ -2017,6 +2061,13 @@ keptFilesForget.addEventListener('click', () => {
   void forgetKept().then((done) => {
     keptFilesForget.disabled = false
     if (!done) return
+    // What the copy gave this card goes with it: none of it is offered, said to be from here, or kept again.
+    const offers = offered.size > 0
+    offered.clear()
+    for (const path of fromBrowser) ownFiles.delete(placed.get(path) as File)
+    fromBrowser.clear()
+    // A question still shown is drawn again without the offer, before the words below take the focus.
+    if (offers && main.dataset.state === 'asking' && !useKept.hidden && !whole && !packing) ask(linksFor(filesFor(wanted).missing).missing)
     keptFilesForget.hidden = true
     keptFilesText.textContent = 'Forgotten: this browser keeps none of your files now. A later card asks for them.'
     announce(keptFilesText.textContent)

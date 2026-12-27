@@ -615,26 +615,39 @@ and another site's were the same file, so a change to the card's protocol took t
   called (`placed`). Files given together are matched as before; those no name took are listed
   apart, each with the names of its kind still missing, and the person says which it is. A file of
   another kind than the path names is not taken, by a row or by a name, and is said: the build
-  reads a file as its path's ending says, and would refuse it. A `.jpeg` is a `.jpg`. One file
-  named keeps the question it had, and says why a file of another kind was not taken.
+  reads a file as its path's ending says, and would refuse it. A `.jpeg` is a `.jpg`, on the build
+  page too, where a second choice replaces the first of its kind. One file named keeps the
+  question it had, and says of each file given why it was not taken: one of another kind, or
+  several of its kind, of which no name says the one.
 - **A file the person gave is kept in the browser, and found by a later card** (#454). A card is a
   page of its own and remembers nothing, so outside ChatGPT every card asked for the same file.
   The page keeps what the person chose in its origin's Cache (`kept-files.ts`): a file's bytes
-  once, by its name, size and date; the files a source was built with, by the source's hash; the
-  file last given under each name; and a package by the fingerprint of its text. **The same source
-  is built with its files and asks nothing**: a reply drawn again is that. **Another source that
-  names a file the same way is offered it, shown, and uses it on a press**: a name is not what a
-  file is, and a pasted picture is `image.png` in every chat, so the wrong one would play with no
-  word. **A package is opened with no question where the card's changes name its fingerprint**,
-  which is what the changes were written for; the card that reads a package first has none, and
-  asks. It is looked in after the parent's moment, so a file the chat gives goes first, and such a
-  file is not kept. Kept for 30 days since a card last used it, 500 MB in all, the longest unused
-  dropped first. The question's tick, on until unticked and remembered, keeps nothing and looks
-  for nothing when off; "Forget them" under the activity drops all of it. Storage of a framed page
-  is the browser's per site on top, may be refused or dropped, and every failure is silent: the
-  page asks. Not decided by the owner as built: that the tick starts on, the 30 days and the
-  500 MB. Not tried: in a card of a real chat, in Firefox or in Safari, where a framed page's
-  storage does not last.
+  once, by its name and a hash of the bytes, read in parts so that a large video is never held
+  whole (by name, size and date two files could be one: the review of #493); the files a source
+  was built with, by the source's hash; the file last given under each name; and a package by the
+  fingerprint of its text. **The same source is built with its files and asks nothing**: a reply
+  drawn again is that. **Another source that names a file the same way is offered it, shown, and
+  uses it on a press**: a name is not what a file is, and a pasted picture is `image.png` in every
+  chat, so the wrong one would play with no word. **A package is opened with no question where
+  the card's changes name its fingerprint**, which is what the changes were written for; the card
+  that reads a package first has none, and asks. It is looked in after the parent's moment, and not while the chat is bringing a file, so a
+  file the chat gives goes first, and such a file is not kept; where that file does not come, the
+  copy is looked in then. A build that a file from the parent began while the copy was read is
+  built again with what the copy held, or the question would stay with every file here. Kept for
+  30 days since a card last used it, 500 MB in all, the longest unused dropped first: every look
+  in the copy first drops what is past its days, so they hold where no card writes again. **A keep
+  is all or none**: files that weigh more than the 500 MB together are not written, and where the
+  person unticks or forgets while it is written, in this card or another, or the browser has no
+  room, what it wrote is taken back and nothing is said to be kept. A preview, which plays a video
+  from the chat's address, keeps the files the person gave too. The question's tick, on until
+  unticked and remembered (for the page alone where the browser cannot remember it), keeps
+  nothing and looks for nothing when off; "Forget them" under the activity drops all of it, and
+  with it what the copy offered a question still shown. A picture in the question's list is drawn
+  small on a canvas from the file's bytes, not loaded from an address of the file, which the code
+  scan reads as the person's text made into a page. Storage of a framed page is the browser's per
+  site on top, may be refused or dropped, and every failure is silent: the page asks. Not decided
+  by the owner as built: that the tick starts on, the 30 days and the 500 MB. Not tried: in a card
+  of a real chat, in Firefox or in Safari, where a framed page's storage does not last.
 - **The page fetches the person's files itself, from the addresses its parent gives** (`links`).
   A picture, whose size the build reads, is fetched whole before the build, one file after
   another, counted as it comes, and once more where it broke off; one that does not come is asked

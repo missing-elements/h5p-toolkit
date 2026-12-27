@@ -5,7 +5,7 @@ import { pack } from '@missing-elements/h5p-libraries'
 import { runtime } from '@missing-elements/h5p-runtime'
 import { frameRead } from '../play/frame'
 import { keptHosts } from '../play/kept'
-import { bareName, baseName, beforeHosts, compactSource, fragmentFromSource, kindOf, matchFiles, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
+import { bareName, baseName, beforeHosts, compactSource, fragmentFromSource, matchFiles, namedFiles, packageName, parseSource, sameKind, sized, sourceFromFragment, videoHosts, type Problem } from '../play/source'
 import { formatSource, jsonProblem, place, type Target, wholeSource } from '../play/json-scan'
 import { forTheChat, linksSource, typesNamed, type TypeFile } from './build-source'
 import type { SourceEditor } from './editor'
@@ -243,7 +243,7 @@ function updateFiles(): string[] {
   }))
   // A chosen file that no path took is said, with why: picking it would otherwise seem to do nothing.
   const said = (files: File[], why: string): string => files.length ? `${new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(files.map((file) => file.name))} ${files.length === 1 ? 'is' : 'are'} not used: ${why}` : ''
-  const fits = (file: File): boolean => paths.some((path) => kindOf(path) === kindOf(file.name))
+  const fits = (file: File): boolean => paths.some((path) => sameKind(path, file.name))
   filesNote.textContent = [
     said(unused.filter(fits), 'with more than one file of that kind, each has to be called as the source calls it.'),
     said(unused.filter((file) => !fits(file)), 'the source names no file of that kind.')
@@ -471,9 +471,9 @@ filesInput.addEventListener('change', () => {
   const paths = updateFiles()
   const named = new Set(paths.map(baseName))
   for (const file of picked) {
-    const same = paths.filter((path) => kindOf(path) === kindOf(file.name))
+    const same = paths.filter((path) => sameKind(path, file.name))
     const only = same.length === 1 && !named.has(file.name) ? baseName(same[0]!) : null
-    for (const name of [...chosen.keys()]) if (kindOf(name) === kindOf(file.name) && (!named.has(name) || name === only)) chosen.delete(name)
+    for (const name of [...chosen.keys()]) if (sameKind(name, file.name) && (!named.has(name) || name === only)) chosen.delete(name)
   }
   for (const file of picked) chosen.set(file.name, file)
   filesInput.value = ''

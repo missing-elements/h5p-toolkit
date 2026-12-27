@@ -8,7 +8,7 @@ import { buildPackage } from '@missing-elements/h5p-author'
 import { readSaved } from '@missing-elements/h5p-author/browser'
 import { markOf, viewOf } from '../lib/changes.mjs'
 import * as verify from '@missing-elements/h5p-verify'
-import type { Browser, BrowserContext, Frame } from 'playwright-core'
+import type { Browser, BrowserContext, Frame, Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mp4 } from '../../author/tests/helpers/mp4'
 import { exportedAs, packageOf } from '../../author/tests/helpers/repack'
@@ -1610,12 +1610,55 @@ describe('the build page', () => {
   })
 })
 
+describe('the build page, with a file of the person\'s own', () => {
+  it('takes a .jpg picked after a .jpeg as the one picture the source names, the two being one kind', async () => {
+    const page = await browser.newPage()
+    const jpg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from(PNG, 'base64') })
+    const source = { ...PICTURE, params: { content: [{ content: { library: 'H5P.Image', params: { file: { path: 'photo.jpg' }, alt: 'A dot' } } }] } }
+    try {
+      await page.goto(`${origin}/h5p/build/#source=${encodeURIComponent(JSON.stringify(source))}`)
+      await page.waitForSelector('#file-list li')
+      await page.setInputFiles('#files', jpg('IMG_1.jpeg'))
+      await expect.poll(() => page.textContent('#file-list li')).toMatch(/^photo\.jpg chosen: IMG_1\.jpeg, /)
+      // The second choice replaces the first: both left, neither would be taken, and nothing could be built.
+      await page.setInputFiles('#files', jpg('IMG_2.jpg'))
+      await expect.poll(() => page.textContent('#file-list li')).toMatch(/^photo\.jpg chosen: IMG_2\.jpg, /)
+      expect(await page.textContent('#files-note')).toBe('')
+    } finally {
+      await page.close()
+    }
+  })
+})
+
 describe('the play page, with several files of the person\'s own, and a copy of them in the browser (#454)', () => {
   const GAME = { ...META, type: 'H5P.MemoryGame', title: 'Three animals', params: { cards: ['fox', 'owl', 'hare'].map((name) => ({ image: { path: `${name}.png` }, imageAlt: `A ${name}` })) } }
   const png = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') })
   const rows = (page: { $$eval: Frame['$$eval'] }) => page.$$eval('#ask-list li', (list) => list.map((row) => `${(row as unknown as { dataset: Record<string, string> }).dataset.here === '' ? 'here' : 'needed'} ${row.querySelector('.play-file-name > span')?.firstChild?.textContent}${row.querySelector('small') ? ` (${row.querySelector('small')!.textContent})` : ''}`))
   const KEPT = 'kept in this browser for 30 days, so a later card need not ask.'
   const FROM = 'from this browser, kept here from an earlier card.'
+  const played = (page: Page): Frame => page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+  const heardReady = 'window.heard.some((message) => message.state === "ready")'
+  /** A card around the page that hears it, and answers what `answers` says: nothing where it says none. */
+  const card = (source: object, answers = '') => `<!doctype html><iframe src="${link(source)}" style="width:800px;height:600px"></iframe><script>
+    window.heard = []
+    addEventListener('message', (event) => {
+      if (event.data?.source !== 'h5p-play') return
+      window.heard.push({ type: event.data.type, state: event.data.state })
+      const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
+      ${answers}
+    })
+  </script>`
+  /** Files kept in the copy a card's page has, which a browser holds apart for each site on top: chosen in a card that gives none. */
+  const keptInCard = async (context: BrowserContext, source: object, files: ReturnType<typeof png>[], said: string) => {
+    const page = await context.newPage()
+    chatPage = card(source)
+    await page.goto(CHAT)
+    await page.waitForFunction('window.heard.some((message) => message.state === "asking")', undefined, { timeout: 30_000 })
+    await played(page).setInputFiles('#files', files)
+    await page.waitForFunction(heardReady, undefined, { timeout: 90_000 })
+    await expect.poll(() => played(page).textContent('#kept-files-text')).toBe(said)
+    await page.close()
+  }
 
   it('lists the files by the names the activity uses, takes those so named, and has the person say which a file of another name is', async () => {
     const page = await browser.newPage()
@@ -1656,6 +1699,11 @@ describe('the play page, with several files of the person\'s own, and a copy of 
       expect(await page.isHidden('#ask-list')).toBe(true)
       await page.setInputFiles('#files', { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(PNG, 'base64') })
       await expect.poll(() => page.textContent('#ask-text')).toBe('photo.jpg is a .jpg file, and this activity uses a .png one. Still needed: photo.png.')
+      // Several given for the one named: each is said, those of another kind, and those of its kind, of which no name says the one.
+      await page.setInputFiles('#files', [{ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(PNG, 'base64') }, { name: 'notes.gif', mimeType: 'image/gif', buffer: Buffer.from(PNG, 'base64') }])
+      await expect.poll(() => page.textContent('#ask-text')).toBe('photo.jpg and notes.gif are not .png files: this activity uses a .png one. Still needed: photo.png.')
+      await page.setInputFiles('#files', [png('one.png'), png('two.png'), { name: 'notes.gif', mimeType: 'image/gif', buffer: Buffer.from(PNG, 'base64') }])
+      await expect.poll(() => page.textContent('#ask-text')).toBe('notes.gif is a .gif file, and this activity uses a .png one. one.png and two.png are 2 .png files, and this activity uses one: choose that one alone. Still needed: photo.png.')
       // One of that kind is taken whatever it is called.
       await page.setInputFiles('#files', png('holiday.png'))
       await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
@@ -1691,7 +1739,9 @@ describe('the play page, with several files of the person\'s own, and a copy of 
       expect(await page.textContent('#ask-text')).toBe('This activity uses photo.png. It stays in your browser. photo.png was kept in this browser from an earlier card: use it, or choose another.')
       expect(await page.textContent('#use-kept')).toBe('Use the kept file')
       expect(await rows(page)).toEqual(['needed photo.png (kept in this browser: holiday.png)'])
-      expect(await page.$eval('#ask-list img', (image) => (image as unknown as { src: string }).src.startsWith('blob:'))).toBe(true)
+      // Its picture is drawn small from its bytes: the page loads no address of the file.
+      await expect.poll(() => page.$eval('#ask-list canvas', (canvas) => (canvas as unknown as { width: number }).width)).toBe(128)
+      expect(await page.$('#ask-list img')).toBeNull()
       await page.click('#use-kept')
       await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
       await expect.poll(() => page.textContent('#kept-files-text')).toBe(`Your picture comes ${FROM}`)
@@ -1725,23 +1775,96 @@ describe('the play page, with several files of the person\'s own, and a copy of 
   it('builds with the file the parent gives, not with one this browser kept under its name', async () => {
     const context = await browser.newContext()
     try {
-      // A file kept for this activity, chosen in a tab of the page's own.
-      const tab = await context.newPage()
-      await tab.goto(link(PICTURE))
-      await tab.waitForSelector('main[data-state="asking"]')
-      await tab.setInputFiles('#files', png('photo.png'))
-      await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
-      await expect.poll(() => tab.textContent('#kept-files-text')).toBe(`Your picture is ${KEPT}`)
-      await tab.close()
+      // A file kept for this activity, where a card's page looks for it.
+      await keptInCard(context, PICTURE, [png('photo.png')], `Your picture is ${KEPT}`)
       // Framed by a card that gives the file: the card's is the one built from, and nothing is said of a copy.
       const page = await context.newPage()
       chatPage = givingCard(link(PICTURE))
       await page.goto(CHAT)
-      await page.waitForFunction('window.heard.some((message) => message.state === "ready")', undefined, { timeout: 90_000 })
-      const played = page.frames().find((frame) => frame.url().startsWith(`${origin}/h5p/play/`))!
+      await page.waitForFunction(heardReady, undefined, { timeout: 90_000 })
       expect((await page.evaluate('window.heard') as { state?: string }[]).some((message) => message.state === 'asking')).toBe(false)
       await page.waitForTimeout(500)
-      expect(await played.isHidden('#kept-files')).toBe(true)
+      expect(await played(page).isHidden('#kept-files')).toBe(true)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('waits for a file the chat is bringing, and looks in this browser\'s copy only where that does not come', async () => {
+    const context = await browser.newContext()
+    const bringing = (query: string) => card(PICTURE, `if (event.data.type === 'needs-files') tell({ type: 'links', links: { 'photo.png': location.origin + '/store/photo.png?${query}' }, types: { 'photo.png': 'image/png' } })`)
+    stalled.length = 0
+    try {
+      await keptInCard(context, PICTURE, [png('photo.png')], `Your picture is ${KEPT}`)
+      // The store is slow, past the moment the page waits for its parent: nothing is built from the copy meanwhile.
+      let page = await context.newPage()
+      chatPage = bringing('slow&stall')
+      await page.goto(CHAT)
+      await expect.poll(() => stalled.length, { timeout: 10_000 }).toBe(1)
+      await page.waitForTimeout(2500)
+      expect(await page.evaluate(heardReady)).toBe(false)
+      // It comes: built from the chat's, and nothing is said of a copy.
+      stalled.splice(0)[0]!.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' }).end(HELD['photo.png'])
+      await page.waitForFunction(heardReady, undefined, { timeout: 90_000 })
+      await page.waitForTimeout(500)
+      expect(await played(page).isHidden('#kept-files')).toBe(true)
+      await page.close()
+      // It does not come, each try cut off: the copy is looked in then, and the activity is built from it.
+      page = await context.newPage()
+      chatPage = bringing('gone&stall')
+      const cut = setInterval(() => { for (const res of stalled.splice(0)) res.destroy() }, 100)
+      try {
+        await page.goto(CHAT)
+        await page.waitForFunction(heardReady, undefined, { timeout: 90_000 })
+      } finally {
+        clearInterval(cut)
+      }
+      await expect.poll(() => played(page).textContent('#kept-files-text')).toBe(`Your picture comes ${FROM}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('builds with what this browser kept once it is read, though a file from the parent began a build meanwhile', async () => {
+    const context = await browser.newContext()
+    try {
+      await keptInCard(context, GAME, [png('fox.png'), png('owl.png'), png('hare.png')], `Your files are ${KEPT}`)
+      // The copy answers slowly, and the parent gives one file while it is read: that build asks for the other two.
+      await context.addInitScript(`{
+        const match = Cache.prototype.match
+        Cache.prototype.match = async function (request, options) {
+          if (String(request.url ?? request).includes('/kept/built/')) await new Promise((done) => setTimeout(done, 1500))
+          return match.call(this, request, options)
+        }
+      }`)
+      const page = await context.newPage()
+      chatPage = card(GAME, `if (event.data.type !== 'needs-files' || window.gave) return
+        window.gave = true
+        const bytes = Uint8Array.from(atob('${PNG}'), (char) => char.charCodeAt(0))
+        setTimeout(() => tell({ type: 'files', files: [new File([bytes], 'fox.png', { type: 'image/png' })] }), 1800)`)
+      await page.goto(CHAT)
+      await page.waitForFunction('window.heard.some((message) => message.state === "asking")', undefined, { timeout: 30_000 })
+      // The two it kept are found after that: built with them, and the question goes.
+      await page.waitForFunction(heardReady, undefined, { timeout: 60_000 })
+      await expect.poll(() => played(page).textContent('#kept-files-text'), { timeout: 20_000 }).toBe(`Your files come ${FROM}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('keeps the file the person gave where the activity plays its video from the chat, as after a whole build', async () => {
+    const context = await browser.newContext()
+    const BOTH = { ...META, type: 'H5P.Column', title: 'A picture and a clip', params: { content: [PICTURE.params.content[0], VIDEO.params.content[0]] } }
+    try {
+      const page = await context.newPage()
+      chatPage = card(BOTH, `if (event.data.type === 'needs-files') tell({ type: 'links', links: { 'clip.mp4': location.origin + '/store/clip.mp4' }, types: { 'clip.mp4': 'video/mp4' } })`)
+      await page.goto(CHAT)
+      await played(page).waitForSelector('main[data-state="asking"]', { timeout: 30_000 })
+      expect(await played(page).textContent('#ask-title')).toBe('Add your picture')
+      await played(page).setInputFiles('#files', png('photo.png'))
+      await page.waitForFunction(heardReady, undefined, { timeout: 90_000 })
+      expect(await played(page).textContent('#meta')).toMatch(/its video plays from the chat/)
+      await expect.poll(() => played(page).textContent('#kept-files-text')).toBe(`Your picture is ${KEPT}`)
     } finally {
       await context.close()
     }
