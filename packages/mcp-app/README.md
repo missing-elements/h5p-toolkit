@@ -45,7 +45,7 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
 `h5p_play`, which checks an activity's source and shows the card; and `h5p_edit`, which opens an
 `.h5p` file the person has, so the chat can change it.
 
-- **No file goes through the chat.** MCP Apps has no way to hand a card a file a person attached,
+- **No file of the person's comes through the chat.** MCP Apps has no way to hand a card a file a person attached,
   so the same happens in every chat: the source names each picture, video or recording, the card
   asks the person to choose it on their device, and it stays in their browser, which keeps a copy
   for 30 days so that a later card need not ask. An `.h5p` to change is chosen in the card too.

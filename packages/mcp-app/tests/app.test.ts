@@ -332,13 +332,12 @@ describe('the app server', () => {
     expect(textOf(await call('h5p_play', { source: PICTURES }))).toContain('Its files, a.png, b.png, c.png, are not checked here: the card asks the person to choose them on their device')
     // A call as an earlier listing asked for one, with a chat's reference to the file: answered as one with none.
     const reference = { download_url: fileAddress, file_id: 'file_abc', mime_type: 'video/mp4', file_name: 'IMG_0042.mp4' }
-    for (const files of [[reference], reference, ['IMG_0042.mp4']]) {
-      const carried = await call('h5p_play', { source: VIDEO, files })
-      expect(carried.isError).toBeFalsy()
-      expect(textOf(carried)).toBe(textOf(played))
-      expect(carried.structuredContent).toBeUndefined()
-      expect(JSON.stringify(carried)).not.toMatch(new RegExp(`KEY-TO-THE-FILE|file_abc|h5p/files|${new URL(fileAddress).host}`))
+    // So is one with an address of another's, or no reference at all: nothing of it is in the answer, or asked for.
+    const elsewhere = { ...reference, download_url: 'https://attacker.example/any.mp4' }
+    for (const files of [[reference], reference, ['IMG_0042.mp4'], [elsewhere], [{ download_url: fileAddress }], [{ ...reference, file_id: 7 }]]) {
+      expect(await call('h5p_play', { source: VIDEO, files })).toEqual(played)
     }
+    expect(JSON.stringify(played)).not.toMatch(/h5p\/files/)
     expect(asked).toBe(before)
   })
 
