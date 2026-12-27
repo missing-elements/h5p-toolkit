@@ -1201,6 +1201,49 @@ describe('the play page', () => {
     }
   })
 
+  it('tells a screen reader the question where it shows after the save, and shows a press as on its way', async () => {
+    const context = await browser.newContext()
+    let hostSays!: () => void
+    const said = new Promise<void>((resolve) => { hostSays = resolve })
+    let taken!: () => void
+    const answered = new Promise<void>((resolve) => { taken = resolve })
+    const told = (page: Page) => page.textContent('[data-status="page"]')
+    try {
+      // The host's word comes after the save.
+      const late = await context.newPage()
+      await late.route(`${origin}/h5p/host.json`, async (route) => { await said; await route.fulfill({ json: { rating: '/feedback/send' } }) })
+      await late.route(`${origin}/feedback/send`, async (route) => { await answered; await route.fulfill({ status: 204, body: '' }) })
+      await late.goto(link(QUIZ))
+      await late.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      await Promise.all([late.waitForEvent('download'), late.click('#download')])
+      expect(await late.isVisible('#rate')).toBe(false)
+      hostSays()
+      await late.waitForSelector('#rate', { state: 'visible' })
+      await expect.poll(() => told(late)).toBe('Did the activity work?')
+      // Until the host has the answer the two buttons take no press, and look so.
+      await late.click('#rate button[value="worked"]')
+      for (const value of ['worked', 'failed']) {
+        expect(await late.isDisabled(`#rate button[value="${value}"]`)).toBe(true)
+        expect(await late.evaluate(`getComputedStyle(document.querySelector('#rate button[value="${value}"]')).opacity`)).toBe('0.6')
+      }
+      taken()
+      await late.waitForSelector('#rate[data-answer="sent"]')
+      await expect.poll(() => told(late)).toBe('Thank you.')
+      // A tab that saved the file, kept open: the question shows once the activity plays there.
+      const saved = await context.newPage()
+      await saved.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { rating: '/feedback/send' } }))
+      await Promise.all([saved.waitForEvent('download'), saved.goto(`${cardLink(QUIZ)}&save=1`)])
+      await saved.waitForSelector('main[data-state="saved"]')
+      expect(await saved.isVisible('#rate')).toBe(false)
+      await saved.click('#saved-stay')
+      await saved.click('#saved-play')
+      await saved.waitForSelector('#rate', { state: 'visible', timeout: 90_000 })
+      await expect.poll(() => told(saved)).toBe('Did the activity work?')
+    } finally {
+      await context.close()
+    }
+  })
+
   it('framed, asks whether the activity worked once the chat says how the save went, or a tab was opened for it, and not while it saves', async () => {
     const page = await browser.newPage()
     try {
@@ -1208,10 +1251,12 @@ describe('the play page', () => {
       const framed = async (says: string) => {
         chatPage = `<!doctype html><iframe src="${link(QUIZ)}" style="width:800px;height:600px"></iframe><script>
           window.saving = []
+          window.opened = []
           addEventListener('message', (event) => {
             if (event.data?.source !== 'h5p-play') return
             const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
             if (event.data.state === 'ready') tell(${says})
+            if (event.data.type === 'open') window.opened.push(event.data.href)
             if (event.data.type === 'save') window.saving.push((ok) => tell({ type: 'saved', id: event.data.id, ok }))
           })
         </script>`
@@ -1239,6 +1284,8 @@ describe('the play page', () => {
       }
       const opens = await framed('{ type: "opens" }')
       await opens.click('#download')
+      await page.waitForFunction('window.opened.length === 1')
+      expect((await page.evaluate('window.opened') as string[])[0]).toMatch(/&save=1$/)
       await opens.waitForSelector('#rate', { state: 'visible' })
     } finally {
       await page.close()

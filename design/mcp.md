@@ -601,10 +601,10 @@ and another site's were the same file, so a change to the card's protocol took t
   failed for the person is what the question is for. Asked as the activity began to play, in small
   words beside its type, it came before anyone could tell, and hardly anyone answered (the
   owner's, 2026-12-27). A save is what the page knows of the person being done; "it" would read
-  there as the download. The person's own file as it came has no Download, and is not asked about.
-  The row stands above the words on the save, which go after 8 s and would move its buttons; a
-  screen reader is told the question with those words. The page sends the press as a form by POST
-  with `Accept: application/json`: `rating`, `worked` or `failed`, and `from`, `play`. With them
+  there as the download. The person's own file as it came has no Download, and is asked about only
+  where it shows an error. The row stands above the words on the save, which go after 8 s and would
+  move its buttons; a screen reader is told the question with those words, or alone where it shows
+  after them, as when `host.json` comes late. The page sends the press as a form by POST with `Accept: application/json`: `rating`, `worked` or `failed`, and `from`, `play`. With them
   goes what the page showed, `shown`, `activity`
   or `error`, and the content type, `type`, as `H5P.InteractiveVideo`, where it is one of the
   pack's: a "No" with neither told a host nothing it could mend (the owner's, 2026-12-21). A type

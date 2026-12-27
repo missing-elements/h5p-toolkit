@@ -220,6 +220,8 @@ html[data-standalone] .play { padding: 1rem; }
 /* The two answers go to a second line together, in a card of 280px. */
 .play-rate-answers { display: inline-flex; gap: 0.5rem; }
 .play-rate-answers[hidden] { display: none; }
+/* Pressed: the answer is on its way, up to 30 s. */
+.play-rate .button:disabled { background: transparent; opacity: 0.6; cursor: progress; }
 /* Pressed at 26px tall, as the link is, its padding and border taken back as margin: the line stays as tall as its words. */
 .play-rate-answer { padding: 0.1875rem 0.5rem; margin-block: calc(-0.1875rem - 1px); border: 1px solid var(--border); border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .play-rate-answer:hover:not(:disabled) { background: var(--tint); }

@@ -150,6 +150,11 @@ let told = ''
 const links = new Map<string, string>()
 /** The names the source gives the files the package last built plays from an address: a preview. */
 let previewed: string[] = []
+/** Whether the host's question was told to a screen reader, or answered, and whether it goes with the words said next. */
+let questionTold = false
+let sayQuestion = false
+/** Words on their way to a screen reader. */
+let announcing: ReturnType<typeof setTimeout> | undefined
 /** Whether Download was pressed on a preview, and its package is not saved yet. */
 let keeping = false
 /** Whether the parent was asked for the bytes of those files, and has not brought them yet. */
@@ -312,6 +317,7 @@ function show(state: State, text: string): void {
   if (status.textContent !== text) status.textContent = text
   status.dataset.state = state
   toParent({ type: 'status', state, text })
+  tellQuestion()
 }
 
 /** The loader, with what is being done. */
@@ -528,13 +534,19 @@ const shownNow = (): Record<string, string> => ({
   ...(installPack.libraries.some(({ machineName }) => machineName === typeNamed) && { type: typeNamed })
 })
 
-/** A save is done, or left to the person: the host's question is due, as an activity is judged once the
- * person has what they came for. Whether it shows only now, and is to be said with the next words. */
-function askAfterSave(): boolean {
-  const seen = rate.offsetHeight > 0
+/** The host's question, due and showing, told to a screen reader once: with the words on their way
+ * there, or alone. The save, the host's word and an activity that starts late each may be what shows it. */
+function tellQuestion(): void {
+  if (questionTold || !('due' in rate.dataset) || !rate.offsetHeight) return
+  questionTold = sayQuestion = true
+  if (announcing === undefined) announce('')
+}
+
+/** A save is done, or left to the person: the host's question is due, as an activity is judged once
+ * the person has what they came for. */
+function askAfterSave(): void {
   rate.dataset.due = ''
-  if (!seen && rate.offsetHeight > 0) sayQuestion = true
-  return sayQuestion
+  tellQuestion()
 }
 
 /** The host's question, answered with one press and sent from here as a form: `rating`, `from` and what
@@ -542,10 +554,12 @@ function askAfterSave(): boolean {
 function askWhetherItWorked(rating: URL): void {
   rate.hidden = false
   rateSaid.tabIndex = -1
+  tellQuestion()
   const answered = (said: string, state: 'sent' | 'unsent', byKey: boolean, more: URL | null = null): void => {
     rateAnswersBox.hidden = true
     rateSaid.textContent = said
     rate.dataset.answer = state
+    questionTold = true
     // Where more can be said is linked beside the thanks: the feedback link itself, so there are never two.
     if (more) {
       feedback.href = more.href
@@ -602,16 +616,13 @@ function linksFor(paths: string[]): { linked: Record<string, string>, missing: s
   return { linked: matched, missing: paths.filter((path) => !(path in matched)) }
 }
 
-/** Whether the host's question showed since something was last said: it goes with the words that come next. */
-let sayQuestion = false
-let announcing: ReturnType<typeof setTimeout> | undefined
-
 /** Something said to a screen reader once, beside the state's own words. */
 function announce(text: string): void {
   if (!announcer) return
   announcer.textContent = ''
   clearTimeout(announcing)
   announcing = setTimeout(() => {
+    announcing = undefined
     announcer.textContent = sayQuestion ? `${text} ${rateSaid.textContent}`.trim() : text
     sayQuestion = false
   }, 50)
@@ -2026,10 +2037,7 @@ download.addEventListener('click', (event) => {
   if (!kept) return
   if (hostSaves === null) {
     // A tab of the page's own: the browser saves what its link names.
-    if (!framed) {
-      if (askAfterSave()) announce('')
-      return
-    }
+    if (!framed) return askAfterSave()
     // Framed, with no parent that saves: the frame may drop the download with nothing said (#114).
     // A tab the parent opens builds the package again and saves it, where a tab builds the same one.
     if (hostOpens && tabBuilds() && !opening) {

@@ -91,7 +91,8 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   command's play page has no such link.
 - **A host's question of one press**, "Did the activity work?", is asked by the play page where
   `host.json` names an address for the answer too: `{ "rating": "/feedback/send" }`, of the pages'
-  own origin. It comes under Download once the file is saved, and at once under an error.
+  own origin. It comes under Download once a save is done or left to the person, as the page cannot
+  know that a browser saved the file, and at once under an error.
   The page sends the press there as a form by POST, `rating=worked` or `rating=failed` with
   `from=play`, and `Accept: application/json`. With them it says what it showed, `shown=activity`
   or `shown=error`, and the content type where it is one of the pack's, as
