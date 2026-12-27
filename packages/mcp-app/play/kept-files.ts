@@ -172,12 +172,22 @@ async function look<T>(none: T, read: (cache: Cache) => Promise<T>): Promise<T> 
   }
 }
 
+/** Runs one keep at a time in all the cards that share the copy: one taken back would drop a file another has just
+ * found or written. A browser with no locks runs it at once, and the worst is a file asked for again. */
+const alone = (run: () => Promise<boolean>): Promise<boolean> =>
+  navigator.locks ? navigator.locks.request(CACHE, run).then((kept) => kept, () => false) : run()
+
 /** One keep: the files' bytes, then what `refs` says of their ids. All of it or none: where the person unticked
  * or forgot meanwhile, or the browser had no room, what it wrote is taken back. Whether it is kept. */
 async function keep(files: File[], refs: (ids: string[]) => [kind: Kind, key: string, text: string][]): Promise<boolean> {
   // More than is kept in all: none of it is written, since the trim would drop it at once.
   if (!keeps() || !files.length || files.reduce((sum, file) => sum + file.size, 0) > MOST) return false
   const turn = forgets
+  return alone(() => keepNow(files, refs, turn))
+}
+
+/** The keep itself. `turn`: the count of forgets as it was asked for. */
+async function keepNow(files: File[], refs: (ids: string[]) => [kind: Kind, key: string, text: string][], turn: number): Promise<boolean> {
   const still = (): boolean => keeps() && turn === forgets
   let cache: Cache | undefined
   const undo: Undo[] = []

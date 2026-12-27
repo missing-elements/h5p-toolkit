@@ -657,19 +657,23 @@ and another site's were the same file, so a change to the card's protocol took t
   none**: files that weigh more than the 500 MB together are not written, and where the person
   unticks or forgets while it is written, in this card or another, or the browser has no room, what
   it wrote is taken back, a name or a source it replaced says again what it said, and nothing is
-  said to be kept. A look the person forgets or unticks under gives nothing either. A preview,
-  which plays a video from an address an earlier card gave, keeps the files the person gave too.
-  Where the browser refuses the page its Cache no tick is offered. The question's tick, on until
-  unticked and remembered (for the page alone where the browser cannot remember it), keeps nothing
-  and looks for nothing when off, and unticking drops what was kept, since "Forget them" shows only
-  under an activity whose files are kept; that drops all of it too, and either takes with it what
-  the copy offered a question still shown. A picture in the question's list is drawn small on a
-  canvas from the file's bytes, not loaded from an address of the file, which the code scan reads
-  as the person's text made into a page. Storage of a framed page is the browser's per site on top,
-  may be refused or dropped, and every failure is silent: the page asks. Not decided by the owner
-  as built: that the tick starts on, the 30 days and the 500 MB. Tried in the MCP Apps repository's
-  test host, where the next card found the file (2026-12-27). Not tried: in a card of a real chat,
-  in Firefox or in Safari, where a framed page's storage does not last.
+  said to be kept; cards that share the copy keep one at a time, by the browser's locks. A look the
+  person forgets or unticks under gives nothing either. A preview, which plays a video from an
+  address an earlier card gave, keeps the files the person gave too. Where the browser refuses the
+  page its Cache no tick is offered. The question's tick, on until unticked and remembered (for the
+  page alone where the browser cannot remember it), keeps nothing and looks for nothing when off,
+  and unticking drops what was kept, since "Forget them" shows only under an activity whose files
+  are kept; that drops all of it too, and either takes with it what the copy offered a question
+  still shown. A picture in the question's list is drawn small on a canvas from the file's bytes,
+  not loaded from an address of the file, which the code scan reads as the person's text made into
+  a page. Storage of a framed page is the browser's per site on top, so each chat has a copy of its
+  own; an older browser may share one between them, and the page cannot tell which chat frames it.
+  No wrong file plays there: another source is only offered a file, and a package opens for its own
+  text's fingerprint alone. It may be refused or dropped, and every failure is silent: the page
+  asks. Not decided by the owner as built: that the tick starts on, the 30 days and the 500 MB.
+  Tried in the MCP Apps repository's test host, where the next card found the file (2026-12-27).
+  Not tried: in a card of a real chat, in Firefox or in Safari, where a framed page's storage does
+  not last.
 - **The page fetches the person's files itself, from the addresses its parent gives** (`links`):
   for an earlier card only, since this one gives none.
   A picture, whose size the build reads, is fetched whole before the build, one file after
