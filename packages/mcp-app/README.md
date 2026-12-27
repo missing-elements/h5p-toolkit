@@ -89,8 +89,9 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   of its own in place of `dist/host.json`: `{ "feedback": "/feedback/" }`, an address of the
   pages' own origin: the same scheme, host and port. The package's own file names none, so the
   command's play page has no such link.
-- **A host's question of one press**, "Did it work?", is asked by the play page where `host.json`
-  names an address for the answer too: `{ "rating": "/feedback/send" }`, of the pages' own origin.
+- **A host's question of one press**, "Did the activity work?", is asked by the play page where
+  `host.json` names an address for the answer too: `{ "rating": "/feedback/send" }`, of the pages'
+  own origin. It comes under Download once the file is saved, and at once under an error.
   The page sends the press there as a form by POST, `rating=worked` or `rating=failed` with
   `from=play`, and `Accept: application/json`. With them it says what it showed, `shown=activity`
   or `shown=error`, and the content type where it is one of the pack's, as

@@ -596,20 +596,25 @@ and another site's were the same file, so a change to the card's protocol took t
   it takes no row: the bar is as tall with it as without at 280 to 760px (2026-12-10).
 - **A host takes an answer of one press from the play page itself, at the address `host.json`
   names as `rating`**, of the pages' own origin as the feedback page is, so that an answer takes no
-  tab. The page then asks "Did it work?" on that line, in the link's place, once an activity plays
-  or the page shows an error, a link that carries no activity among them: what failed for the
-  person is what the question is for. It sends the press as a form by POST with `Accept: application/json`: `rating`,
-  `worked` or `failed`, and `from`, `play`. With them goes what the page showed, `shown`, `activity`
+  tab. The page then asks "Did the activity work?" in a row under Download once a save is done or
+  left to the person, and at once under an error, a link that carries no activity among them: what
+  failed for the person is what the question is for. Asked as the activity began to play, in small
+  words beside its type, it came before anyone could tell, and hardly anyone answered (the
+  owner's, 2026-12-27). A save is what the page knows of the person being done; "it" would read
+  there as the download. The person's own file as it came has no Download, and is not asked about.
+  The row stands above the words on the save, which go after 8 s and would move its buttons; a
+  screen reader is told the question with those words. The page sends the press as a form by POST
+  with `Accept: application/json`: `rating`, `worked` or `failed`, and `from`, `play`. With them
+  goes what the page showed, `shown`, `activity`
   or `error`, and the content type, `type`, as `H5P.InteractiveVideo`, where it is one of the
   pack's: a "No" with neither told a host nothing it could mend (the owner's, 2026-12-21). A type
   the pack has not is a name a file's maker wrote, and is not sent; nothing else of the activity
   is, its title and its text among that. A 2xx is the host's word
-  that it has the answer, and a `more` in its JSON, an address of the site, is where the link leads
-  after, as "Tell us more". Any other answer, a redirect among them, is said as not sent, and the
-  link stays the feedback page's: a form's address that sends a browser on to a page would
-  otherwise read as an answer taken. The question is wider than the link, so with it the buttons
-  take a row of their own under 40rem of bar: 80px at 560px, where the link alone leaves 42; as
-  tall as without at 280 and 760px (2026-12-20).
+  that it has the answer, and a `more` in its JSON, an address of the site, is where the feedback
+  link leads after, as "Tell us more", moved beside the thanks. Any other answer, a redirect among
+  them, is said as not sent, and the link stays the feedback page's: a form's address that sends a
+  browser on to a page would otherwise read as an answer taken. The bar keeps its height with the question, 42px at 560px,
+  and the row adds 48px once it is due (2026-12-27).
 - **The card frames the page on the origin the request came to**, unless a host names `site`, as
   a Worker that serves no page does. The command takes the scheme from `X-Forwarded-Proto`, for a
   proxy that ends TLS, and a card per origin is held for 16 at most, since `Host` is the sender's.

@@ -1082,7 +1082,7 @@ describe('the play page', () => {
     }
   })
 
-  it('asks whether it worked where its host names an address for the answer, and sends one press there', async () => {
+  it('asks after Download whether the activity worked, where its host names an address for the answer, and sends one press there', async () => {
     const more = '/feedback/more/?rating=worked&from=play'
     for (const { named, answer, pressed, said, linked, label } of [
       // The host's word that it has the answer, with its page for more: the link leads there after.
@@ -1104,28 +1104,36 @@ describe('the play page', () => {
           return route.fulfill(answer)
         })
         await page.goto(link(QUIZ))
-        // Asked once the host's word is read and the activity plays, in whichever order the two come.
+        // The host's word is read and the activity plays: nothing is asked yet, and the feedback page is linked.
         await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
-        await page.waitForSelector('#rate:not([hidden])')
-        expect(await page.textContent('#rate-said')).toBe('Did it work?')
-        // In the link's place, not beside it.
-        expect(await page.isVisible('#feedback')).toBe(false)
+        await page.waitForSelector('#rate:not([hidden])', { state: 'attached' })
+        expect(await page.isVisible('#rate')).toBe(false)
+        expect(await page.textContent('#feedback')).toBe('Feedback')
+        // Asked once the file is saved, and said to a screen reader.
+        await Promise.all([page.waitForEvent('download'), page.click('#download')])
+        expect(await page.isVisible('#rate')).toBe(true)
+        await expect.poll(() => page.textContent('[data-status="page"]')).toBe('Did the activity work?')
         await page.click(`#rate button[value="${pressed}"]`)
-        await page.waitForSelector('#sub:not([data-rate="asks"])')
+        await page.waitForSelector('#rate[data-answer]')
         expect(sent, JSON.stringify(answer)).toEqual([{ method: 'POST', type: 'application/x-www-form-urlencoded', accept: 'application/json', body: `rating=${pressed}&from=play&shown=activity&type=H5P.TrueFalse` }])
         expect(await page.textContent('#rate-said')).toBe(said)
         // Said to a screen reader too.
         await expect.poll(() => page.textContent('[data-status="page"]')).toBe(said)
         expect(await page.locator('#rate button:visible').count()).toBe(0)
+        // The link to say more stands beside the thanks, and is the one link to the feedback pages.
         expect(await page.isVisible('#feedback')).toBe(true)
         expect(await page.textContent('#feedback')).toBe(label)
+        expect(await page.locator('#rate #feedback').count()).toBe(linked === more ? 1 : 0)
+        // A second save asks nothing again.
+        await Promise.all([page.waitForEvent('download'), page.click('#download')])
+        expect(await page.textContent('#rate-said')).toBe(said)
         expect(await page.$eval('#feedback', (feedback) => (feedback as unknown as { href: string }).href)).toBe(`${origin}${linked}`)
       } finally {
         await page.close()
       }
     }
-    // A page that shows an error has something that did not work to answer about: a link that carries no
-    // activity is asked too, and with no feedback page to go to, a press by key leaves the focus on the words.
+    // A page that shows an error has something that did not work to answer about, and nothing to save: a link that
+    // carries no activity is asked at once, and with no page to say more on, a press by key leaves the focus on the words.
     {
       const page = await browser.newPage()
       try {
@@ -1137,7 +1145,7 @@ describe('the play page', () => {
         await page.waitForSelector('#rate:not([hidden])')
         await page.focus('#rate button[value="failed"]')
         await page.keyboard.press('Enter')
-        await page.waitForSelector('#sub[data-rate="sent"]')
+        await page.waitForSelector('#rate[data-answer="sent"]')
         // What the page shows goes with the press, and no type: the link carries none that reads.
         expect(sent).toEqual(['rating=failed&from=play&shown=error'])
         expect(await page.isHidden('#feedback')).toBe(true)
@@ -1147,24 +1155,31 @@ describe('the play page', () => {
       }
     }
     // A type the pack has not is a name its file's maker wrote: the press says that an activity shows, and no type.
-    {
-      const page = await browser.newPage()
+    // The person's file as it came has no Download, and is not asked about; changed, it has.
+    for (const address of [`${origin}/h5p/play/#package`, changesLink([{ op: 'set', path: 'h5p.title', value: 'Changed' }], markOf(JSON.stringify(await savedOf('own.h5p'))))]) {
+      const changed = address.includes('&changes=')
+      const page = await (await browser.newContext()).newPage()
       try {
         const sent: string[] = []
         await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { rating: '/feedback/send' } }))
         await page.route(`${origin}/feedback/send`, (route) => (sent.push(route.request().postData() ?? ''), route.fulfill({ status: 204, body: '' })))
-        await page.goto(`${origin}/h5p/play/#package`)
+        await page.goto(address)
         await page.waitForSelector('main[data-state="asking"]')
         await page.setInputFiles('#files', { name: 'own.h5p', mimeType: 'application/zip', buffer: Buffer.from(HELD['own.h5p']!) })
         await page.waitForSelector('main[data-state="own"]', { timeout: 90_000 })
         expect(await page.textContent('#meta')).toMatch(/^Own · /)
         await page.click('#own-open')
         await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+        await page.waitForSelector('#rate:not([hidden])', { state: 'attached' })
+        expect(await page.isVisible('#rate')).toBe(false)
+        expect(await page.isVisible('#download')).toBe(changed)
+        if (!changed) continue
+        await Promise.all([page.waitForEvent('download'), page.click('#download')])
         await page.click('#rate button[value="worked"]')
-        await page.waitForSelector('#sub[data-rate="sent"]')
+        await page.waitForSelector('#rate[data-answer="sent"]')
         expect(sent).toEqual(['rating=worked&from=play&shown=activity'])
       } finally {
-        await page.close()
+        await page.context().close()
       }
     }
     // No address named, or another site's: no question, and nothing sent.
@@ -1176,12 +1191,57 @@ describe('the play page', () => {
         await page.route('**/send', (route) => (sent++, route.abort()))
         await page.goto(link(QUIZ))
         await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+        await Promise.all([page.waitForEvent('download'), page.click('#download')])
         expect(await page.isVisible('#rate'), String(named)).toBe(false)
         expect(await page.isVisible('#feedback'), String(named)).toBe(true)
         expect(sent).toBe(0)
       } finally {
         await page.close()
       }
+    }
+  })
+
+  it('framed, asks whether the activity worked once the chat says how the save went, or a tab was opened for it, and not while it saves', async () => {
+    const page = await browser.newPage()
+    try {
+      await page.route(`${origin}/h5p/host.json`, (route) => route.fulfill({ json: { feedback: '/feedback/', rating: '/feedback/send' } }))
+      const framed = async (says: string) => {
+        chatPage = `<!doctype html><iframe src="${link(QUIZ)}" style="width:800px;height:600px"></iframe><script>
+          window.saving = []
+          addEventListener('message', (event) => {
+            if (event.data?.source !== 'h5p-play') return
+            const tell = (message) => event.source.postMessage({ source: 'h5p-play-host', ...message }, '*')
+            if (event.data.state === 'ready') tell(${says})
+            if (event.data.type === 'save') window.saving.push((ok) => tell({ type: 'saved', id: event.data.id, ok }))
+          })
+        </script>`
+        await page.goto(CHAT)
+        const frame = page.frames().find((one) => one.url().startsWith(`${origin}/h5p/play/`))!
+        await frame.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+        await frame.waitForSelector('#rate:not([hidden])', { state: 'attached' })
+        expect(await frame.isVisible('#rate')).toBe(false)
+        return frame
+      }
+      for (const [ok, words] of [[true, 'Saved. Look in your downloads.'], [false, 'The chat did not save it. To save it, right-click Download, or press and hold it, and open the link in a new tab.']] as const) {
+        const saves = await framed('{ type: "saves", max: 8388608 }')
+        await saves.click('#download')
+        await page.waitForFunction('window.saving.length === 1')
+        expect(await saves.textContent('#keep-label')).toBe('The chat is saving the .h5p…')
+        expect(await saves.isVisible('#rate')).toBe(false)
+        await page.evaluate(`window.saving[0](${ok})`)
+        await saves.waitForSelector('#rate', { state: 'visible' })
+        // How the save went is said first, and the question with it.
+        await expect.poll(() => saves.textContent('[data-status="page"]')).toBe(`${words} Did the activity work?`)
+        // The row that says how the save went goes after a while: the question stands above it, and is not moved.
+        const at = await saves.evaluate('document.querySelector("#rate").getBoundingClientRect().top')
+        await saves.evaluate('document.querySelector("#keep").hidden = true')
+        expect(await saves.evaluate('document.querySelector("#rate").getBoundingClientRect().top')).toBe(at)
+      }
+      const opens = await framed('{ type: "opens" }')
+      await opens.click('#download')
+      await opens.waitForSelector('#rate', { state: 'visible' })
+    } finally {
+      await page.close()
     }
   })
 
