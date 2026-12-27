@@ -610,6 +610,7 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
   it('tells the chat that a changed file plays only with its own scripts, and sends the person to a tab that makes the changes again', async () => {
     const page = await browser.newPage()
     const tab = await browser.newPage()
+    const other = await browser.newPage()
     try {
       const link = changesLink([{ op: 'set', path: 'h5p.title', value: 'Changed' }], markOf(JSON.stringify(await savedOf('own.h5p'))))
       chatPage = packageCard(link, 'own.h5p')
@@ -625,26 +626,31 @@ describe('the play page, with a package of the person\'s own (h5p_edit)', () => 
       // The tab's link carries the changes and their fingerprint: the file as it came is changed there again.
       const address = await played.inputValue('#elsewhere-address')
       expect(address).toBe(link)
-      const choose = async (buffer: Buffer) => {
-        await tab.waitForSelector('main[data-state="asking"]')
-        await tab.setInputFiles('#files', { name: 'own.h5p', mimeType: 'application/zip', buffer })
-        await tab.waitForSelector('main[data-state="own"]', { timeout: 90_000 })
+      const choose = async (on: typeof tab, buffer: Buffer) => {
+        await on.waitForSelector('main[data-state="asking"]')
+        await on.setInputFiles('#files', { name: 'own.h5p', mimeType: 'application/zip', buffer })
+        await on.waitForSelector('main[data-state="own"]', { timeout: 90_000 })
       }
       await tab.goto(address)
-      await choose(Buffer.from(HELD['own.h5p']!))
+      await choose(tab, Buffer.from(HELD['own.h5p']!))
       await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('The change is in.')
       expect((await savedOfDownload(tab.mainFrame())).h5p.title).toBe('Changed')
       await tab.click('#own-open')
       await tab.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
       expect(await tab.textContent('#title')).toBe('Changed')
-      // The card's download, which holds them, is changed no second time: it is asked about as it came.
+      // The tab drawn again: the file is the one this browser kept for that fingerprint, changed again with no question (#454).
       await tab.reload()
-      await choose(changed)
-      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('No change was made. The chat\'s changes were for a different file, or for an earlier copy of this one.')
-      expect(await tab.textContent('#title')).toBe('Changed')
+      await tab.waitForSelector('main[data-state="own"]', { timeout: 90_000 })
+      await expect.poll(() => tab.textContent('#keep-label'), { timeout: 30_000 }).toBe('The change is in.')
+      // The card's download, which holds them, is changed no second time: it is asked about as it came, in a browser that kept no file.
+      await other.goto(address)
+      await choose(other, changed)
+      await expect.poll(() => other.textContent('#keep-label'), { timeout: 30_000 }).toBe('No change was made. The chat\'s changes were for a different file, or for an earlier copy of this one.')
+      expect(await other.textContent('#title')).toBe('Changed')
     } finally {
       await page.close()
       await tab.close()
+      await other.close()
     }
   })
 
