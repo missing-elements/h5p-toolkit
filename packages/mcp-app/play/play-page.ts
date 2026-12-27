@@ -843,6 +843,7 @@ async function remember(files: Record<string, File>): Promise<void> {
  * it is called, where it is of the kind the path names, since the build reads it as that. */
 function place(path: string, file: File): void {
   if (whole || packing || !wanted.includes(path)) return
+  notFetched = ''
   if (!sameKind(path, file.name)) {
     saidOfChoice = `${file.name} is a .${kind(file.name)} file, and ${baseName(path)} is a .${kind(path)} one: it was not taken. `
   } else {
@@ -853,7 +854,6 @@ function place(path: string, file: File): void {
     own.add(file.name)
     ownFiles.add(file)
     fromBrowser.delete(path)
-    notFetched = ''
   }
   void play()
   // The row pressed was drawn anew: the next file to give has the focus, where one is left.

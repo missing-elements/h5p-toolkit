@@ -221,6 +221,20 @@ describe('the copy of a person\'s files in their browser', () => {
     expect(held.kinds()).toEqual([])
   })
 
+  it('runs one keep at a time, so that one taken back leaves a file another card keeps', async () => {
+    // The browser's locks, as the cards that share the copy have them: one runs, the next waits for it.
+    let last: Promise<unknown> = Promise.resolve()
+    vi.stubGlobal('navigator', { locks: { request: (name: string, run: () => Promise<unknown>) => { expect(name).toBe(CACHE); return last = last.then(run) } } })
+    const photo = () => file('photo.png', 'a picture')
+    // The first writes the bytes and fails at its source's word, while the second keeps the same file.
+    held.before = async (address) => {
+      await new Promise((done) => setTimeout(done, 5))
+      if (address.endsWith('/kept/built/one')) throw new DOMException('no room', 'QuotaExceededError')
+    }
+    expect(await Promise.all([kept.keepBuilt('one', { 'photo.png': photo() }, named), kept.keepBuilt('two', { 'photo.png': photo() }, named)])).toEqual([false, true])
+    expect(await (await kept.keptFor('two', ['photo.png']))['photo.png']!.text()).toBe('a picture')
+  })
+
   it('takes back a keep of which one file is gone when it is done', async () => {
     held.before = (address) => {
       // The browser drops the first file's bytes while the source's word is written.
