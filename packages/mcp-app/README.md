@@ -100,6 +100,22 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   storage, nothing is sent anywhere, and activities with that host's video play with no question,
   on the build page too. "Ask me again" under such an activity drops the choice. A browser keeps
   it apart for each chat app, and where it gives the page no storage the tick is not shown.
+- **Several files are asked for by name, and a file of another name is placed by the person.**
+  Where an activity uses several files of the person's own, the question lists each by the name
+  the activity gives it, with a picture of the one given. Files chosen or dropped together go to
+  the names they have. One under another name, as a camera names it, is listed apart, and the
+  person says which it is; a row's own button takes one file for that name, whatever it is called.
+  A file of another kind than the name says is not taken, and that is said.
+- **A file the person gave is kept in their browser, so a later card need not ask.** Each card is
+  a page of its own. The play page keeps the files a person chose in the browser's storage for
+  its site, for 30 days since a card last used them and 500 MB at most, and nowhere else. The same
+  activity drawn again plays with them and asks nothing. Another activity that names a file the
+  same way is shown the kept one and uses it on a press, since a name does not say it is the one
+  meant. A package opened to be changed is found by the fingerprint of its text, which the next
+  card's changes name. The question has a tick, "Keep a copy in this browser for 30 days", on
+  until the person unticks it, and under such an activity "Forget them" drops every file kept. A
+  file the chat gives is used before a kept one and is not kept. A browser keeps the copy apart
+  for each chat app, and may give the page no storage or drop it: the page then asks, as before.
 - **Download can leave the libraries out.** Under an activity built here a tick, "Without
   libraries", makes Download save `h5p.json` and `content/` alone: 1 kB in place of 900 kB for a
   quiz, 2 kB in place of 4.9 MB for a Course Presentation. A site takes that file, as it takes a

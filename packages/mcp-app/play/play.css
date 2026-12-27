@@ -125,6 +125,7 @@ a.button { text-decoration: none; }
 /* A finger's target. */
 @media (pointer: coarse) {
   .button-large { min-height: 2.75rem; }
+  .play-file .play-rate-answer, .play-file select { min-height: 2rem; }
 }
 
 @keyframes turn { to { rotate: 1turn; } }
@@ -163,6 +164,24 @@ html[data-standalone] .play { padding: 1rem; }
 .play-check input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Under the bar, a choice for its Download: at the bar's own edge, no wider than its words, and 24px tall to press. */
 .play-bare { justify-self: start; padding: 0.1875rem 0.25rem; }
+/* The files an activity uses, each on a row: a picture of the one given, the name the activity gives
+   it, and the button that chooses it. The list scrolls in its box, so a long one keeps the card's height. */
+.play-files { display: grid; gap: 0.25rem; width: 100%; max-height: 15rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; text-align: start; }
+.play-files[hidden], .play-spare[hidden] { display: none; }
+.play-file { display: flex; align-items: center; gap: 0.6rem; min-height: 2.5rem; padding: 0.25rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.play-file:not([data-here]) { border-style: dashed; background: transparent; }
+.play-file-thumb { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; border-radius: 4px; background: var(--tint); color: var(--accent); overflow: clip; }
+.play-file:not([data-here]) .play-file-thumb { background: transparent; border: 1px dashed var(--control); }
+.play-file-thumb canvas { width: 2rem; height: 2rem; object-fit: cover; }
+.play-file-thumb svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.play-file-name { display: grid; flex: 1; min-width: 0; font-size: 0.875rem; line-height: 1.35; }
+.play-file-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-file-name small { color: var(--muted); font-size: 0.75rem; }
+.play-file .play-rate-answer { flex: none; margin-block: 0; font-size: 0.8125rem; }
+.play-file select { flex: none; max-width: 50%; padding: 0.1875rem 0.35rem; border: 1px solid var(--control); border-radius: var(--radius); background: var(--raised); color: var(--text); font: inherit; font-size: 0.8125rem; }
+.play-file select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.play-spare { display: grid; gap: 0.4rem; width: 100%; padding: 0.6rem; border: 1px solid var(--accent); border-radius: 10px; background: var(--tint); text-align: start; }
+.play-spare .play-note { color: var(--text); }
 .play-spinner { width: 2rem; height: 2rem; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; }
 .play-progress { width: min(18rem, 100%); height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .play-progress span { display: block; width: var(--done, 0%); height: 100%; border-radius: inherit; background: var(--accent); }

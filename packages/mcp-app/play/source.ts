@@ -318,6 +318,9 @@ export const baseName = (path: string): string => path.slice(path.replace(/\\/g,
 /** A file's kind, by the ending of its name. */
 export const kindOf = (name: string): string => name.slice(name.lastIndexOf('.') + 1).toLowerCase()
 
+/** Whether two names are of files of one kind: the same ending, a `.jpeg` being a `.jpg`. */
+export const sameKind = (one: string, other: string): boolean => kindOf(one).replace(/^jpeg$/, 'jpg') === kindOf(other).replace(/^jpeg$/, 'jpg')
+
 /** Each path matched to a thing given under a name: by name, then the one left of a kind to the one
  * path of that kind left, since a chat and a camera name a file their own ways. */
 export function matchNamed<T>(paths: string[], given: (readonly [name: string, thing: T])[]): { matched: Record<string, T>, missing: string[], unused: T[] } {
@@ -335,9 +338,9 @@ export function matchNamed<T>(paths: string[], given: (readonly [name: string, t
   const left = [...byName.keys()].filter((name) => !taken.has(name))
   const missing: string[] = []
   for (const path of unnamed) {
-    const fits = left.filter((name) => kindOf(name) === kindOf(path))
+    const fits = left.filter((name) => sameKind(name, path) && !taken.has(name))
     const [name] = fits
-    if (name !== undefined && fits.length === 1 && unnamed.filter((other) => kindOf(other) === kindOf(path)).length === 1) {
+    if (name !== undefined && fits.length === 1 && unnamed.filter((other) => sameKind(other, path)).length === 1) {
       matched[path] = byName.get(name)!
       taken.add(name)
     } else missing.push(path)
