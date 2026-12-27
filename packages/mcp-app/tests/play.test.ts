@@ -1211,24 +1211,35 @@ describe('the play page', () => {
   })
 
   it('framed, asks the person at once where the card says it holds no file, and waits a moment for a card that says nothing', async () => {
+    const asking = 'window.heard.some((message) => message.state === "asking")'
     for (const answers of [true, false]) {
       const page = await browser.newPage()
       try {
+        // The page's moment of waiting ends when this test says so, and not before.
+        await page.addInitScript(`{
+          const later = setTimeout
+          window.moments = []
+          window.setTimeout = (run, wait, ...rest) => wait === 1200 ? (window.moments.push(run), later(() => {}, 2 ** 30)) : later(run, wait, ...rest)
+        }`)
         chatPage = `<!doctype html><iframe src="${link(PICTURE)}" style="width:800px;height:600px"></iframe><script>
             window.heard = []
             addEventListener('message', (event) => {
               if (event.data?.source !== 'h5p-play') return
-              window.heard.push({ type: event.data.type, state: event.data.state, at: performance.now() })
+              window.heard.push({ type: event.data.type, state: event.data.state })
               if (event.data.type === 'needs-files' && ${answers}) event.source.postMessage({ source: 'h5p-play-host', type: 'no-files' }, '*')
             })
           </script>`
         await page.goto(CHAT)
-        await page.waitForFunction('window.heard.some((message) => message.state === "asking")', undefined, { timeout: 30_000 })
-        const heard = await page.evaluate('window.heard') as { type: string, state?: string, at: number }[]
-        const waited = heard.find((message) => message.state === 'asking')!.at - heard.find((message) => message.type === 'needs-files')!.at
-        // The card's word takes the moment of waiting away; a card that says nothing may be an earlier one, whose file is on its way.
-        if (answers) expect(waited).toBeLessThan(600)
-        else expect(waited).toBeGreaterThan(1000)
+        const played = await (await page.waitForSelector('iframe')).contentFrame()
+        await played!.waitForFunction('window.moments.length === 1', undefined, { timeout: 30_000 })
+        // A card that says nothing may be an earlier one, whose file is on its way: the page waits for its moment to end.
+        if (!answers) {
+          await page.waitForTimeout(300)
+          expect(await page.evaluate(asking)).toBe(false)
+          await played!.evaluate('window.moments[0]()')
+        }
+        // The card's word takes the moment away: asked, though it never ended.
+        await page.waitForFunction(asking, undefined, { timeout: 30_000 })
       } finally {
         await page.close()
       }
@@ -1704,12 +1715,15 @@ describe('the play page, with several files of the person\'s own, and a copy of 
       expect(await page.textContent('#status')).toBe('2 files you chose have another name than the activity uses. Say which each is. Still needed: owl.png and hare.png.')
       // More than are listed at once are counted, and those that may be one of the missing come first.
       const many = await browser.newPage()
-      await many.goto(link(GAME))
-      await many.waitForSelector('main[data-state="asking"]')
-      await many.setInputFiles('#files', [...Array.from({ length: 12 }, (_, at) => ({ name: `song${at}.mp3`, mimeType: 'audio/mpeg', buffer: Buffer.from('a song') })), png('IMG_1.png'), png('IMG_2.png')])
-      await expect.poll(() => many.textContent('#ask-spare-text')).toBe('14 files you chose have another name than the activity uses. Say which each is. The first 12 are here, and the others follow as you place these.')
-      expect(await many.$$eval('#ask-spare-list li', (list) => list.map((row) => row.querySelector('.play-file-name > span')?.textContent).slice(0, 3))).toEqual(['IMG_1.png', 'IMG_2.png', 'song0.mp3'])
-      await many.close()
+      try {
+        await many.goto(link(GAME))
+        await many.waitForSelector('main[data-state="asking"]')
+        await many.setInputFiles('#files', [...Array.from({ length: 12 }, (_, at) => ({ name: `song${at}.mp3`, mimeType: 'audio/mpeg', buffer: Buffer.from('a song') })), png('IMG_1.png'), png('IMG_2.png')])
+        await expect.poll(() => many.textContent('#ask-spare-text')).toBe('14 files you chose have another name than the activity uses. Say which each is. The first 12 are here, and the others follow as you place these.')
+        expect(await many.$$eval('#ask-spare-list li', (list) => list.map((row) => row.querySelector('.play-file-name > span')?.textContent).slice(0, 3))).toEqual(['IMG_1.png', 'IMG_2.png', 'song0.mp3'])
+      } finally {
+        await many.close()
+      }
       // A row's own button takes one file for it; one of another kind is not what its name says, and is said.
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#ask-list button[aria-label="Choose the file for hare.png"]')])
       expect(await page.getAttribute('#one-file', 'accept')).toBe('.png')
@@ -1841,6 +1855,33 @@ describe('the play page, with several files of the person\'s own, and a copy of 
       // Ticked again: it is asked for as before, and kept once given.
       await page.setInputFiles('#files', png('photo.png'))
       await expect.poll(() => page.textContent('#kept-files-text'), { timeout: 90_000 }).toBe(`Your picture is ${KEPT}`)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('builds with the file given while a press on the kept one looks for it, and not with the kept one', async () => {
+    const context = await browser.newContext()
+    try {
+      const first = await context.newPage()
+      await first.goto(link(PICTURE))
+      await first.setInputFiles('#files', png('holiday.png'))
+      await expect.poll(() => first.textContent('#kept-files-text'), { timeout: 90_000 }).toBe(`Your picture is ${KEPT}`)
+      await first.close()
+      const page = await context.newPage()
+      await page.goto(link({ ...PICTURE, title: 'Another picture' }))
+      await page.waitForSelector('#use-kept:visible')
+      // The copy answers when this test says so: the person has chosen another by then.
+      await page.evaluate(`{
+        const match = Cache.prototype.match
+        const answer = new Promise((done) => { window.answer = done })
+        Cache.prototype.match = async function (...asked) { await answer; return match.apply(this, asked) }
+      }`)
+      await page.click('#use-kept')
+      await page.setInputFiles('#files', png('photo.png'))
+      await page.evaluate('window.answer()')
+      await page.waitForSelector('main[data-state="ready"]', { timeout: 90_000 })
+      await expect.poll(() => page.textContent('#kept-files-text')).toBe(`Your picture is ${KEPT}`)
     } finally {
       await context.close()
     }

@@ -2060,8 +2060,11 @@ useKept.addEventListener('click', () => {
   useKept.disabled = true
   void keptNamed(paths, baseName).then((still) => {
     useKept.disabled = false
-    if (whole || packing) return
-    for (const path of paths) {
+    // A file the person or the chat gave while the copy was read goes first, and has begun a build of its own.
+    const missing = new Set(filesFor(wanted).missing)
+    const left = paths.filter((path) => missing.has(path))
+    if (whole || packing || !left.length) return
+    for (const path of left) {
       const file = offered.get(path)
       const now = still[path]
       if (!file || !now || now.size !== file.size || now.lastModified !== file.lastModified) {
