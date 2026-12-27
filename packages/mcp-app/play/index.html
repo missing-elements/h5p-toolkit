@@ -43,9 +43,22 @@
           <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
           <h1 class="play-heading" id="ask-title">Add your file</h1>
           <p class="play-text" id="ask-text"></p>
+          <!-- Files given under a name the activity does not use: the person says which each is. -->
+          <div class="play-spare" id="ask-spare" hidden>
+            <p class="play-note" id="ask-spare-text"></p>
+            <ul class="play-files" id="ask-spare-list"></ul>
+          </div>
+          <!-- Files this browser kept under a name the activity uses, from an earlier card: used on a press, since a name alone does not say they are the ones meant. -->
+          <button type="button" class="button button-solid button-large" id="use-kept" hidden>Use the kept files</button>
           <button type="button" class="button button-solid button-large" id="choose">Choose the file</button>
-          <p class="play-note">or drop it here</p>
+          <p class="play-note" id="ask-drop">or drop it here</p>
+          <!-- Where the activity uses several files: each by the name it gives the file, with the one
+              given for it, and a button that chooses that one alone, whatever the file is called. -->
+          <ul class="play-files" id="ask-list" hidden></ul>
+          <!-- The copy in this browser that saves a later card the question (#454): the person's to turn off, and offered only where the page has storage. -->
+          <label class="play-check" id="keep-files-box" hidden><input type="checkbox" id="keep-files" checked><span id="keep-files-text">Keep a copy in this browser for 30 days, so a later card need not ask</span></label>
           <input type="file" id="files" multiple hidden>
+          <input type="file" id="one-file" hidden>
         </div>
         <div class="play-error" id="error" hidden>
           <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
@@ -126,6 +139,8 @@
     <label class="play-check play-bare" id="bare-box" hidden><input type="checkbox" id="bare"><span>Without libraries: a much smaller file, for a site that already has this content type</span></label>
     <!-- Where the person chose to always load a video's host in this browser: said, with the way back. -->
     <p class="play-kept" id="kept" hidden><span id="kept-text"></span><button type="button" class="play-rate-answer" id="kept-ask">Ask me again</button></p>
+    <!-- Where the activity plays with files this browser kept, or keeps them now: said, with the way to drop them. -->
+    <p class="play-kept" id="kept-files" hidden><span id="kept-files-text"></span><button type="button" class="play-rate-answer" id="kept-files-forget">Forget them</button></p>
     <!-- What a download is doing, where it is not one press: an activity whose video plays from the chat has its bytes
         brought first, while it plays on, and a page that frames this one may save the file itself. -->
     <div class="play-keep" id="keep" hidden>

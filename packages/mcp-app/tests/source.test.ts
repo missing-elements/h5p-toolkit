@@ -1,6 +1,6 @@
 import { PARSED_MAX_SIZE } from '@missing-elements/h5p-offline-player/plan'
 import { describe, expect, it } from 'vitest'
-import { bareName, beforeHosts, fragmentFromSource, fragmentWithLinks, hostsKept, linksFromFragment, sourceFromFragment, videoHosts } from '../play/source'
+import { bareName, beforeHosts, fragmentFromSource, fragmentWithLinks, hostsKept, linksFromFragment, matchNamed, sameKind, sourceFromFragment, videoHosts } from '../play/source'
 
 /**
  * A link's `#source=`, read with no browser: what the play page and the build page take from it,
@@ -152,5 +152,18 @@ describe('a link for a tab that saves the package', () => {
     expect(bareName('die-größten-flüsse.h5p')).toBe('die-größten-flüsse-without-libraries.h5p')
     expect(bareName('Rivers.H5P')).toBe('Rivers-without-libraries.h5p')
     expect(bareName('activity')).toBe('activity-without-libraries.h5p')
+  })
+})
+
+describe('the files given for the names a source uses', () => {
+  it('are matched by name, then the one left of a kind to the one name of that kind, a .jpeg being a .jpg', () => {
+    expect(sameKind('a.jpg', 'B.JPEG')).toBe(true)
+    expect(sameKind('a.jpg', 'b.png')).toBe(false)
+    const given = (...names: string[]) => names.map((name) => [name, name] as const)
+    expect(matchNamed(['fox.png', 'owl.png'], given('owl.png', 'IMG_1.png'))).toEqual({ matched: { 'owl.png': 'owl.png', 'fox.png': 'IMG_1.png' }, missing: [], unused: [] })
+    expect(matchNamed(['photo.jpg'], given('IMG_1.jpeg'))).toEqual({ matched: { 'photo.jpg': 'IMG_1.jpeg' }, missing: [], unused: [] })
+    // Two names and two files of other names: no name says which is which, so neither is taken.
+    expect(matchNamed(['fox.png', 'owl.png'], given('IMG_1.png', 'IMG_2.png'))).toEqual({ matched: {}, missing: ['fox.png', 'owl.png'], unused: ['IMG_1.png', 'IMG_2.png'] })
+    expect(matchNamed(['photo.png'], given('IMG_1.jpg'))).toEqual({ matched: {}, missing: ['photo.png'], unused: ['IMG_1.jpg'] })
   })
 })

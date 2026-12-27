@@ -8,7 +8,8 @@ import { MADE_BEFORE, pinned, type Packs } from './libraries'
 import { MARK, applyChanges, checkChanges, findingsOf, markOf, viewOf, type Change, type Saved } from '../lib/changes.mjs'
 import { frameRead } from './frame'
 import { keepHosts, keptHosts } from './kept'
-import { bareName, baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sized, sourceFromFragment, videoHosts, type Problem } from './source'
+import { KEPT_DAYS, canKeep, forgetKept, keepBuilt, keepPackage, keeps, keptFor, keptNamed, keptPackage, keyOf, setKeeps } from './kept-files'
+import { bareName, baseName, beforeHosts, changesFromFragment, compactSource, fragmentFromSource, fragmentWithLinks, kindOf, librariesFrom, librariesFromFragment, librariesOfSource, linksFromFragment, matchFiles, matchNamed, namedFiles, packageName, parseSource, sameKind, sized, sourceFromFragment, videoHosts, type Problem } from './source'
 
 // The play page: a link's `#source=` built and played in the browser, for a chat app's card to
 // frame. Its rules and the reasons are in design/mcp.md, *The play page*.
@@ -27,6 +28,18 @@ const askTitle = $('ask-title')
 const askText = $('ask-text')
 const choose = $<HTMLButtonElement>('choose')
 const filesInput = $<HTMLInputElement>('files')
+const askDrop = $('ask-drop')
+const askList = $('ask-list')
+const askSpare = $('ask-spare')
+const askSpareText = $('ask-spare-text')
+const askSpareList = $('ask-spare-list')
+const oneInput = $<HTMLInputElement>('one-file')
+const useKept = $<HTMLButtonElement>('use-kept')
+const keepFilesBox = $('keep-files-box')
+const keepFiles = $<HTMLInputElement>('keep-files')
+const keptFilesBox = $('kept-files')
+const keptFilesText = $('kept-files-text')
+const keptFilesForget = $<HTMLButtonElement>('kept-files-forget')
 const errorBox = $('error')
 const savedBox = $('saved')
 const savedText = $('saved-text')
@@ -105,6 +118,26 @@ let wanted: string[] = []
 const chosen = new Map<string, File>()
 /** The names of those the person chose themselves: one from the chat does not take their place. */
 const own = new Set<string>()
+/** The file the person gave for a path the source names, whatever the file is called: their word, where a name does not say it. */
+const placed = new Map<string, File>()
+/** The files given under names the source does not use, as the question lists them: the person says which each is. */
+let spares: File[] = []
+/** The path a file is being chosen for, from its row of the question. */
+let picking: string | null = null
+/** What is said once above the question, of a choice that was not taken. */
+let saidOfChoice = ''
+/** The address each picture given is shown from in the question, made once and given back when the activity plays. */
+const shown = new Map<File, string>()
+/** The files the person gave, or let be used from this browser's copy: those are kept there, never one the chat gave. */
+const ownFiles = new Set<File>()
+/** The files this browser kept under a name the source uses, by path: offered, and used on the person's press. */
+const offered = new Map<string, File>()
+/** The paths whose file came from this browser's copy. */
+const fromBrowser = new Set<string>()
+/** The paths the copy was looked in for: once each. */
+const looked = new Set<string>()
+/** The source's key in the copy, once the source is read. */
+let sourceKey: Promise<string> | null = null
 /** The address of the package last built, given back when the next one replaces it. */
 let packageUrl: string | null = null
 /** Counts builds, so that one overtaken by a newer one shows nothing. */
@@ -187,6 +220,9 @@ let bare = carried.bare && !opening
 bareInput.checked = bare
 /** That package, once here; its two files as the chat sees them, as text, once read; and why it could not be read. */
 let packaged: File | null = null
+/** Whether this browser's copy was looked in for it, and whether it came from there. */
+let lookedPackage = false
+let packageFromBrowser = false
 /** What the player was given of it, the file as it came or the changed one: played again with its own scripts, on a press. */
 let playing: File | null = null
 /** Whether the files a source names may be in a package of the person's, which the card said no call carried. */
@@ -535,8 +571,15 @@ const kind = kindOf
 /** What a person calls a file of that kind. */
 const called = (name: string): string => /^(mp4|webm|ogv|mov)$/.test(kind(name)) ? 'video' : /^(mp3|m4a|wav|ogg|oga)$/.test(kind(name)) ? 'recording' : /^(png|jpe?g|gif|bmp)$/.test(kind(name)) ? 'picture' : 'file'
 
-/** The given files for the paths the source names, matched by `matchFiles`: the source cannot change here. */
-const filesFor = (paths: string[]): { files: Record<string, File>, missing: string[] } => matchFiles(paths, [...chosen.values()])
+/** The given files for the paths the source names: the one the person gave for a path, then the rest
+ * matched by `matchFiles`; and those no path took. The source cannot change here. */
+function filesFor(paths: string[]): { files: Record<string, File>, missing: string[], unused: File[] } {
+  const files: Record<string, File> = {}
+  for (const path of paths) if (placed.has(path)) files[path] = placed.get(path)!
+  const given = new Set(placed.values())
+  const rest = matchFiles(paths.filter((path) => !(path in files)), [...chosen.values()].filter((file) => !given.has(file)))
+  return { files: { ...files, ...rest.files }, missing: rest.missing, unused: rest.unused }
+}
 
 /** Whether a file of that name can be played from an address: a video or a recording. */
 const playable = (name: string): boolean => called(name) === 'video' || called(name) === 'recording'
@@ -555,19 +598,41 @@ function announce(text: string): void {
   setTimeout(() => { announcer.textContent = text }, 50)
 }
 
+/** The endings a file field takes for those paths: a `.jpeg` where a `.jpg` is named, and the other way. */
+const endingsOf = (paths: string[], more: string[] = []): string => [...new Set([...paths.flatMap((path) => /^jpe?g$/.test(kind(path)) ? ['.jpg', '.jpeg'] : [`.${kind(path)}`]), ...more])].join(',')
+
 /** Asks for the files still missing and tells the parent, once for a set of names: a parent that
  * answers each time with the same files would otherwise be asked without end. */
 function ask(missing: string[]): void {
   const names = missing.map(baseName)
   const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names)
   const one = missing.length === 1
+  // Several files are listed below the words, each by its name; one is named in the words.
+  const several = wanted.length > 1
+  const here = wanted.length - missing.length
+  const givenSome = chosen.size + placed.size > 0
   askTitle.textContent = one ? `Add your ${called(names[0]!)}` : 'Add your files'
   const or = packageMay ? `, or the .h5p file ${one ? 'it is' : 'they are'} in` : ''
-  askText.textContent = chosen.size
-    ? `Still needed: ${listed}${or}.`
-    : packageMay ? `This activity uses ${listed}. Choose ${one ? 'it' : 'them'}${or}: what you choose stays in your browser.` : `This activity uses ${listed}. ${one ? 'It stays' : 'They stay'} in your browser.`
+  const stays = packageMay ? `Choose ${one ? 'it' : 'them'}${or}: what you choose stays in your browser.` : `${one ? 'It stays' : 'They stay'} in your browser.`
+  const words = several
+    ? here ? `${here} of ${wanted.length} files are here. Choose the ${one ? 'last one' : `other ${missing.length}`}${or}.` : `This activity uses ${wanted.length} files of yours. ${stays}`
+    : givenSome ? `Still needed: ${listed}${or}.` : `This activity uses ${listed}. ${stays}`
+  // What this browser kept under those names, from an earlier card: the person's to use, or to pass over.
+  const kept = missing.filter((path) => offered.has(path))
+  const keptWords = !kept.length ? '' : kept.length === missing.length
+    ? ` ${one ? `${names[0]} was` : 'They were'} kept in this browser from an earlier card: use ${one ? 'it' : 'them'}, or choose ${one ? 'another' : 'others'}.`
+    : ` ${kept.length} of them ${kept.length === 1 ? 'was' : 'were'} kept in this browser from an earlier card.`
+  askText.textContent = `${saidOfChoice}${words}${keptWords}`
+  saidOfChoice = ''
+  useKept.hidden = !kept.length
+  useKept.textContent = kept.length === 1 ? 'Use the kept file' : `Use the ${kept.length} kept files`
+  choose.classList.toggle('button-solid', !kept.length)
+  keepFilesBox.hidden = !canKeep()
+  keepFiles.checked = keeps()
   choose.textContent = one ? 'Choose the file' : 'Choose the files'
-  filesInput.accept = [...new Set([...missing.map((path) => `.${kind(path)}`), ...(packageMay ? ['.h5p'] : [])])].join(',')
+  askDrop.textContent = one ? 'or drop it here' : 'or drop them here'
+  filesInput.accept = endingsOf(missing, packageMay ? ['.h5p'] : [])
+  listFiles(missing)
   const missingNow = names.join('\n')
   const first = missingNow !== told
   if (first) {
@@ -578,20 +643,183 @@ function ask(missing: string[]): void {
   // question does not flash up and go.
   clearTimeout(askTimer)
   askTimer = undefined
-  if (framed && first && !chosen.size) {
+  // Before the person is asked, this browser's copy is looked in, once for a path: `play` runs again with what it had.
+  const reveal = (): void => { if (!lookFor(missing)) showAsk(listed, one) }
+  if (framed && first && !givenSome) {
     askTimer = setTimeout(() => {
       askTimer = undefined
-      showAsk(listed, one)
+      reveal()
     }, 1200)
     return
   }
-  showAsk(listed, one)
+  reveal()
+}
+
+/** Looks in this browser's copy for the files still missing, once for a path: those this source was built with
+ * are used, those kept under a name it uses are offered. Whether it looks: `play` follows once it has. */
+function lookFor(missing: string[]): boolean {
+  const fresh = missing.filter((path) => !looked.has(path))
+  if (!fresh.length || !sourceKey || !keeps()) return false
+  for (const path of fresh) looked.add(path)
+  const build = builds
+  const stillMissing = (): Set<string> => new Set(linksFor(filesFor(wanted).missing).missing)
+  void (async () => {
+    const built = await keptFor(await sourceKey!, fresh)
+    for (const [path, file] of Object.entries(built)) {
+      if (!stillMissing().has(path)) continue
+      placed.set(path, file)
+      ownFiles.add(file)
+      fromBrowser.add(path)
+    }
+    const named = await keptNamed([...stillMissing()].filter((path) => fresh.includes(path)), baseName)
+    for (const [path, file] of Object.entries(named)) if (sameKind(path, file.name)) offered.set(path, file)
+  })().catch(() => { /* a copy that cannot be read is none: the person is asked */ }).then(() => {
+    // A file that came meanwhile began a build of its own.
+    if (build === builds && !whole && !packing) void play()
+  })
+  return true
 }
 
 function showAsk(listed: string, one: boolean): void {
-  show('asking', chosen.size
-    ? `Still needed: ${listed}.`
+  const other = spares.length ? `${askSpareText.textContent} ` : ''
+  // Files this browser kept are offered: the question's own words say so, and are what is announced.
+  if (!useKept.hidden) return show('asking', askText.textContent ?? '')
+  show('asking', chosen.size + placed.size
+    ? `${other}Still needed: ${listed}.`
     : `This activity uses ${one ? 'a file' : 'files'} of yours: ${listed}. Choose ${one ? 'it' : 'them'} from your computer; ${one ? 'it stays' : 'they stay'} in your browser.`)
+}
+
+const SVG = 'http://www.w3.org/2000/svg'
+/** A tick, for a file that is here and is no picture to show. */
+function tick(): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(SVG, 'path')
+  path.setAttribute('d', 'M5 12.5 10 17.5 19 7')
+  svg.append(path)
+  return svg
+}
+
+/** A row of the question: a picture of the file where it is one, the name, a second line, and what is pressed. */
+function fileRow(file: File | undefined, name: string, second: string, here: boolean, control: HTMLElement | null): HTMLLIElement {
+  const row = document.createElement('li')
+  row.className = 'play-file'
+  if (here) row.dataset.here = ''
+  const thumb = document.createElement('span')
+  thumb.className = 'play-file-thumb'
+  if (file && called(file.name) === 'picture') {
+    const image = document.createElement('img')
+    image.alt = ''
+    image.src = shown.get(file) ?? shown.set(file, URL.createObjectURL(file)).get(file)!
+    thumb.append(image)
+  } else if (here) thumb.append(tick())
+  const text = document.createElement('span')
+  text.className = 'play-file-name'
+  const first = document.createElement('span')
+  first.textContent = name
+  text.append(first)
+  if (second) {
+    const small = document.createElement('small')
+    small.textContent = second
+    text.append(small)
+  }
+  row.append(thumb, text)
+  if (control) row.append(control)
+  return row
+}
+
+/** The question's list where the activity uses several files: each by its name, with the file given for it and
+ * a button that chooses that one alone; and the files given under other names, each with the names it may be. */
+function listFiles(missing: string[]): void {
+  // One file is listed too where this browser kept one for it: the person sees what they are offered.
+  const several = wanted.length > 1 || missing.some((path) => offered.has(path))
+  const found = filesFor(wanted)
+  const { linked } = linksFor(found.missing)
+  // A package the files may be in is no file of the activity's, and is read where it is given.
+  spares = found.unused.filter((file) => !/\.h5p$/i.test(file.name)).slice(0, 12)
+  askList.hidden = !several
+  askSpare.hidden = !several || !spares.length
+  if (!several) {
+    // One file named, and one given that is of another kind: said, since no name says why it was not taken.
+    const [path] = missing
+    const [other] = spares
+    if (path !== undefined && other && !askText.textContent?.includes(other.name)) askText.textContent = `${other.name} is a .${kind(other.name)} file, and this activity uses a .${kind(path)} one. ${askText.textContent}`
+    return
+  }
+  askList.replaceChildren(...wanted.map((path) => {
+    const kept = found.files[path] ? undefined : offered.get(path)
+    const file = found.files[path] ?? kept
+    const name = baseName(path)
+    const here = Boolean(found.files[path]) || path in linked
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'play-rate-answer'
+    button.dataset.path = path
+    button.textContent = here ? 'Change' : 'Choose'
+    button.setAttribute('aria-label', `${here ? 'Change' : 'Choose'} the file for ${name}`)
+    const second = kept ? `kept in this browser${kept.name !== name ? `: ${kept.name}` : ''}` : fromBrowser.has(path) ? 'from this browser' : file && file.name !== name ? file.name : path in linked ? 'from the chat' : ''
+    const row = fileRow(file, name, second, here, button)
+    const state = document.createElement('span')
+    state.className = 'visually-hidden'
+    state.textContent = here ? ', here' : ', needed'
+    row.querySelector('.play-file-name > span')?.append(state)
+    return row
+  }))
+  if (!spares.length) return
+  const count = spares.length
+  askSpareText.textContent = `${count === 1 ? 'One file you chose has' : `${count} files you chose have`} another name than the activity uses. Say which ${count === 1 ? 'it' : 'each'} is.`
+  askSpareList.replaceChildren(...spares.map((file, index) => {
+    const fits = missing.filter((path) => sameKind(path, file.name))
+    if (!fits.length) return fileRow(file, file.name, `a .${kind(file.name)} file: none is needed`, true, null)
+    const select = document.createElement('select')
+    select.dataset.spare = String(index)
+    select.setAttribute('aria-label', `Which file ${file.name} is`)
+    select.append(new Option('Which is it?', ''), ...fits.map((path) => new Option(baseName(path), path)))
+    return fileRow(file, file.name, sized(file.size), true, select)
+  }))
+}
+
+/** What is said under the activity of this browser's copy, with the way to drop it. */
+function sayKeptFiles(text: string, one = false): void {
+  keptFilesText.textContent = text
+  keptFilesForget.textContent = one ? 'Forget it' : 'Forget them'
+  keptFilesForget.hidden = false
+  keptFilesBox.hidden = false
+}
+
+/** Keeps the files the person gave for this source in this browser, where they let it, and says so:
+ * a later card of this activity plays with them, and another is offered them by name. */
+async function remember(files: Record<string, File>): Promise<void> {
+  const mine = Object.fromEntries(Object.entries(files).filter(([, file]) => ownFiles.has(file)))
+  const count = Object.keys(mine).length
+  const key = await sourceKey
+  if (!count || !key || !await keepBuilt(key, mine, baseName)) return
+  const from = Object.keys(mine).filter((path) => fromBrowser.has(path)).length
+  const what = count === 1 ? `Your ${called(Object.keys(mine)[0]!)}` : 'Your files'
+  sayKeptFiles(from === count
+    ? `${what} ${count === 1 ? 'comes' : 'come'} from this browser, kept here from an earlier card.`
+    : `${what} ${count === 1 ? 'is' : 'are'} kept in this browser for ${KEPT_DAYS} days, so a later card need not ask.`, count === 1)
+}
+
+/** A file the person gives for one path, by its row or among those with other names: taken whatever
+ * it is called, where it is of the kind the path names, since the build reads it as that. */
+function place(path: string, file: File): void {
+  if (whole || packing || !wanted.includes(path)) return
+  if (!sameKind(path, file.name)) {
+    saidOfChoice = `${file.name} is a .${kind(file.name)} file, and ${baseName(path)} is a .${kind(path)} one: it was not taken. `
+  } else {
+    // The one it replaces, given by its name before, is not left as a file of another name.
+    const before = filesFor(wanted).files[path]
+    if (before && chosen.get(before.name) === before) chosen.delete(before.name)
+    placed.set(path, file)
+    own.add(file.name)
+    ownFiles.add(file)
+    fromBrowser.delete(path)
+  }
+  void play()
+  // The row pressed was drawn anew: the next file to give has the focus, where one is left.
+  if (main.dataset.state === 'asking') (askSpareList.querySelector<HTMLElement>('select') ?? askList.querySelector<HTMLElement>('li:not([data-here]) button'))?.focus()
 }
 
 /** A file on its way from the parent, with a bar where its size is known. The person can still
@@ -620,7 +848,7 @@ function take(given: File[], mine = false): void {
   // A package among them: the one awaited, or where a source's files are, taken out of it.
   const packages = wanted.some((path) => /\.h5p$/i.test(path)) ? [] : given.filter((file) => /\.h5p$/i.test(file.name))
   if (packages.length) {
-    if (opening) return void openPackage(packages[0]!)
+    if (opening) return void openPackage(packages[0]!, mine)
     const named = packages[0]!.name
     void filesOf(packages[0]!).then((found) => {
       if (found === undefined) return
@@ -649,10 +877,14 @@ function take(given: File[], mine = false): void {
   if (wanted.length === 1) {
     chosen.clear()
     own.clear()
+    placed.clear()
   }
   for (const file of files) {
     chosen.set(file.name, file)
-    if (mine) own.add(file.name)
+    if (mine) {
+      own.add(file.name)
+      ownFiles.add(file)
+    }
   }
   // While a preview plays, the files make the package to keep, and the player is left playing:
   // saved where Download asked for them, and only made ready for it where the parent sent them unasked.
@@ -954,8 +1186,25 @@ function askPackage(why = ''): void {
   askTitle.textContent = 'Add your .h5p file'
   askText.textContent = `${why}Choose the H5P activity to open. ${stays}`
   choose.textContent = 'Choose the file'
+  askDrop.textContent = 'or drop it here'
+  askList.hidden = askSpare.hidden = useKept.hidden = true
+  choose.classList.add('button-solid')
+  keepFilesBox.hidden = !canKeep()
+  keepFiles.checked = keeps()
   filesInput.accept = '.h5p'
   const text = `${why}Choose your .h5p file from your computer. ${stays}`
+  // Before the person is asked: the file this browser kept under the fingerprint the changes name, which
+  // is the one they were written for. Once, and not after a file that did not open.
+  const reveal = (): void => {
+    if (why || lookedPackage || !MARK.test(changesMark) || !keeps()) return show('asking', text)
+    lookedPackage = true
+    void keptPackage(changesMark).then((file) => {
+      if (packaged) return
+      if (!file) return show('asking', text)
+      packageFromBrowser = true
+      void openPackage(file, true)
+    })
+  }
   clearTimeout(askTimer)
   askTimer = undefined
   if (framed && !told) {
@@ -963,11 +1212,11 @@ function askPackage(why = ''): void {
     toParent({ type: 'needs-package' })
     askTimer = setTimeout(() => {
       askTimer = undefined
-      show('asking', text)
+      reveal()
     }, 1200)
     return
   }
-  show('asking', text)
+  reveal()
 }
 
 /** A word under the stage that is no download's: of the package, and of handing it to the chat. */
@@ -984,7 +1233,7 @@ function under(text: string): void {
  * The person's package, its two files read and the card's changes applied, played changed or as it is. The
  * chat is given the two files as they came, which its changes name places in.
  */
-async function openPackage(file: File): Promise<void> {
+async function openPackage(file: File, mine = false): Promise<void> {
   if (packaged) return
   packaged = file
   // The chat's copy, still on its way, is not needed.
@@ -1007,6 +1256,13 @@ async function openPackage(file: File): Promise<void> {
   // A file a hostile maker nests deeper than a stack, or zips with an entry twice, throws here: said, not hung.
   try {
     if (saved) readText = JSON.stringify(viewOf(saved))
+    // The person's own file, kept in this browser by the fingerprint a later card's changes will name.
+    if (saved && mine) {
+      const fromHere = packageFromBrowser
+      void keepPackage(markOf(readText), file).then((kept) => {
+        if (kept) sayKeptFiles(fromHere ? 'Your file comes from this browser, kept here from an earlier card.' : `Your file is kept in this browser for ${KEPT_DAYS} days, so a later card need not ask.`, true)
+      })
+    }
     // A list sent again on a download, which already holds it, would add twice or remove the next item.
     if (saved && changes.length && MARK.test(changesMark) && markOf(readText) !== changesMark) {
       changesLost = 'The chat\'s changes were for a different file, or for an earlier copy of this one.'
@@ -1420,6 +1676,7 @@ async function keep(): Promise<void> {
     previewed = []
     keeping = false
     whole = true
+    void remember(files)
     about(result.manifest.title, result.builtWith, result.blob.size)
     toParent({ type: 'built', file, title: result.manifest.title, size: sized(result.blob.size) })
     // Without its libraries where the tick says so, made before anything is saved.
@@ -1495,6 +1752,7 @@ async function play(refused?: SourceError): Promise<void> {
       about(result.manifest.title, result.builtWith, `${previewedAs() === 'files' ? 'its files play' : `its ${previewedAs()} plays`} from the chat`)
     } else {
       whole = true
+      void remember(found.files)
       // A file still on its way for it is not needed.
       fetchStop?.abort()
       about(result.manifest.title, result.builtWith, result.blob.size)
@@ -1552,6 +1810,8 @@ async function start(): Promise<void> {
   const parsed = parseSource(text)
   if ('problem' in parsed) return fail('The activity cannot be read', 'Open it in the build page to see why.', true)
   source = parsed.source
+  // The same activity is the same key, however its link wrote it: its files are found again by it.
+  sourceKey = keyOf(JSON.stringify(source)).catch(() => '')
   ownFragment = await fragmentFromSource(compactSource(text) ?? '')
   // The addresses the link carried, kept before the files are known to be wanted: the build below is the one that uses them.
   takeLinks(carried.links, {})
@@ -1570,6 +1830,9 @@ async function start(): Promise<void> {
 
 player.addEventListener('ready', () => {
   show('ready', `“${title.textContent}” is ready.`)
+  // The question's pictures are not shown again as they were: a later question draws its own.
+  for (const address of shown.values()) URL.revokeObjectURL(address)
+  shown.clear()
   offerHand()
   // The save a link asked for: made once, as Download would, with no press.
   if (!saveUnasked) return
@@ -1715,6 +1978,58 @@ filesInput.addEventListener('change', () => {
   const files = [...(filesInput.files ?? [])]
   filesInput.value = ''
   take(files, true)
+})
+// A row's button: the file field for that one file, of the kind its name says.
+askList.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-path]') : null
+  if (!button?.dataset.path) return
+  picking = button.dataset.path
+  oneInput.accept = endingsOf([picking])
+  oneInput.click()
+})
+oneInput.addEventListener('change', () => {
+  const [file] = oneInput.files ?? []
+  oneInput.value = ''
+  const path = picking
+  picking = null
+  if (file && path !== null) place(path, file)
+})
+// The files this browser kept under the names the activity uses: used on the person's press.
+useKept.addEventListener('click', () => {
+  if (whole || packing) return
+  for (const path of linksFor(filesFor(wanted).missing).missing) {
+    const file = offered.get(path)
+    if (!file) continue
+    placed.set(path, file)
+    ownFiles.add(file)
+    fromBrowser.add(path)
+  }
+  void play()
+  if (main.dataset.state === 'asking') choose.focus()
+})
+// The person's tick: off, nothing is kept and nothing kept is looked for; what is kept stays until it is forgotten.
+keepFiles.addEventListener('change', () => {
+  setKeeps(keepFiles.checked)
+  announce(keepFiles.checked ? `A copy is kept in this browser for ${KEPT_DAYS} days.` : 'No copy is kept in this browser.')
+})
+keptFilesForget.addEventListener('click', () => {
+  keptFilesForget.disabled = true
+  void forgetKept().then((done) => {
+    keptFilesForget.disabled = false
+    if (!done) return
+    keptFilesForget.hidden = true
+    keptFilesText.textContent = 'Forgotten: this browser keeps none of your files now. A later card asks for them.'
+    announce(keptFilesText.textContent)
+    // Its button is gone: the words take the focus, so a key press is not lost.
+    keptFilesBox.tabIndex = -1
+    keptFilesBox.focus()
+  })
+})
+// A file given under another name, and the name the person says it has in the activity.
+askSpareList.addEventListener('change', (event) => {
+  const select = event.target instanceof HTMLSelectElement ? event.target : null
+  const file = select ? spares[Number(select.dataset.spare)] : undefined
+  if (select?.value && file) place(select.value, file)
 })
 // A file dropped on the stage while it is asked for, as one chosen.
 const asked = (): boolean => main.dataset.state === 'asking' || main.dataset.state === 'fetching'

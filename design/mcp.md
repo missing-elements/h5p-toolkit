@@ -607,6 +607,34 @@ and another site's were the same file, so a change to the card's protocol took t
 - **A source that names the person's own files asks for them** (`needs-files`): chosen here,
   dropped, or fetched from the address the parent gives for what was attached in the chat. They are matched by
   name, then one of a kind to one of that kind, and built once all are here.
+- **Several files are listed, and the person places one that a name does not** (2026-12-27). The
+  question was one sentence of names, and a file under another name was left out with no word: of
+  eight pictures chosen, the two a camera had named stayed "still needed", and nothing but renaming
+  them on the disk took them. So where a source names several files the question lists each by its
+  name, with a picture of the one given and a button that chooses that one alone, whatever it is
+  called (`placed`). Files given together are matched as before; those no name took are listed
+  apart, each with the names of its kind still missing, and the person says which it is. A file of
+  another kind than the path names is not taken, by a row or by a name, and is said: the build
+  reads a file as its path's ending says, and would refuse it. A `.jpeg` is a `.jpg`. One file
+  named keeps the question it had, and says why a file of another kind was not taken.
+- **A file the person gave is kept in the browser, and found by a later card** (#454). A card is a
+  page of its own and remembers nothing, so outside ChatGPT every card asked for the same file.
+  The page keeps what the person chose in its origin's Cache (`kept-files.ts`): a file's bytes
+  once, by its name, size and date; the files a source was built with, by the source's hash; the
+  file last given under each name; and a package by the fingerprint of its text. **The same source
+  is built with its files and asks nothing**: a reply drawn again is that. **Another source that
+  names a file the same way is offered it, shown, and uses it on a press**: a name is not what a
+  file is, and a pasted picture is `image.png` in every chat, so the wrong one would play with no
+  word. **A package is opened with no question where the card's changes name its fingerprint**,
+  which is what the changes were written for; the card that reads a package first has none, and
+  asks. It is looked in after the parent's moment, so a file the chat gives goes first, and such a
+  file is not kept. Kept for 30 days since a card last used it, 500 MB in all, the longest unused
+  dropped first. The question's tick, on until unticked and remembered, keeps nothing and looks
+  for nothing when off; "Forget them" under the activity drops all of it. Storage of a framed page
+  is the browser's per site on top, may be refused or dropped, and every failure is silent: the
+  page asks. Not decided by the owner as built: that the tick starts on, the 30 days and the
+  500 MB. Not tried: in a card of a real chat, in Firefox or in Safari, where a framed page's
+  storage does not last.
 - **The page fetches the person's files itself, from the addresses its parent gives** (`links`).
   A picture, whose size the build reads, is fetched whole before the build, one file after
   another, counted as it comes, and once more where it broke off; one that does not come is asked
