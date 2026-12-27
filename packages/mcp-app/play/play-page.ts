@@ -2166,8 +2166,8 @@ function fromParent(addresses: Record<string, unknown>, sizes: Record<string, un
   for (const [, address] of plays) if (!sizeAt.has(address)) void weigh(address)
 }
 
-// From the frame's parent: the files' addresses, the theme, what the chat saves and opens, and how a
-// save went. An earlier card, which a chat's old reply keeps, sends the files and how much has come.
+// From the frame's parent: that it holds no file, the theme, what the chat saves and opens, and how a
+// save went. An earlier card, which a chat's old reply keeps, sends the files or their addresses.
 window.addEventListener('message', (event) => {
   if (!framed || event.source !== window.parent) return
   const message = event.data as { source?: unknown, type?: unknown, files?: unknown, links?: unknown, link?: unknown, sizes?: unknown, types?: unknown, name?: unknown, received?: unknown, total?: unknown, index?: unknown, count?: unknown, theme?: unknown, max?: unknown, id?: unknown, ok?: unknown, libraries?: unknown } | null
@@ -2181,6 +2181,8 @@ window.addEventListener('message', (event) => {
     packageMay = true
     if (main.dataset.state === 'asking' || askTimer !== undefined) ask(linksFor(filesFor(wanted).missing).missing)
   }
+  // A card that holds no file of the person's says so at once: the question does not wait for one.
+  else if (message.type === 'no-files' && !opening && askTimer !== undefined) ask(linksFor(filesFor(wanted).missing).missing)
   else if (message.type === 'failed') failed()
   else if (message.type === 'saves') hostSaves = amount(message.max) ?? Infinity
   else if (message.type === 'opens') hostOpens = true

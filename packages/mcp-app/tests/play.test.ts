@@ -1210,6 +1210,31 @@ describe('the play page', () => {
     }
   })
 
+  it('framed, asks the person at once where the card says it holds no file, and waits a moment for a card that says nothing', async () => {
+    for (const answers of [true, false]) {
+      const page = await browser.newPage()
+      try {
+        chatPage = `<!doctype html><iframe src="${link(PICTURE)}" style="width:800px;height:600px"></iframe><script>
+            window.heard = []
+            addEventListener('message', (event) => {
+              if (event.data?.source !== 'h5p-play') return
+              window.heard.push({ type: event.data.type, state: event.data.state, at: performance.now() })
+              if (event.data.type === 'needs-files' && ${answers}) event.source.postMessage({ source: 'h5p-play-host', type: 'no-files' }, '*')
+            })
+          </script>`
+        await page.goto(CHAT)
+        await page.waitForFunction('window.heard.some((message) => message.state === "asking")', undefined, { timeout: 30_000 })
+        const heard = await page.evaluate('window.heard') as { type: string, state?: string, at: number }[]
+        const waited = heard.find((message) => message.state === 'asking')!.at - heard.find((message) => message.type === 'needs-files')!.at
+        // The card's word takes the moment of waiting away; a card that says nothing may be an earlier one, whose file is on its way.
+        if (answers) expect(waited).toBeLessThan(600)
+        else expect(waited).toBeGreaterThan(1000)
+      } finally {
+        await page.close()
+      }
+    }
+  })
+
   it('framed, fetches a picture from the address its parent gives, and builds with it', async () => {
     const page = await browser.newPage()
     asked.length = 0
@@ -1507,7 +1532,7 @@ describe('the build page', () => {
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/)
     expect(html).toContain('Paste your chat\'s JSON')
     // What the person changes here reaches the chat only in the file: said to one a chat sent.
-    expect(html).toMatch(/<p class="hint when-linked">\s*Changed it here\? The chat sees your changes only in the file: attach the \.h5p you\s+downloaded to the chat, and ask it there for the next change\.\s*<\/p>/)
+    expect(html).toMatch(/<p class="hint when-linked">\s*Changed it here\? The chat sees your changes only in the file: ask it there for the\s+next change, and choose the \.h5p you downloaded when its card asks for the file\.\s*<\/p>/)
     // Its script under the name that stays is one line, which loads the hashed script kept for good.
     const named = await fetch(`${origin}/h5p/build/build-page.js`)
     expect(named.headers.get('cache-control')).toBe('no-cache')
