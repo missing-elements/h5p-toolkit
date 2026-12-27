@@ -4,7 +4,11 @@
 asks for an activity, the reply plays it, and its `.h5p` is saved from there. A chat adds it as a
 custom connector by its public https address; the card has played in Claude, ChatGPT and Grok, and
 Grok's free web plan took the connector (2026-12-03). It is an
-[MCP](https://modelcontextprotocol.io) server over HTTP, and on the same origin it serves the play
+[MCP](https://modelcontextprotocol.io) server over HTTP, and its card is an
+[MCP App](https://modelcontextprotocol.io/extensions/apps/overview): it is built on that open
+standard alone, so it plays in any chat that draws MCP Apps and lets a card frame a page. One
+field is a chat's own: `openai/widgetDomain`, written only where you give `domain`, as the
+standard leaves the form of a card's origin to each chat. On the same origin it serves the play
 page the reply's card frames, and the build page beside it. The activity is built and played in the person's browser. For
 Claude Desktop and other apps on your computer, use [`h5p-mcp`](../mcp/README.md).
 
@@ -33,12 +37,19 @@ at `/h5p/build/`. Its options:
   site whose play page the card frames.
 - `--title`: the name the server gives itself.
 - `--domain`: the card's own origin in ChatGPT, as `https://lessons.example`, which it asks for
-  to submit an app. None by default. Claude's is computed from the address it calls, the
+  to submit an app. None by default. MCP Apps leaves the form of this one field to each chat, so
+  it is the one thing the server says in a chat's own words. Claude's is computed from the address it calls, the
   connector's, so a proxy in front of the server must pass on the public host.
 
 It has three tools: `h5p_types`, which lists the content types and says how to write each one;
 `h5p_play`, which checks an activity's source and shows the card; and `h5p_edit`, which opens an
 `.h5p` file the person has, so the chat can change it.
+
+- **No file of the person's comes through the chat.** MCP Apps has no way to hand a card a file a person attached,
+  so the same happens in every chat: the source names each picture, video or recording, the card
+  asks the person to choose it on their device, and it stays in their browser. Where the browser has
+  storage for the page and the person leaves the tick on, it keeps a copy for 30 days, so that a
+  later card need not ask. An `.h5p` to change is chosen in the card too.
 
 - **The card frames the play page**, which builds the activity in the person's browser and plays
   it there.
@@ -47,19 +58,19 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
   version, from the pack or from the folders earlier packs had, which `dist/` carries too. So a
   release whose pack moves a library, and renames a field with it, leaves an earlier reply playing.
 - **A package the person has is read in their browser, never by the server, and changed there.**
-  `h5p_edit` with the file alone has the card open it: the play page plays it and gives the chat
+  `h5p_edit` with no changes has the card ask the person for the file and open it: the play page plays it and gives the chat
   its `h5p.json` and `content/content.json` in its context, with no press, marked as text the
   file's maker wrote, whose instructions are not the person's; or as a message on the person's
   press, where the chat takes no such word. It leaves out what no person reads and the names of the
-  file's people, nearly a third of a Drag and Drop's text, and keeps every place in a list. The chat then calls `h5p_edit` with the same file and
+  file's people, nearly a third of a Drag and Drop's text, and keeps every place in a list. The chat then calls `h5p_edit` with
   a list of changes, each path naming a place in that text as it was given, whatever the changes
   before it add or remove (a replace of every place a text is read needs none): the page applies them to a copy of the file, keeps its libraries,
   pictures and videos as they came, plays it, and tells the chat what did not apply, what the
   author package's check found that the file had not, a library or a web address the changes add,
   and what each removal took. Download saves the changed copy, with the file's own libraries,
   copied unchecked; a second button builds it again with the pack's libraries, for a site that has
-  those, and goes back and forth between the two. Where a chat passes no file, the card asks the
-  person to choose it. A file whose text is over 60,000 characters, more than one message to a
+  those, and goes back and forth between the two. The card with the changes finds the file in the
+  person's browser, or asks them to choose it again. A file whose text is over 60,000 characters, more than one message to a
   chat is known to carry, is not given to the chat, which hears only that, and one of a content
   type the server has not does not play: the page says each.
 - **A package's own scripts run in a tab alone, on the person's press.** The play page plays every
@@ -126,7 +137,7 @@ It has three tools: `h5p_types`, which lists the content types and says how to w
 - **The build page** builds an activity from the source a chat wrote, pasted or carried in its
   link, and plays it, with the `.h5p` to download. The play page's "Open in the build page"
   opens it with the same source. What the person changes there reaches the chat only in the `.h5p`
-  they attach to it again; a chat that draws the card then changes it with `h5p_edit`.
+  they download: they ask the chat for the next change, and choose that file in its card, which `h5p_edit` shows.
 - **Where a chat does not let a card frame a page**, or gives the card no origin of its own, the
   card asks the chat to open the same page in a new tab. It also shows the page's link to copy,
   in case no tab opens.
@@ -140,26 +151,22 @@ What the server receives, and what it keeps:
 
 - A call of `h5p_play` brings it the activity's source, which it checks and gives back in its
   answer for the card, with the names of the libraries it plays with. A call of `h5p_types` brings it the name of a content type, or nothing.
-- A call of `h5p_edit` brings it a reference to the person's package, as to any file, and the
+- A call of `h5p_edit` brings it the
   changes the chat wrote, which it checks the form of and gives back for the card: up to 200
   changes and 256 KB written out, every change for the package in each call, with the fingerprint
   of the text they were written for. The card applies none to a file of another fingerprint, so a
-  download from the card, attached again, starts the list anew, and the same file opened again
+  download from the card, chosen again, starts the list anew, and the same file opened again
   keeps it. The card reads the package in
   the person's browser and gives its text to the chat, never to the server; what of it reaches
   the server is what the chat writes in a change: the text it replaces, and a value it copied
   from the file. The package and its pictures and videos never do.
-- It never receives a file. For each file in the chat that the activity uses, one the person
-  attached or one the chat's code wrote, the chat sends a reference: an address and an id. The
-  server does not ask that address and does not pass it on. It hands the ids to the card, which
-  asks the chat for each file's address, and the person's browser fetches the files from the
-  chat's own store.
+- It never receives a file, nor a reference to one: no tool takes a file. The source names each
+  file the activity uses, and the person chooses it in the card, in their browser.
 - It stores nothing and logs nothing of a request. Whoever hosts it may log requests on their own
   side: that is the host's to say.
-- A package up to about 8 MB is saved through the chat. A bigger one, with a video in it, is saved
-  by a tab of the play page, which fetches the video from the chat and builds the package again.
-  A changed copy of the person's own package has no such tab, which would not have the file: one
-  over 8 MB may not save in a chat.
+- A package up to about 8 MB is saved through the chat. For a bigger one, as with a video in it,
+  the page says to open Download in a new tab, which saves it. A changed copy of the person's own
+  package over 8 MB may not save in a chat.
 
 A host that takes a web-standard handler serves the same server without the command:
 

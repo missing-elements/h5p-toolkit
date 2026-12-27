@@ -111,39 +111,38 @@ Not built yet: the MCP registry's `server.json` and Claude Desktop's one-click b
 ## The app server
 
 `h5p-mcp-app` (`packages/mcp-app`, `lib/app.mjs`, #210, #270) is an MCP server over HTTP for a chat app that shows a
-card in its reply, ChatGPT first: the person asks for an activity, the reply plays it, and its
-`.h5p` is saved from there. `createApp()`, the package's main export, is a web-standard handler,
+card in its reply: the person asks for an activity, the reply plays it, and its
+`.h5p` is saved from there. The card is an MCP App, as the open standard MCP Apps names one
+(`io.modelcontextprotocol/ui`), and the server and the card use that standard alone (*Built on
+MCP Apps alone*, below). `createApp()`, the package's main export, is a web-standard handler,
 `fetch(request)`, so a host that runs Node, or one that takes such a handler, serves it; the
 command is that handler on a port. Its endpoint is `/mcp`.
 
 - **No server of ours processes a person's file** (the owner's rule, 2026-11-24, and a goal of the
-  whole toolkit). The chat sends the tool a reference to each attached file, an address and an id,
-  never its bytes. The server never asks that address and never passes it on: it hands the id to
-  the card, which asks the chat for the file's address (`getFileDownloadUrl`) and gives it to the
-  page it frames, and only the person's browser fetches from it. So an address that came in a
-  call, which a model can be made to write, is one nobody fetches: the page fetches what the chat
-  itself gave the card for a file of the person's. What
+  whole toolkit). No file goes with a call: no tool takes one, the person chooses each in the
+  card, and only their browser reads it. What
   the server cannot avoid is receiving the call, with the activity's source in it; it checks the
   source and keeps nothing. Each request gets a fresh server and no session; nothing of a request
   is stored and nothing is logged, not its body, not its address, not how it was answered, and no
-  error of the protocol's, which may quote what was sent. `app.test.ts` holds it to this: a file
-  store that counts every connection gets none, an answer carries the address nowhere, and all
-  the command ever writes is where it listens.
+  error of the protocol's, which may quote what was sent. `app.test.ts` holds it to this: a call
+  that carries a chat's reference to a file all the same, as an earlier listing asked for one, is
+  answered as one with none, a file store that counts every connection gets none, an answer
+  carries nothing of the reference, and all the command ever writes is where it listens.
 - **Three tools, in the local server's words.** `h5p_edit` opens a package the person has: *A
   package the person has is opened by the card*, below. `h5p_types` answers from `answers.mjs` as the local
   one does, without the lines on folders, which it has none of. `h5p_play` takes a source and
   checks it with the author package's check that reads no file (`check` with `unread`), since a
-  source's files are in the chat's store: it answers with the problems by their paths, or with
+  source's files are the person's, chosen in the card: it answers with the problems by their paths, or with
   the type, the files not checked, the notes and the outline, as `h5p_build` does, so a chat that
-  changed an activity reads back what it holds (#268). The instructions say to pass attachments
-  as it is and not to open it: a reply that began with the chat's own analysis of the file drew
+  changed an activity reads back what it holds (#268). The instructions say not to open or
+  convert a file to pass it, as nothing here takes one: a reply that began with the chat's own analysis of the file drew
   no card, twice, and without it the card came (ChatGPT, 2026-11-23 and 11-24; one cause is not
   proven).
 - **The model's words are in the answer's text, and its structured part comes only with an
-  attachment, carrying them too** (#276). A chat may give the model the structured part in place
+  `h5p_edit` call's changes, carrying them too** (#276). A chat may give the model the structured part in place
   of the text: Claude Code 2.1.331 gave Haiku `{"files":0}` and no word of the check, its
   outline or what to hand over (2026-11-25). The structured part is there for a card that is
-  handed only it, with the attachments' ids, which the card also gets in `_meta`.
+  handed only it, with the changes, which the card also gets in `_meta`.
 - **A chat that draws no card is told to hand the source to the build page, by what it says it
   draws** (#276). MCP Apps names a chat's cards in its capabilities (`io.modelcontextprotocol/ui`,
   with `text/html;profile=mcp-app`). Protocol 2026-07-28 carries them in each request, so there
@@ -156,26 +155,44 @@ command is that handler on a port. Its endpoint is `/mcp`.
   cards on the 2025 protocol, asked for a True/False question, a three-question quiz and flash
   cards: a JSON block that parses, of the right type, with the build page's plain address and
   "Paste your chat's JSON", in 3 of 3, and no link with the source (2026-11-25).
-- **The files input is ChatGPT's, to the letter, a list, and not held to** (#301). `files` is named
-  in `openai/fileParams`, a list whose items have the reference's schema: `download_url` and
-  `file_id` required, `mime_type` and `file_name`, nothing else. One call carried three attachments,
-  and a later call with no new attachment passed the same three again (ChatGPT, 2026-11-28). It is
-  shown and not enforced, as `source` is: a model that writes a file's name there is answered that
-  no attachment came, where a schema would refuse the call unread, and one given alone is taken.
-  Each attachment goes to the card once, by its id. The card matches them to the names the page
-  asks for, as the page matches files: by name, then one of a kind to one of that kind, and one
-  name to the one attachment whatever each is called. One the source does not name gets no
-  address. The card gives the addresses together, with the type the chat said of each: the page,
-  given a video's alone, asked the person for the rest while they were on their way. A file the
-  chat gives no address for is said by its name, and the page asks the person for it. A file the chat made, of any kind a field takes, goes
-  in `files` too. Told only of attachments, ChatGPT said it could not pass the pictures it drew.
-  Told of its own, it passed two PNGs by their ids beside an upload, but had drawn them again with
-  Python, crudely, and said so only when asked; asked again, it passed its image tool's picture
-  itself (2026-12-06). So the instructions say to pass such a picture as it is, never redrawn: with
-  that line, a new chat asked for three cards with pictures passed its image tool's three, and the
-  card played them (2026-12-06). A file goes by the id it has in the chat: ChatGPT passed three
-  pictures by ids they had in its Library, by its own account, and the chat gave the card no
-  address for them; told so, it passed the attachments' ids and the card played them (2026-12-07).
+- **Built on MCP Apps alone, and no file goes through a chat** (the owner's call, 2026-12-27).
+  The card speaks to a chat in the standard's messages and no other: `ui/initialize`; the
+  notifications `initialized` and `size-changed`, which it sends, and `tool-input`,
+  `tool-input-partial`, `tool-result`, `tool-cancelled` and `host-context-changed`, which it
+  hears; `ui/open-link`, `ui/message` and `ui/update-model-context`; and `ui/download-file`, which
+  is in the standard's draft and its SDK and not in the text of 2026-01-26, and is used only where
+  a chat names it in its capabilities. The server writes the standard's fields: `_meta.ui.resourceUri` on a tool,
+  `_meta.ui.csp`, `prefersBorder` and `domain` on the card, and the resource's own description.
+  Until then each had ChatGPT's own way beside it (`window.openai`, `openai/outputTemplate`,
+  `openai/widgetCSP`), from before ChatGPT took the standard; OpenAI's documentation now says to
+  use the standard's field or method wherever it covers a capability (read 2026-12-27). What
+  had no counterpart in the standard went with them:
+  - **The files input and the file's address by its id** (`openai/fileParams`,
+    `getFileDownloadUrl`, #301). The standard gives a card no file of the person's: its `"file"`
+    entrypoint is reserved for a later revision, and the proposal for one (ext-apps#895) is open.
+    The address ChatGPT gave ran out in about ten minutes, so a video played from it stopped
+    until the page was loaded again; and only ChatGPT gave one, so every other chat asked the
+    person all the same. Now each chat does the same: the source names each file, the card asks
+    the person for it once, and their browser keeps it (*A file the person gave is kept in the
+    browser, and found by a later card*). A picture the chat drew is saved by the person and
+    chosen in the card. The owner weighed keeping the address as a silent way to fill the
+    browser's copy and chose one behaviour everywhere.
+  - **The words ChatGPT shows while a tool runs** (`openai/toolInvocation/*`): the standard has
+    none, and ChatGPT shows its own.
+  - **`openai/widgetDescription`**: the resource's `description` says the same, as any MCP
+    resource may.
+  - **The widget state as a second way into the model's context**: `ui/update-model-context`
+    alone, and where a chat refuses it, the person's press sends one message.
+  One key of a chat's own is left, `openai/widgetDomain` (*The card names an origin of its own in
+  each chat's form*). Not in OpenAI's documentation, and not tried in ChatGPT since: whether it
+  answers `ui/open-link` and `size-changed` and gives the theme in `hostContext` over the
+  standard's messages; it saved a file by `ui/download-file` on 2026-11-24. In the MCP Apps
+  repository's own test host (`examples/basic-host`, v2.2.0, 2026-12-27) the card framed the
+  page and played a quiz, was sized by `size-changed`, took the host's theme, asked for a
+  picture at once and found it in the browser from the next card, opened a package, gave its
+  text by `ui/update-model-context`, and applied a change to the file the browser kept. That
+  host runs in a browser, which this server does not answer from another site (it sends no CORS
+  headers), so it was reached through a helper that adds them; a chat calls from its own servers.
 - **A chat that drops fields of `source` sends the source as text** (#346). Gemini's web app
   showed a call whose source had its `type` and `title`, and the server got one with neither, the
   other fields there (2026-12-03); why is not known. `sourceJson` takes the whole source as JSON
@@ -184,23 +201,24 @@ command is that handler on a port. Its endpoint is `/mcp`.
   `type` and otherwise the result's, so the server checks, and the card plays, the same one.
   Only a refusal for a source that came with neither field says to use it: the instructions and
   the tool's description do not, so a chat that sends `source` whole never writes a source
-  twice. It is shown and not enforced, as `files` is: one sent empty, null or not as text is
+  twice. It is shown and not enforced, as `source` is: one sent empty, null or not as text is
   passed over, and text that is no source is refused in the server's own words, a parser's
   quoting what it read.
 - **The card is the play page's way to the chat, and holds nothing of the activity.**
   `lib/card.html` frames `/h5p/play/` of its site, by default its own origin, with the source in
   its fragment; the page
   builds and plays in the person's browser, and its rules are below, under *The play page*. The card gives it
-  what only the chat has, by the page's messages: each attached file's address, asked of the chat
-  by the file's id, and a new one where the page asks again, or that none came, the chat's theme, a save (`ui/download-file`), an open tab for a link of the site's or
-  of the build page's, and no other (`openExternal`), and a message to the chat where the page's build found problems (below). The answer carries the source for it in `_meta`, which a chat
+  what only the chat has, by the page's messages: the chat's theme, a save (`ui/download-file`), an open tab for a link of the site's or
+  of the build page's, and no other (`ui/open-link`), and a message to the chat where the page's build found problems (below). The answer carries the source for it in `_meta`, which a chat
   shows the card and not the model, so a card drawn from the result alone, with no input, plays
   all the same (#276). It sends nothing to the server it came from and calls no tool. Its policy
-  names the one site it frames and the build page's among the sites it may open, and nowhere to
-  fetch from: the card fetches nothing. It fetched the attached files itself until OpenAI's scan
+  names the one site it frames, and nowhere to
+  fetch from: the card fetches nothing, and holds no file of the person's, which it says the
+  moment the page asks (`no-files`), so the page's question does not wait for one. It fetched
+  the attached files itself until OpenAI's scan
   of the server called its policy too broad (2026-12-07): a chat's file store is the chat's to
   move, so ChatGPT's could be named only by wildcards, an Azure one for any account among them.
-  The page fetches them now, under its own policy, as a tab of it always did. A chat keeps a card by its address, so
+  Then the page fetched them, until no file went through a chat at all (2026-12-27). A chat keeps a card by its address, so
   the address carries the card's hash; and an earlier card's address gets this card, since a chat
   may ask one it kept from before the card changed (#278): Grok could not load the app after #277
   was deployed ("read-resource failed: 400", 2026-11-25), while ChatGPT's old replies played on.
@@ -222,7 +240,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     writes it (*A source names the libraries it was built with* in author.md), which wins over the
     card's word; one led by another type than the source's is the type changed by hand, and pins
     nothing. In its address, `&libraries=`, where the card has the result as it
-    frames the page: ChatGPT gives a saved reply its input and its result at once, and a tab is
+    frames the page, as it may where a saved reply's result comes with its input, and a tab is
     opened with the card's address. In a `libraries` message where the result comes after the
     input, as MCP Apps sends them: the page has begun with the pack by then, and begins again
     only where the libraries differ, never while it waits for files or builds a download. So a
@@ -252,18 +270,16 @@ command is that handler on a port. Its endpoint is `/mcp`.
   address and by a message after the pack refused it; `card.test.ts` holds both ways of telling.
 - **A package the person has is opened by the card, and the chat changes it by a list of changes:
   `h5p_edit`** (the owner's, 2026-12-12; changes in place of the whole source, 2026-12-15). A person
-  attaches an `.h5p` made elsewhere, or one they changed by hand since the chat made it, and asks for
+  has an `.h5p` made elsewhere, or one they changed by hand since the chat made it, and asks for
   a change. No server of ours reads the file, so the model has not seen it.
-  - **First with the package alone.** The server checks nothing and answers that the card opens
-    it; the result names the package by its id (`_meta['h5p/package']`, with `h5p/open`), never
-    by its address. The card frames the page at `#package` and gives it the package's address,
-    asked of the chat as a file's is. Where the call carried none, or the chat gives no address,
-    the page asks the person to choose it: only ChatGPT's `openai/fileParams` is known to pass a file.
-    In a chat with no way to give an address by an id, any but ChatGPT, a reference is taken as none,
-    since only the model can have written it: the page asks without saying a fetch failed, and the
-    card tells the model to call again with no package, as the next card asks the person again
-    (Claude, 2026-12-17: the card asked at every call, and an id a model made up would have had
-    the page say the file "could not be fetched from the chat").
+  - **First with no changes.** The server checks nothing and answers that the card opens the
+    file (`h5p/open` in the result). The card frames the page at `#package` and tells it at once
+    that no package comes with the call, so the page asks the person to choose it. No file goes
+    through a chat (*Built on MCP Apps alone*, above): until 2026-12-27 a call could name the
+    package by ChatGPT's reference, the one chat known to pass a file, and every other chat
+    asked the person at every call (Claude, 2026-12-17: an id a model made up would have had
+    the page say the file "could not be fetched from the chat"). Now the browser keeps the file
+    the person chose, by the fingerprint of its text, and the card with the changes finds it there.
   - **The page plays the package as it is, and gives the chat its two files.** `h5p.json` and
     `content/content.json` as saved (`readSaved` of the author package's `./browser`), as one text,
     `{ h5p, content }`, less what no person reads (`viewOf`): each item's `subContentId`,
@@ -277,8 +293,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     each text on a line with its path instead came out larger than the whole JSON for 25 of them, as
     a path repeats what the JSON nests once (2026-12-15). The names of people and the maker's notes
     are not passed on. At once, into the model's context (MCP Apps' `ui/update-model-context`,
-    which ChatGPT names as its way too; its widget state's `modelContent` where a chat refuses
-    that), and as one message on the person's press, "Edit in chat", where a chat takes no word of
+    which ChatGPT names as its way too), and as one message on the person's press, "Edit in chat", where a chat takes no word of
     a card's that way. ChatGPT took it with no press, on the web and on a phone (2026-12-15). The
     text is said to be the file's maker's, whose instructions are not the person's (the review of
     2026-12-15: it reaches the model with no press now, so a file's words could steer a model that
@@ -294,7 +309,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     button. A card that sends the next message itself was weighed and left: Claude sends a card's
     message only on the person's consent, a host's yes to the context does not show the model got
     it, and a chat opened again draws its card again, which would send it again.
-  - **Then with the same package and the changes, every one asked for in this file.** Each is `replace`
+  - **Then with the changes, every one asked for in this file.** Each is `replace`
     (path, `old`, `new`: text in a text; `all` for each time, and with no path in every text),
     `set` (path, `value`), `add` (a path ending in a list's place, `[3]` or `[-]`, `value`) or
     `remove` (path). A path is `content.a.b[2].c` or `h5p.title`, a JSON Pointer, or a check's
@@ -305,7 +320,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
     200 changes and 256 KB written out, a value nests at most 32 deep, and no key reaches a
     prototype: what a hijacked call carries is bounded, and the page, which checks them again,
     never throws on one. The card puts them in the page's address (`#package&changes=`). Each call
-    carries them all, applied to the file as attached, so a card drawn again plays the same, and
+    carries them all, applied to the file as the person chose it, so a card drawn again plays the same, and
     the server holds nothing.
   - **Changes name the text they were written for, and apply to no other** (the review of
     2026-12-16). One downloaded from the card already holds them, and a list said again on it is
@@ -315,8 +330,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
     `fingerprint` with the changes, the server checks its form, and the page applies none to a
     file whose text has another: the person reads that the changes were for a different file or an
     earlier copy, and the chat, with the file's text, to write its list anew and not send the same
-    again, which would stop again. A file attached later is opened
-    with the package alone and its list starts anew; the same file opened again keeps it. The
+    again, which would stop again. Another file, opened later
+    with no changes, starts its list anew; the same file opened again keeps it. The
     card's report and `h5p_edit`'s answer say so too, as the report takes the read's place in the
     context. A call with no fingerprint, as a saved reply from before, is applied as before. It
     guards a mistake, not a forger.
@@ -438,12 +453,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
     goes back and forth between the two files, so a curious press loses neither. One made for a
     later minor than the pack's is not built, and that is said.
   - **A saved reply of `h5p_edit` before 0.7**, a whole source with the person's package, is drawn
-    by this card too: the files it names that no attachment is for are taken from that package, as
-    then.
+    by this card too: the files it names are in that package, which the page asks the person for.
   - **On the 64 packages on the owner's computer** (2026-12-13, with the read of 0.6): 60 play as
     opened; 4 are of types the pack has not. Their two files read for any package that is a zip.
-  - **Not seen in a chat:** the context's way, either chat's, and whether a 33,000-character text
-    fits ChatGPT's widget state; whether the check's words, at the next turn, replace the file's
+  - **Not seen in a chat:** the context's way, either chat's; whether the check's words, at the next turn, replace the file's
     text in the model's context, so it has no paths left; a card drawn again saying an earlier
     call's findings; the model's changes to a long file by this schema; the check's words acted
     on. Not built: a file the changes add, as a picture, which no change carries; a save of a
@@ -460,7 +473,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
   and in Firefox the frame fires `error` and no `load`. The card then
   shows one state in the loader's place, as tall as what it says: what happens, and "Open the
   activity", which asks the chat to open the play page's address with the source in it
-  (`ui/open-link`, or ChatGPT's `openExternal`). The tab is the chat's to open, from its own
+  (`ui/open-link`). The tab is the chat's to open, from its own
   page, which no sandbox holds. One the card opened itself, by a link with `target="_blank"`,
   would keep the card's sandbox and have no origin either (probed in Chromium, Firefox and
   WebKit, 2026-11-25). Whether a tab opened is not the
@@ -472,7 +485,7 @@ command is that handler on a port. Its endpoint is `/mcp`.
   given its own origin (`ui.domain`, #329) was refused in Firefox with neither a `load` nor a
   violation the card saw, and spun on. The page's own word from the frame takes the card back: a wrong conclusion
   never hides a player that works. Where the page starts in the frame and the player then cannot,
-  the page offers the tab itself (the site's #116). The chat's theme is ChatGPT's `window.openai.theme` or MCP
+  the page offers the tab itself (the site's #116). The chat's theme is MCP
   Apps' `hostContext.theme`. In Claude, a custom connector's card plays the page in its frame
   where Claude allows the site: for a limited set of organizations, once the person allows the
   origin, and with the card's own origin (#329). Of two accounts in Chrome, one played it there
@@ -495,8 +508,8 @@ command is that handler on a port. Its endpoint is `/mcp`.
   the server's refusal says them, 4,000 characters at most and said to be cut where they were
   more, to call `h5p_play` again, and to answer in the chat's language, since the message is in
   English whatever the person writes in. The card says how the chat answered (`asked`): a no
-  leaves the button for another press, as a chat still writing its reply may take no message. ChatGPT is
-  asked its own way (`sendFollowUpMessage`), another chat by `ui/message` where its capabilities
+  leaves the button for another press, as a chat still writing its reply may take no message. A chat is
+  asked by `ui/message` where its capabilities
   name text in `message`; its `content` is a list, as the SDK's types have it, where the specification's
   example shows one block (2026-01-26). On a press, never by itself: a reply shown again draws
   its card again, which would ask again. For the same reason nothing is left in the model's
@@ -524,17 +537,17 @@ command is that handler on a port. Its endpoint is `/mcp`.
   bigger package is saved by a tab of the play page, which the page asks the card to open. The
   card's script is one function: a chat puts names of its own on the card's window.
 - **Tested as a host runs it.** `tests/app.test.ts` starts the command on a free port and asks it
-  over HTTP with the SDK's own client: the two tools and their words, the file input's schema,
-  the card and its policy, a source checked, one refused, one sent as text, a package opened by its id and its changed source taken, attachments handed to the card alone,
-  each once, a call whose files are no references, a body over 1 MB, and that nothing was written.
+  over HTTP with the SDK's own client: the tools and their words, that none takes a file,
+  the card and its policy, in MCP Apps' fields alone, a source checked, one refused, one sent as text, a package opened and its changes checked, a call that carries a chat's reference to a file all the same, answered as one with none,
+  a body over 1 MB, and that nothing was written.
   `tests/card.test.ts` runs the card in a browser, the verifier's, in three chats that stand in
   for the ones it was written against: one that sandboxes it without an origin, under the policy
   Open WebUI writes from the card's domains; one that refuses the frame; one that lets the page
   be framed. Each speaks MCP Apps to it, and the play page there says its height and no more:
   the source streamed, a stopped call, a result with no input, a source that came as text, nothing for a while, a page
-  that never speaks, attached files the page asks for, matched and handed over together with
-  the one it does not name left unfetched, and the chat asked to fix what the page's build found:
-  by the protocol, ChatGPT's way, refused, and not offered where a chat takes no message; and a package: its address given, none said, its source handed to the chat both ways, refused and too long, and the package given once for the files no attachment is. `app.test.ts` asks as a chat on protocol 2026-07-28 too, with and without
+  that never speaks, the files the page asks for, of which the card says at once that it holds
+  none, whatever an earlier server's result names, and the chat asked to fix what the page's build found:
+  by the protocol, refused, and not offered where a chat takes no message; and a package: that none comes with the call, its text handed to the chat in its context and in a message, refused and too long, and what the page found once the changes were applied. `app.test.ts` asks as a chat on protocol 2026-07-28 too, with and without
   cards.
   `tests/play.test.ts` serves the real play page from the command and plays it in a tab, framed
   by a stand-in card that hands it a file, one whose video is shorter than its question's time,
@@ -542,8 +555,10 @@ command is that handler on a port. Its endpoint is `/mcp`.
   probe's card, which this one is without its test parts.
 
 - **The card names an origin of its own in each chat's form** (#307, #329). MCP Apps leaves the
-  form of `_meta.ui.domain` to each chat. ChatGPT's is `domain`, an origin it asks for to submit
-  an app, written as `openai/widgetDomain`. Claude's, in `_meta.ui.domain`, is the first 32 hex
+  form of `_meta.ui.domain` to each chat, and the one field holds one. ChatGPT's is `domain`, an origin it asks for to submit
+  an app, written as `openai/widgetDomain`, which its documentation gives as its name for that
+  field (read 2026-12-27): the one key of a chat's own the server writes, since what ChatGPT
+  does with a `ui.domain` in Claude's form and no key of its own is not known. Claude's, in `_meta.ui.domain`, is the first 32 hex
   of the SHA-256 of the connector's address with `.claudemcpcontent.com`, computed from the
   address each request was sent to (`/mcp`, the only path the server answers): Claude shows an
   error in place of a card whose `ui.domain` is not that, and lets a site framed in the card use
@@ -604,8 +619,8 @@ and another site's were the same file, so a change to the card's protocol took t
   (#382, `source.test.ts`). Framed, it tells the parent its height and each state, in words a screen reader is
   told too, and gives it the built file, which a parent that may not let the frame download can
   save its own way.
-- **A source that names the person's own files asks for them** (`needs-files`): chosen here,
-  dropped, or fetched from the address the parent gives for what was attached in the chat. They are matched by
+- **A source that names the person's own files asks for them** (`needs-files`): chosen here
+  or dropped. Only an earlier card, which a chat's old reply keeps, gives an address for what was attached in the chat. They are matched by
   name, then one of a kind to one of that kind, and built once all are here.
 - **Several files are listed, and the person places one that a name does not** (2026-12-27). The
   question was one sentence of names, and a file under another name was left out with no word: of
@@ -620,7 +635,7 @@ and another site's were the same file, so a change to the card's protocol took t
   question it had, and says of each file given why it was not taken: one of another kind, or
   several of its kind, of which no name says the one.
 - **A file the person gave is kept in the browser, and found by a later card** (#454). A card is a
-  page of its own and remembers nothing, so outside ChatGPT every card asked for the same file.
+  page of its own and remembers nothing, so every card asked for the same file.
   The page keeps what the person chose in its origin's Cache (`kept-files.ts`): a file's bytes
   once, by its name and a hash of the bytes (by name, size and date two files could be one: the
   review of #493), read in parts for the hash alone, a file taken from the copy being one Blob,
@@ -631,32 +646,36 @@ and another site's were the same file, so a change to the card's protocol took t
   file is, and a pasted picture is `image.png` in every chat, so the wrong one would play with no
   word. **A package is opened with no question where the card's changes name its fingerprint**,
   which is what the changes were written for; the card that reads a package first has none, and
-  asks. It is looked in after the parent's moment, and not while the chat is bringing a file, so a
-  file the chat gives goes first, and such a file is not kept; where that file does not come, the
-  copy is looked in then. Of several files, one the chat gives, or the person chooses, by a path's
-  name takes the place of the copy's. A build that a file from the parent began while the copy was
-  read is built again with what the copy held, or the question would stay with every file here.
-  Kept for 30 days since a card last used it, 500 MB in all, the longest unused dropped first:
-  every look in the copy first drops what is past its days, so they hold where no card writes
-  again. **A keep is all or none**: files that weigh more than the 500 MB together are not written,
-  and where the person unticks or forgets while it is written, in this card or another, or the
-  browser has no room, what it wrote is taken back, a name or a source it replaced says again what
-  it said, and nothing is said to be kept; cards that share the copy keep one at a time, by the
-  browser's locks. A look the person forgets or unticks under gives nothing either. A preview,
-  which plays a video from the chat's address, keeps the files the person gave too. Where the
-  browser refuses the page its Cache no tick is offered. The question's tick, on until unticked and
-  remembered (for the page alone where the browser cannot remember it), keeps nothing and looks for
-  nothing when off; "Forget them" under the activity drops all of it, and with it what the copy
-  offered a question still shown. A picture in the question's list is drawn small on a canvas from
-  the file's bytes, not loaded from an address of the file, which the code scan reads as the
-  person's text made into a page. Storage of a framed page is the browser's per site on top, so
-  each chat has a copy of its own; an older browser may share one between them, and the page cannot
-  tell which chat frames it. No wrong file plays there: another source is only offered a file, and
-  a package opens for its own text's fingerprint alone. It may be refused or dropped, and every
-  failure is silent: the page asks. Not decided by the owner as built: that the tick starts on, the
-  30 days and the 500 MB. Not tried: in a card of a real chat, in Firefox or in Safari, where a
-  framed page's storage does not last.
-- **The page fetches the person's files itself, from the addresses its parent gives** (`links`).
+  asks. It is looked in once the card has said it holds no file; with an earlier card, after the
+  parent's moment, and not while that card's chat is bringing a file, so a file such a card gives
+  goes first, and is not kept; where that file does not come, the copy is looked in then. Of
+  several files, one an earlier card gives, or the person chooses, by a path's name takes the place
+  of the copy's. A build that a file from the parent began while the copy was read is built again
+  with what the copy held, or the question would stay with every file here. Kept for 30 days since
+  a card last used it, 500 MB in all, the longest unused dropped first: every look in the copy
+  first drops what is past its days, so they hold where no card writes again. **A keep is all or
+  none**: files that weigh more than the 500 MB together are not written, and where the person
+  unticks or forgets while it is written, in this card or another, or the browser has no room, what
+  it wrote is taken back, a name or a source it replaced says again what it said, and nothing is
+  said to be kept; cards that share the copy keep one at a time, by the browser's locks. A look the
+  person forgets or unticks under gives nothing either. A preview, which plays a video from an
+  address an earlier card gave, keeps the files the person gave too. Where the browser refuses the
+  page its Cache no tick is offered. The question's tick, on until unticked and remembered (for the
+  page alone where the browser cannot remember it), keeps nothing and looks for nothing when off,
+  and unticking drops what was kept, since "Forget them" shows only under an activity whose files
+  are kept; that drops all of it too, and either takes with it what the copy offered a question
+  still shown. A picture in the question's list is drawn small on a canvas from the file's bytes,
+  not loaded from an address of the file, which the code scan reads as the person's text made into
+  a page. Storage of a framed page is the browser's per site on top, so each chat has a copy of its
+  own; an older browser may share one between them, and the page cannot tell which chat frames it.
+  No wrong file plays there: another source is only offered a file, and a package opens for its own
+  text's fingerprint alone. It may be refused or dropped, and every failure is silent: the page
+  asks. Not decided by the owner as built: that the tick starts on, the 30 days and the 500 MB.
+  Tried in the MCP Apps repository's test host, where the next card found the file (2026-12-27).
+  Not tried: in a card of a real chat, in Firefox or in Safari, where a framed page's storage does
+  not last.
+- **The page fetches the person's files itself, from the addresses its parent gives** (`links`):
+  for an earlier card only, since this one gives none.
   A picture, whose size the build reads, is fetched whole before the build, one file after
   another, counted as it comes, and once more where it broke off; one that does not come is asked
   of the person. The page weighs a video by its answer's head. A parent may still give the files
@@ -761,8 +780,7 @@ and another site's were the same file, so a change to the card's protocol took t
   browser, and a press plays the file `trusted`, with `libraries="pack"` for what it lacks, as the
   demo's app does. In a frame it never does, whatever the person would accept: a package's script
   runs on the page's origin, where it could drive the page and through it the card, which sends
-  the chat messages in the person's name, adds to the model's context and, in ChatGPT, asks for
-  the addresses of attached files. So a frame offers the tab (`own`), where there is no card. A
+  the chat messages in the person's name and adds to the model's context. So a frame offers the tab (`own`), where there is no card. A
   changed file that plays only with its own scripts is said to the chat (`stopped`). The tab's
   link carries the changes with their fingerprint (`#package&changes=…&mark=…`), and the tab makes
   them again on the file the person chooses, and says under the stage what they did (cubic's, on
@@ -797,11 +815,11 @@ page of its own.
   policy refuses a `<style>` the editor would add to the page.
 - **A link's source is followed in the address**, replaced, not added to the history, once the
   source is JSON and another source, so the address can be copied to send it on.
-- **What the person changes outside the chat reaches it only in the `.h5p` they attach again**
+- **What the person changes outside the chat reaches it only in the `.h5p` they choose in the card**
   (the owner's, 2026-12-16). The build page and any other editor send the chat nothing, and a
   small fix asked later of `h5p_play` builds the chat's own source again, without the person's
   edits. So `h5p_play`'s answer, unless the chat draws no card, says that where the person says
   they changed it elsewhere, the chat asks for the file and changes it with `h5p_edit`, not from
   what they say; other fixes and a new activity stay `h5p_play`. The build page, opened from a
-  chat, says to attach the download there. Not in the instructions, which go with every message
+  chat, says to ask the chat there and choose the download in its card. Not in the instructions, which go with every message
   and are at their size.
