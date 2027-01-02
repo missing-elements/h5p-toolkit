@@ -271,7 +271,7 @@ minutes locally, five on CI.
 - **It plays in Chrome where it can**: Playwright's Chromium cannot decode the H.264 clip. One
   browser context, so the pack is downloaded once; four plays at a time.
 - **It runs in CI** (`.github/workflows/content-types.yml`) every Monday, by hand, and on a pull request that
-  changes the player, the runtime, the pack, the generator or the sweep, with the
+  changes the player's source or build, the runtime, the pack, the author package's `lib/` or the sweep, with the
   report as the run's summary and the packages and screenshots as an artifact; and the pack's
   monthly refresh and the core's weekly one each run it against the new pack or core and put the report in
   their pull request, a result that is not as recorded told apart from a type that fails. GitHub holds the CI of a pull request a workflow opened until a maintainer
