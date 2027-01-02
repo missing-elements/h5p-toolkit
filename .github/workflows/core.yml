@@ -84,10 +84,12 @@ jobs:
             tests_details=$(printf '%s\n' "<details><summary>The build or the runtime's tests</summary>" "" '```' "$(tail -n 80 "$RUNNER_TEMP/runtime.log" | sed -e 's/\x1b\[[0-9;]*m//g')" '```' "" "</details>")
           fi
 
-          # Every content type played on the new core, for the review: CI does not run the sweep, so
-          # the result goes into the description.
+          # Every content type played on the new core, for the review: the sweep of a pull request a
+          # workflow opened waits for approval, so the result goes into the description.
           if pnpm sweep --out "$RUNNER_TEMP/sweep" > "$RUNNER_TEMP/sweep.log" 2>&1; then
-            sweep="Every content type plays on the new core, untrusted and trusted (\`pnpm sweep\`)."
+            sweep="Every content type plays on the new core, untrusted and trusted, and sends what is recorded (\`pnpm sweep\`)."
+          elif [ "$(jq 'any(.problems != [])' "$RUNNER_TEMP/sweep/report.json" 2>/dev/null)" = false ]; then
+            sweep="Every content type plays on the new core, but **what some of them send is not as recorded** (\`pnpm sweep\`): see *Not as recorded* in the report below. If the change is meant, run \`pnpm sweep --record\` on this branch and commit \`apps/demo/sweep-record.json\`."
           else
             sweep="**Some content types fail on the new core** (\`pnpm sweep\`): see the report below."
           fi

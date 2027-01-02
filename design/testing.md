@@ -18,8 +18,9 @@ no run of `ci.yml`, whose `scope` job decides. `docs.yml` runs for every pull re
 `pnpm docs:check` alone, the docs held to the code (`design/build.md`).
 
 **The costly checks run weekly and by hand.** These are Firefox and WebKit, the player's browser
-files that wait out real time, the content-type sweep, and the VS Code extension in a real editor,
-which also runs when `packages/vscode` changes. The slow files are `stalling-host`,
+files that wait out real time, the content-type sweep, which also runs when what it plays changes
+(*The content-type sweep*), and the VS Code extension in a real editor, which also runs when
+`packages/vscode` changes. The slow files are `stalling-host`,
 `worker-update` and `large-media`, named in the player's `vite.config.ts` and dropped under
 `H5P_TEST_SKIP_SLOW`. A bug that shows only there reaches main and is found on Monday, so before
 publishing the player, run CI by hand on main (`gh workflow run ci.yml`) and publish once it is
@@ -229,7 +230,7 @@ Column 1.22, Interactive Book 1.15, Image Hotspots 1.11, Accordion 1.0 and Dialo
 `pnpm sweep` (`apps/demo/scripts/sweep-content-types.mjs`) plays every runnable library in the
 library pack (the hub's 53 content types and two the pack carries as options of others) as a
 content-only export against the pack, untrusted and trusted, and fails on one that does not reach
-`ready` or throws while booting. The hub serves no example content, and h5p.org's examples carry
+`ready`, throws while booting, or sends other than it did when last recorded. The hub serves no example content, and h5p.org's examples carry
 licences of their own and old versions, so each package is made here. 110 plays take about three
 minutes locally, five on CI.
 
@@ -253,19 +254,30 @@ minutes locally, five on CI.
   containers and questions have one so that the report shows a real result. `attributes` are the
   element's (`reporting`, which gives Interactive Book its submit button). `pnpm sweep --semantics
   <machineName>` prints a content type's fields for writing one.
-- **What a content type sends is reported, not judged.** After `ready` the generic walk answers
-  what one click answers and presses check, submit, finish and next, each button at most three
-  times, and the report lists the statements and `finished` each type sent. There are no per-type
-  steps and no failure on a type's last `finished`. What was measured of it is under
-  *`finished` is the content's result*.
+- **What a content type sends is held to a record, not judged** (#345). After `ready` the generic
+  walk answers what one click answers and presses check, submit, finish and next, each button at
+  most three times. `apps/demo/sweep-record.json` has what each type then sent in each mode: the
+  statements in order, a part's marked `*`, and each `finished` with its score; no times, and no
+  versions, so a pack refresh that changes neither leaves it alone. A run that differs fails and
+  names the type, the mode and both results. When the change is meant, `pnpm sweep --record` writes
+  it, and the record's diff goes in the pull request that caused it. The record says what a type
+  sent, not that it is right, and there are no per-type steps. #343 changed it for 40 of the 55
+  types, and nothing failed. What was measured of `finished` is under *`finished` is the content's
+  result*.
+- **The sweep's page draws the same random numbers each run.** Without that one type of the 55
+  varied, Image Sequencing, which shuffles its cards and has no setting against it: 0/3, 1/3 or 3/3.
+  The rest sent the same in six CI runs of one day, in four weekly ones, and on a Mac.
+  `tests/sweep-record.test.ts` holds the comparison.
 - **It plays in Chrome where it can**: Playwright's Chromium cannot decode the H.264 clip. One
   browser context, so the pack is downloaded once; four plays at a time.
-- **It runs in CI** (`.github/workflows/content-types.yml`) every Monday and by hand, with the
+- **It runs in CI** (`.github/workflows/content-types.yml`) every Monday, by hand, and on a pull request that
+  changes the player, the runtime, the pack, the generator or the sweep, with the
   report as the run's summary and the packages and screenshots as an artifact; and the pack's
   monthly refresh and the core's weekly one each run it against the new pack or core and put the report in
-  their pull request. GitHub holds the CI of a pull request a workflow opened until a maintainer
+  their pull request, a result that is not as recorded told apart from a type that fails. GitHub holds the CI of a pull request a workflow opened until a maintainer
   approves it, so each starts CI on its branch (`gh workflow run ci.yml`): every package in Chromium, and the player's browser
   suite, the app's tests and the learner journeys in Firefox and WebKit.
 
 Not covered: any content a type can hold beyond the one generated or written, every engine but
-Chromium, and whether a type's result is right, which the report shows and nothing checks.
+Chromium, what the 14 types that send no statement do, and whether a type's result is right, which
+the report shows and nothing checks.

@@ -48,7 +48,8 @@ packages/vscode/       H5P Preview: src/ the extension, the preview server and t
                        tests/vscode/ the suite in a real VS Code
 apps/demo/             the dev server and the hosted site: index.html the player page, embed.html
                        /embed, demo/ the examples and integrator pages, app/ the installable app,
-                       partials/ the shared markup, scripts/ the builds and the sweep, sweep/ its files
+                       partials/ the shared markup, scripts/ the builds and the sweep, sweep/ its files,
+                       sweep-record.json what each content type sent
 apps/skills/           the skills' test project: author-verify, author-playback, to-scorm,
                        front-matter
 apps/journeys/         the learner journeys: tests/harness.ts the stage, and a file a content type

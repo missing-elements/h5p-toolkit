@@ -1,12 +1,26 @@
 name: Content types
 
-# Plays every content type in the library pack, untrusted and trusted, and fails when one does not
-# reach `ready` or errors while booting. The pack's monthly refresh and the core's weekly one run it too.
+# Plays every content type in the library pack, untrusted and trusted: fails when one does not boot, or
+# sends other than apps/demo/sweep-record.json has. The pack's and the core's refreshes run it too.
 
 on:
   schedule:
     - cron: '0 7 * * 1'
   workflow_dispatch:
+  # What can change how a content type plays or what it sends: about five minutes.
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'packages/player/src/**'
+      - 'packages/runtime/**'
+      - 'packages/libraries/**'
+      - 'packages/author/lib/generator.mjs'
+      - 'apps/demo/sweep/**'
+      - 'apps/demo/sweep-record.json'
+      - 'apps/demo/scripts/sweep-content-types.mjs'
+      - 'apps/demo/scripts/lib/sweep-*.mjs'
+      - '.github/workflows/content-types.yml'
 
 permissions:
   contents: read
