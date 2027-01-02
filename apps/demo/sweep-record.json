@@ -1,0 +1,222 @@
+{
+  "H5P.Accordion": {
+    "untrusted": { "statements": "consume", "finished": "" },
+    "trusted": { "statements": "consume", "finished": "" }
+  },
+  "H5P.AdvancedBlanks": {
+    "untrusted": { "statements": "attempted, interacted, answered", "finished": "answered 0/0" },
+    "trusted": { "statements": "attempted, interacted, answered", "finished": "answered 0/0" }
+  },
+  "H5P.AdventCalendar": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.Agamotto": {
+    "untrusted": { "statements": "attempted, experienced", "finished": "" },
+    "trusted": { "statements": "attempted, experienced", "finished": "" }
+  },
+  "H5P.ArithmeticQuiz": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.ARScavenger": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.Audio": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.AudioRecorder": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.Blanks": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 0/0" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 0/0" }
+  },
+  "H5P.BranchingScenario": {
+    "untrusted": { "statements": "attempted, attempted*", "finished": "" },
+    "trusted": { "statements": "attempted, attempted*", "finished": "" }
+  },
+  "H5P.Chart": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.Collage": {
+    "untrusted": { "statements": "consume", "finished": "" },
+    "trusted": { "statements": "consume", "finished": "" }
+  },
+  "H5P.Column": {
+    "untrusted": { "statements": "interacted*, progressed, answered*, completed", "finished": "completed 1/1" },
+    "trusted": { "statements": "interacted*, progressed, answered*, completed", "finished": "completed 1/1" }
+  },
+  "H5P.Cornell": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.CoursePresentation": {
+    "untrusted": { "statements": "attempted, interacted*, answered*, progressed, completed", "finished": "completed 1/1" },
+    "trusted": { "statements": "attempted, interacted*, answered*, progressed, completed", "finished": "completed 1/1" }
+  },
+  "H5P.Crossword": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 0/2" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 0/2" }
+  },
+  "H5P.Dialogcards": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.Dictation": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 0/1" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 0/1" }
+  },
+  "H5P.DocumentationTool": {
+    "untrusted": { "statements": "progressed", "finished": "" },
+    "trusted": { "statements": "progressed", "finished": "" }
+  },
+  "H5P.DragQuestion": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 0/1" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 0/1" }
+  },
+  "H5P.DragText": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 0/0" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 0/0" }
+  },
+  "H5P.Essay": {
+    "untrusted": { "statements": "attempted, answered, passed", "finished": "answered 0/1" },
+    "trusted": { "statements": "attempted, answered, passed", "finished": "answered 0/1" }
+  },
+  "H5P.FindTheWords": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 0/3" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 0/3" }
+  },
+  "H5P.Flashcards": {
+    "untrusted": { "statements": "attempted, interacted, answered", "finished": "answered 1/1" },
+    "trusted": { "statements": "attempted, interacted, answered", "finished": "answered 1/1" }
+  },
+  "H5P.GameMap": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.GuessTheAnswer": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.IFrameEmbed": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.ImageHotspotQuestion": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.ImageHotspots": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.ImageJuxtaposition": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.ImageMultipleHotspotQuestion": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.ImagePair": {
+    "untrusted": { "statements": "attempted, completed", "finished": "completed 0/2" },
+    "trusted": { "statements": "attempted, completed", "finished": "completed 0/2" }
+  },
+  "H5P.ImageSequencing": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 1/3" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 1/3" }
+  },
+  "H5P.ImageSlider": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.InfoWall": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.InteractiveBook": {
+    "untrusted": { "statements": "attempted, interacted*, completed*, progressed*, answered*, completed*, completed", "finished": "completed 1/2" },
+    "trusted": { "statements": "attempted, interacted*, completed*, progressed*, answered*, completed*, completed", "finished": "completed 1/2" }
+  },
+  "H5P.InteractiveVideo": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.KewArCode": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.MarkTheWords": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 1/1" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 1/1" }
+  },
+  "H5P.MemoryGame": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.MultiChoice": {
+    "untrusted": { "statements": "attempted, interacted, answered", "finished": "answered 1/1" },
+    "trusted": { "statements": "attempted, interacted, answered", "finished": "answered 1/1" }
+  },
+  "H5P.MultiMediaChoice": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 1/1" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 1/1" }
+  },
+  "H5P.PersonalityQuiz": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.Questionnaire": {
+    "untrusted": { "statements": "attempted*, completed", "finished": "completed" },
+    "trusted": { "statements": "attempted*, completed", "finished": "completed" }
+  },
+  "H5P.QuestionSet": {
+    "untrusted": { "statements": "attempted, attempted*, interacted*, answered*, completed, progressed", "finished": "completed 1/1" },
+    "trusted": { "statements": "attempted, attempted*, interacted*, answered*, completed, progressed", "finished": "completed 1/1" }
+  },
+  "H5P.SingleChoiceSet": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.SortParagraphs": {
+    "untrusted": { "statements": "attempted, answered", "finished": "answered 3/3" },
+    "trusted": { "statements": "attempted, answered", "finished": "answered 3/3" }
+  },
+  "H5P.SpeakTheWords": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.SpeakTheWordsSet": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.StructureStrip": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.Summary": {
+    "untrusted": { "statements": "attempted", "finished": "" },
+    "trusted": { "statements": "attempted", "finished": "" }
+  },
+  "H5P.ThreeImage": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.Timeline": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  },
+  "H5P.TrueFalse": {
+    "untrusted": { "statements": "attempted, interacted, answered", "finished": "answered 1/1" },
+    "trusted": { "statements": "attempted, interacted, answered", "finished": "answered 1/1" }
+  },
+  "H5P.TwitterUserFeed": {
+    "untrusted": { "statements": "", "finished": "" },
+    "trusted": { "statements": "", "finished": "" }
+  }
+}

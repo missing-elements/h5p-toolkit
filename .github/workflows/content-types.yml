@@ -1,12 +1,30 @@
 name: Content types
 
-# Plays every content type in the library pack, untrusted and trusted, and fails when one does not
-# reach `ready` or errors while booting. The pack's monthly refresh and the core's weekly one run it too.
+# Plays every content type in the library pack, untrusted and trusted. Fails when one does not boot, or when
+# what it sends is not what apps/demo/sweep-record.json has. The pack's and the core's refreshes run it too.
 
 on:
   schedule:
     - cron: '0 7 * * 1'
   workflow_dispatch:
+  # What can change how a content type plays or what it sends, the player's build and the modules the
+  # generator imports among it.
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'packages/player/src/**'
+      - 'packages/player/scripts/**'
+      - 'packages/player/vite.*.ts'
+      - 'packages/runtime/**'
+      - 'packages/libraries/**'
+      - 'packages/author/lib/**'
+      - 'apps/demo/sweep/**'
+      - 'apps/demo/sweep-record.json'
+      - 'apps/demo/demo/content/video.h5p'
+      - 'apps/demo/scripts/sweep-content-types.mjs'
+      - 'apps/demo/scripts/lib/sweep-*.mjs'
+      - '.github/workflows/content-types.yml'
 
 permissions:
   contents: read

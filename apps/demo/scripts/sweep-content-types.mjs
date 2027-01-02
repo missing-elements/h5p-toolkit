@@ -7,10 +7,11 @@ import { crc32, deflateSync } from 'node:zlib'
 import { BlobReader, BlobWriter, TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, configure } from '@zip.js/zip.js'
 import { chromium } from 'playwright'
 import { ContentGenerator, MEDIA, libraryString, librariesIn, mediaIn, sweepOptions } from './lib/sweep-content.mjs'
+import { differencesFrom, finishedOf, inWords, recordText, recordWith, verbOf } from './lib/sweep-record.mjs'
 
 /**
- * Plays each content type in the pack, untrusted and trusted, as a content-only export. Fails when
- * one does not reach `ready` or throws booting; what it sends after is reported, not judged.
+ * Plays each content type in the pack, untrusted and trusted, as a content-only export. Fails when one
+ * does not reach `ready`, throws booting, or sends other than `sweep-record.json` has (`--record` writes it).
  */
 
 configure({ useWebWorkers: false })
@@ -20,6 +21,7 @@ const repoDir = resolve(rootDir, '..', '..')
 // `sweep/<machineName>.json` adds what generation cannot give (a drop zone, words that cross) and
 // the element's attributes.
 const overridesDir = join(rootDir, 'sweep')
+const recordPath = join(rootDir, 'sweep-record.json')
 const playerDist = join(repoDir, 'packages', 'player', 'dist')
 const runtimeDist = join(repoDir, 'packages', 'runtime', 'dist')
 
@@ -77,6 +79,9 @@ const results = []
 try {
   const context = await browser.newContext({ viewport: { width: 1100, height: 800 } })
   await context.addInitScript(() => {
+    // The same numbers on every run: a type that shuffles (Image Sequencing) scores the same each time.
+    let seed = 1
+    Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
     const list = []
     Object.defineProperty(window, '__csp', { value: list })
     document.addEventListener('securitypolicyviolation', (event) => list.push(`${event.blockedURI} (${event.violatedDirective})`))
@@ -107,10 +112,21 @@ try {
 
 results.sort((a, b) => a.machineName.localeCompare(b.machineName) || a.mode.localeCompare(b.mode))
 await writeFile(join(outDir, 'report.json'), `${JSON.stringify(results, null, 2)}\n`)
-await writeFile(join(outDir, 'report.md'), markdownReport(results))
+const record = existsSync(recordPath) ? JSON.parse(await readFile(recordPath, 'utf8')) : {}
+const differences = differencesFrom(record, results, { modes, whole: !only })
+await writeFile(join(outDir, 'report.md'), markdownReport(results, differences))
 const failed = results.filter((result) => result.problems.length > 0)
-console.log(`\n[sweep] ${results.length - failed.length} of ${results.length} plays passed; report: ${join(outDir, 'report.md')}`)
-process.exit(failed.length > 0 ? 1 : 0)
+for (const { machineName, mode, recorded, sent } of differences) {
+  console.log(`\n${machineName} ${mode} is not as recorded\n  recorded: ${inWords(recorded) ?? 'nothing'}\n  sent:     ${inWords(sent) ?? 'not played: the pack has no such type'}`)
+}
+console.log(`\n[sweep] ${results.length - failed.length} of ${results.length} plays passed, ${differences.length} not as recorded; report: ${join(outDir, 'report.md')}`)
+if (args.record) {
+  await writeFile(recordPath, recordText(recordWith(record, differences)))
+  console.log(`[sweep] recorded in ${recordPath}${failed.length > 0 ? '; a play that failed keeps what it had' : ''}`)
+} else if (differences.length > 0) {
+  console.log('[sweep] If the change is meant, run it again with --record and commit apps/demo/sweep-record.json.')
+}
+process.exit(failed.length > 0 || (differences.length > 0 && !args.record) ? 1 : 0)
 
 /**
  * One play: the package handed to the element as a picked file, against the pack, then worked
@@ -448,20 +464,16 @@ function semanticsTree(fields, depth = 0) {
   return lines.filter(Boolean).join('\n')
 }
 
-function describeFinished({ verb, score }) {
-  return score ? `${verb} ${score[0]}/${score[1]}` : verb
-}
-
 /** One line per play, for the log. */
 function line(result) {
   const verdict = result.problems.length > 0 ? 'FAIL' : 'ok  '
-  const finished = result.finished.length > 0 ? `finished ${result.finished.map(describeFinished).join(', ')}` : 'no finished'
+  const finished = result.finished.length > 0 ? `finished ${result.finished.map(finishedOf).join(', ')}` : 'no finished'
   const tail = result.problems.length > 0 ? `  — ${result.problems.join('; ')}` : ''
   return `${verdict} ${result.machineName} ${result.version} ${result.mode.padEnd(9)} ${finished}${tail}`
 }
 
-/** The report as a table, a row per content type, and the problems and warnings under it. */
-function markdownReport(results) {
+/** The report as a table, a row per content type, and what is not as recorded, the problems and the warnings under it. */
+function markdownReport(results, differences) {
   const byType = new Map()
   for (const result of results) byType.set(result.machineName, [...(byType.get(result.machineName) ?? []), result])
   const cell = (result) => {
@@ -471,8 +483,8 @@ function markdownReport(results) {
   }
   const rows = [...byType].map(([machineName, plays]) => {
     const played = plays.find((play) => play.state === 'ready') ?? plays[0]
-    const verbs = [...new Set(played.statements.map(({ verb, parent, sub }) => (parent || sub ? `${verb}*` : verb)))].join(', ') || '—'
-    const finished = played.finished.map(describeFinished).join(', ') || '—'
+    const verbs = [...new Set(played.statements.map(verbOf))].join(', ') || '—'
+    const finished = played.finished.map(finishedOf).join(', ') || '—'
     const byMode = (mode) => cell(plays.find((play) => play.mode === mode))
     return `| ${machineName} ${played.version} | ${byMode('untrusted')} | ${byMode('trusted')} | ${verbs} | ${finished} |`
   })
@@ -482,12 +494,24 @@ function markdownReport(results) {
   return [
     '# Content type sweep',
     '',
-    `${results.filter((result) => result.problems.length === 0).length} of ${results.length} plays passed. Each content type's package is generated from its semantics and \`apps/demo/sweep/\`, played as a content-only export against the pack, and worked through by the generic walk. The statements are what it reached, not a judgement; a verb with \`*\` came from a part of the content (a statement with a parent, or one H5P marks as sub-content's).`,
+    `${results.filter((result) => result.problems.length === 0).length} of ${results.length} plays passed, ${differences.length} not as recorded. Each content type's package is generated from its semantics and \`apps/demo/sweep/\`, played as a content-only export against the pack, and worked through by the generic walk. The statements are what it reached, held to \`apps/demo/sweep-record.json\`; a verb with \`*\` came from a part of the content (a statement with a parent, or one H5P marks as sub-content's).`,
     '',
     '| Content type | Untrusted | Trusted | Statements | `finished` |',
     '|---|---|---|---|---|',
     ...rows,
     '',
+    ...(differences.length > 0
+      ? [
+          '## Not as recorded',
+          '',
+          'If the change is meant, run `pnpm sweep --record` and commit `apps/demo/sweep-record.json`.',
+          '',
+          '| Content type | Mode | Recorded | Sent |',
+          '|---|---|---|---|',
+          ...differences.map(({ machineName, mode, recorded, sent }) => `| ${machineName} | ${mode} | ${inWords(recorded) ?? '—'} | ${inWords(sent) ?? 'not played'} |`),
+          ''
+        ]
+      : []),
     ...(notes.length > 0 ? ['## Problems and warnings', '', ...notes, ''] : [])
   ].join('\n')
 }
@@ -504,7 +528,7 @@ function parseArgs(argv) {
     const name = argv[index]
     if (!name.startsWith('--')) fail(`unexpected argument "${name}"`)
     const key = name.slice(2)
-    if (key === 'headed') out.headed = true
+    if (key === 'headed' || key === 'record') out[key] = true
     else if (!['only', 'modes', 'out', 'pack', 'parallel', 'semantics'].includes(key)) fail(`unknown option ${name}`)
     else out[key] = argv[++index]
   }

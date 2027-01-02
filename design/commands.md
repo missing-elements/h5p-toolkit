@@ -47,7 +47,10 @@ pnpm core:sync master  # vendor the H5P core from h5p-php-library's newest commi
                        # again; then the sweep, and the release notes name the commit; every
                        # Monday by .github/workflows/core.yml, which opens a PR when the core moved
 pnpm sweep             # play every content type in the pack, untrusted and trusted, and check
-                       # each boots; after pnpm build
+                       # that each boots and sends what apps/demo/sweep-record.json has; after
+                       # pnpm build. --record writes what they sent there, for a change that is
+                       # meant: with --only or --modes, of those plays alone, and a play that
+                       # failed keeps what it had
 pnpm preview:demo      # serves dist-demo/ with the production headers and the /no-range route
 ```
 
