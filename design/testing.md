@@ -274,7 +274,8 @@ minutes locally, five on CI.
   changes the player's source or build, the runtime, the pack, the author package's `lib/` or the sweep, with the
   report as the run's summary and the packages and screenshots as an artifact; and the pack's
   monthly refresh and the core's weekly one each run it against the new pack or core and put the report in
-  their pull request, a result that is not as recorded told apart from a type that fails. GitHub holds the CI of a pull request a workflow opened until a maintainer
+  their pull request. Its description says whether a type failed to play, or every type played and
+  some sent other than what is recorded. GitHub holds the CI of a pull request a workflow opened until a maintainer
   approves it, so each starts CI on its branch (`gh workflow run ci.yml`): every package in Chromium, and the player's browser
   suite, the app's tests and the learner journeys in Firefox and WebKit.
 
