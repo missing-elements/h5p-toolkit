@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import '../../src/h5p-offline-player'
 import type { ReadyDetail } from '../../src/h5p-offline-player'
 import { FIXTURES, clearPackageCaches, createPlayer, frameDocument, frameFetch, frameWindow, messageOf, play, pressComplete, virtualUrl, waitFor, waitForEvent, waitForSettled } from './utils'
+
+/** Retries until the frame's stylesheets apply: the boot script does not wait for them, so `ready` can come first. */
+const styled = (assertion: () => unknown) => vi.waitFor(assertion, { timeout: 5_000 })
 
 /**
  * The whole pipeline, end to end: probe, index, synthesize a frame, serve every file the H5P
@@ -44,9 +47,9 @@ describe('playing a package', () => {
     const player = await play(FIXTURES.basic)
     const message = frameDocument(player).querySelector('.h5p-offline-test-message')!
 
-    // `offline-test.css` sets this margin. A stylesheet served as octet-stream is ignored, so a
-    // wrong content type shows up here and nowhere else.
-    expect(getComputedStyle(message).marginBottom).toBe('16px')
+    // `offline-test.css` takes away a paragraph's own top margin. A stylesheet served as
+    // octet-stream is ignored, so a wrong content type shows up here and nowhere else.
+    await styled(() => expect(getComputedStyle(message).marginTop).toBe('0px'))
   })
 
   it('carries an xAPI statement out of the frame as a DOM event', async () => {
@@ -265,10 +268,11 @@ describe('playing a package', () => {
     // Without the class the content renders in the browser's default serif at default metrics.
     const content = frame.querySelector('.h5p-content')!
     const styles = frame.defaultView!.getComputedStyle(content)
-    expect(styles.fontSize).toBe('16px')
-    expect(styles.lineHeight).toBe('24px')
-
-    expect(frame.defaultView!.getComputedStyle(frame.documentElement).fontFamily).toBe('sans-serif')
+    await styled(() => {
+      expect(styles.fontSize).toBe('16px')
+      expect(styles.lineHeight).toBe('24px')
+      expect(frame.defaultView!.getComputedStyle(frame.documentElement).fontFamily).toBe('sans-serif')
+    })
   })
 
   it('declares the text faces itself and loads one on demand, past the frame CSP', async () => {
@@ -448,8 +452,7 @@ describe('playing a package', () => {
 
     // Fetched from the assets base, so a font-src that stopped covering it would turn every
     // H5P control — fullscreen, close, the action bar — into a tofu box and nothing else.
-    const faces = await frame.fonts.load("16px 'h5p'")
-    expect(faces.length).toBeGreaterThan(0)
+    await styled(async () => expect((await frame.fonts.load("16px 'h5p'")).length).toBeGreaterThan(0))
 
     // The core stylesheet asks for it as 'H5P' in all seven places it draws a glyph, while the
     // @font-face declares 'h5p'. Family matching is case-insensitive, so both resolve.
